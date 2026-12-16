@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pop-up menus in Settings are as wide as their longest item: "Automatic (Windows PowerShell)" no longer wraps
+  over the next one.
 - Shortcuts work on Windows: it starts on the Default keymap (Ctrl+Shift+…), as Windows keeps most Super keys for
   itself; Omarchy's keys now come on top of Default's instead of replacing them. The palette, switcher, activity,
   find bar and dialogs take their keys even while a terminal has the keyboard.

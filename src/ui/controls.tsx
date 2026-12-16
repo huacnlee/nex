@@ -40,6 +40,13 @@ export interface Option<T extends string> {
 }
 
 /** Rex's borderless pop-up button: the value, then a round ⌃⌄ badge. */
+/** A menu's width for these 13 pt titles: the longest, its row's padding and
+ * the menu's, 180 pt at least and 420 at most. */
+function menuWidth(titles: string[]): number {
+  const longest = Math.max(0, ...titles.map((t) => t.length));
+  return Math.min(420, Math.max(180, Math.ceil(longest * 7.4) + 28));
+}
+
 export function PopupSelect<T extends string>(props: {
   value: T;
   options: Option<T>[];
@@ -59,8 +66,11 @@ export function PopupSelect<T extends string>(props: {
       onChange={(e) => e.value && props.onChange(e.value as T)}
       placement="bottom"
       align="end"
-      popupClass="min-w-[180px] rounded-[10px] border border-menu-border bg-menu p-1"
-      popupStyle={{ boxShadow: shadow.panel }}
+      // As wide as its longest item, so each stays on one line (a row is
+      // one line tall: a wrapped title ran over the next). The popup takes
+      // the trigger's width otherwise, so it is measured from the titles.
+      popupClass="rounded-[10px] border border-menu-border bg-menu p-1"
+      popupStyle={{ boxShadow: shadow.panel, minWidth: menuWidth(props.options.map((o) => o.label)) }}
       itemClass="h-6 px-2 rounded-[5px] text-[13px] text-foreground hover:bg-menu-highlight focus:bg-menu-highlight hover:text-selection-row-foreground focus:text-selection-row-foreground"
       trigger={
         <View class={`flex-row items-center gap-2 h-6 ${props.disabled ? "opacity-45" : ""}`}>
