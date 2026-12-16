@@ -72,9 +72,6 @@ export function terminalRef(pane: number | null | undefined): NexTerminalRef | u
   return pane == null ? undefined : terminals.get(pane);
 }
 
-/** Whether the window has the keyboard (inactive windows fade panes). */
-export const windowFocused = signal(true);
-
 /** Panes with text selected. */
 export const selectedPanes = signal<Record<number, boolean>>({});
 
@@ -83,6 +80,11 @@ export const lastSeenActivity = signal<Record<number, number>>({});
 
 /** The main window, once open. */
 export const mainWindow = signal<WindowRef | null>(null);
+
+/** Whether the main window is the active one. Read from the window rather
+ * than gathered from its focus events: one that opens in the background
+ * never had the focus to lose. */
+export const windowFocused = computed(() => mainWindow()?.state()?.focused ?? true);
 
 /** Whether the main window is maximized (its Maximize button restores). */
 export const windowMaximized = computed(() => mainWindow()?.state()?.mode === "maximized");
