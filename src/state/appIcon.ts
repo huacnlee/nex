@@ -41,8 +41,8 @@ export interface AppIconDef {
 }
 
 export const APP_ICONS: AppIconDef[] = [
-  { id: "green-gray", label: "Green Gray", image: greenGray, dock: greenGrayMac },
   { id: "green-black", label: "Green Black", image: greenBlack, dock: greenBlackMac },
+  { id: "green-gray", label: "Green Gray", image: greenGray, dock: greenGrayMac },
   { id: "blue-black", label: "Blue Black", image: blueBlack, dock: blueBlackMac },
   { id: "blue-white", label: "Blue White", image: blueWhite, dock: blueWhiteMac },
   { id: "purple-black", label: "Purple Black", image: purpleBlack, dock: purpleBlackMac },
@@ -53,7 +53,7 @@ export const APP_ICONS: AppIconDef[] = [
   { id: "yellow-glass", label: "Yellow Glass", image: yellowGlass, dock: yellowGlassMac },
 ];
 
-export const DEFAULT_APP_ICON = "green-gray";
+export const DEFAULT_APP_ICON = "green-black";
 
 /** The chosen icon (the default for an unknown id). */
 export function appIconDef(id: string = settings().appIcon): AppIconDef {

@@ -235,11 +235,11 @@ export const defaultSettings: Settings = {
   // Win+Tab for itself, so Super keys rarely reach an app there).
   keymap: platform.os === "linux" ? "omarchy" : "default",
   superKey: "super",
-  appIcon: "green-gray",
+  appIcon: "green-black",
   autoDownloadUpdates: true,
   autoInstallUpdates: true,
   lastUpdateCheck: null,
-  revision: 6,
+  revision: 7,
 };
 
 const KEY = "nex.settings.v1";
@@ -298,7 +298,10 @@ export async function loadSettings(): Promise<void> {
           delete stored.sidebarVisible;
         }
       }
-      stored.revision = 6;
+      // Before revision 7 the icon was Green Gray by default; every setting is
+      // saved, so a saved "green-gray" is that default.
+      if ((stored.revision ?? 1) < 7 && stored.appIcon === "green-gray") delete stored.appIcon;
+      stored.revision = 7;
       settings.set(merge(defaultSettings, stored));
     }
   } catch {

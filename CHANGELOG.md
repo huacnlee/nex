@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The app's icon is as large as the others in the macOS Dock, in every colorway: its margin was applied twice.
+- Green Black is the app's icon unless you chose another: the green screen in a dark case.
 
 ## 0.1.0
 
