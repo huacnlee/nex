@@ -138,8 +138,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .related a { font-weight: 700; }
 .related p { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
 
-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 48px; padding-block: 24px 40px; border-top: 1px solid var(--seam); font-size: 13px; color: var(--ink-soft); }
-footer p:first-child { max-width: 62ch; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px; padding-block: 24px 40px; border-top: 1px solid var(--seam); font-size: 13px; color: var(--ink-soft); }
 
 @media (max-width: 820px) {
   .keymaps { grid-template-columns: 1fr; }
