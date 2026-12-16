@@ -129,7 +129,7 @@ function Workspace() {
       class={`flex-1 ${glassOn() ? "" : "bg-chrome"}`}
       // Glass: the whole window is one sheet of glass (what is behind the
       // window shows through, blurred), lightly tinted with the chrome.
-      style={glassOn() ? glassGround(color("chrome")) : undefined}
+      style={glassOn() ? glassGround(color("chrome"), windowFocused()) : undefined}
       testID="workspace"
       // A pane dragged past the pane area: its moves and release.
       onMouseMove={paneDragMove}
@@ -248,7 +248,6 @@ function App() {
         restoreBounds
         transparent={windowMaterial().transparent}
         backdrop={windowMaterial().backdrop}
-        onFocusChange={(e) => windowFocused.set(e.focused)}
       >
         <Workspace />
       </Window>

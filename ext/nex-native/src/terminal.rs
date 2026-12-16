@@ -93,7 +93,7 @@ pub struct NexTerminalProps {
     #[prop(default = false)]
     pub copy_on_select: Prop<bool>,
     /// The modifier that drags the pane instead of selecting ("super",
-    /// "alt" or "ctrl+alt": Omarchy's Super-drag); none: presses select.
+    /// "alt": Omarchy's Super-drag); none: presses select.
     pub pane_drag_modifier: Prop<Option<SharedString>>,
     /// Send focus in/out reports to programs that ask (default on).
     #[prop(default = true)]
@@ -332,6 +332,17 @@ impl View_ {
         }
     }
 
+    /// Pastes `text`; with none (an image, files), sends Ctrl+V instead, as
+    /// Windows Terminal does, so a program that pastes images itself (Claude
+    /// Code, for one) reads the clipboard on its own.
+    fn paste_or_key(&self, text: &str) {
+        if text.is_empty() {
+            self.send(&[0x16]);
+        } else {
+            self.paste(text);
+        }
+    }
+
     fn paste(&self, text: &str) {
         let t = self.term();
         let bracketed = t.emu.borrow().mode(Mode::BRACKETED_PASTE);
@@ -436,7 +447,6 @@ impl View_ {
         match self.pane_drag_modifier.get_untracked().as_deref() {
             Some("super") => mods.cmd,
             Some("alt") => mods.alt && !mods.ctrl,
-            Some("ctrl+alt") => mods.alt && mods.ctrl,
             _ => false,
         }
     }
@@ -1327,7 +1337,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             .label(move || props.accessibility_label.get().unwrap_or_else(|| "Terminal".into()))
             .on_change(move |text: &str| change.sink_changed(text))
             .on_composition_change(move |c: &Composition| compose.sink_composed(c))
-            .on_paste(move |p: &PasteEvent| paste_v.paste(&p.text))
+            .on_paste(move |p: &PasteEvent| paste_v.paste_or_key(&p.text))
             .on_focus(move || focus_v.focused.set(true))
             .on_blur(move || blur.focused.set(false))
     };

@@ -10,7 +10,7 @@ const start = (layout: string) =>
     platform: "windows",
     width: 1200,
     height: 720,
-    storage: { "nex.settings.v1": JSON.stringify({ onboarded: true, revision: 5, toolbarLayout: layout }) },
+    storage: { "nex.settings.v1": JSON.stringify({ onboarded: true, revision: 6, toolbarLayout: layout }) },
   });
 
 test("Left and Right put the sidebar on that side, its edge toward the panes", async () => {

@@ -1,18 +1,25 @@
-// Closing names what will end and defaults to keeping it running (Rex's
-// rule), unless Settings ▸ Interface ▸ Closing says otherwise: "Never"
-// closes at once, "If a program is running" asks only when a pane that
-// would close is not an idle shell at its prompt.
+// Closing an idle shell just closes it. With a program running in it, in
+// front or in the background, it asks first, naming what will end.
+// Settings ▸ Interface ▸ Closing can make it ask always, or never.
 
+import { Nex } from "nex-native";
 import * as A from "../nex/actions";
 import { model, paneInfo, sessions } from "../nex/client";
 import { layoutPanes } from "../nex/types";
 import { settings } from "./settings";
 import { confirmClose } from "./ui";
 
+const SHELLS = /^-?(zsh|bash|fish|nu|sh|dash|ksh|tcsh|csh|pwsh|powershell|cmd)$/i;
+
+/** Whether closing `panes` would end a program. A pane started on a program
+ * of its own (no shell) runs it until it exits; a shell does while it has
+ * child processes (`at_prompt` needs the shell's integration, so it can not
+ * tell, and says nothing of background jobs). */
 function busy(panes: number[]): boolean {
   return panes.some((id) => {
     const p = paneInfo(id);
-    return !!p && !p.at_prompt;
+    if (!p || p.exited !== null) return false;
+    return !SHELLS.test(p.program) || p.pid === null || Nex.hasChildren(p.pid);
   });
 }
 

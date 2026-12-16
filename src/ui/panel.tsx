@@ -44,13 +44,13 @@ export function PanelFrame(props: {
       }}
     >
       {/* Frosted in both styles: what is behind blurs under a wash of the
-          panel colour (nearly opaque in Classic, clearer under Glass), with
-          one hairline rim lit at the top. */}
+          panel colour (nearly opaque in Classic, clearer under Glass). One
+          edge only: Classic's border; under Glass the material's own rim and
+          the shadow's hairline. */}
       <View
-        class={`rounded-(--radius-panel) border p-1.5 overflow-hidden ${glassOn() ? "border-glass-rim" : "border-panel-border"}`}
+        class={`rounded-(--radius-panel) p-1.5 overflow-hidden ${glassOn() ? "" : "border border-panel-border"}`}
         style={{
           ...frosted(color("panel"), props.elevation === "dialog" ? "dialog" : "popover"),
-          borderTopColor: color(glassOn() ? "glass-highlight" : "panel-border"),
           ...(props.radius != null ? { borderRadius: props.radius } : {}),
         }}
       >

@@ -17,7 +17,7 @@ import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
 import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalRef, unregisterTerminal, windowFocused, windowMaximized } from "../state/ui";
-import { ActivityWord, color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls } from "../ui";
+import { ActivityWord, AppMark, color, colorTransition, duration, motion, popTransition, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls, paneGlassEdge } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
 import { paneTitle, paneTitleParts } from "./titles";
@@ -129,14 +129,20 @@ function PaneCard(props: {
     return t;
   };
   const activity = () => info()?.activity ?? "Idle";
+  const paneGround = () => {
+    const bg = paneTheme().background;
+    return windowFocused() ? translucent(bg, darkGround(bg) ? glassAlpha.pane : glassAlpha.paneLight) : bg;
+  };
+  /** Ringed as the active pane (Settings ▸ Interface ▸ Panes). */
+  const lit = () => focused() && multi() && settings().highlightActiveEdges;
   const lineHeight = () => BASE_LINE * (1 + settings().lineHeight / 100);
 
   return (
     <View
       testID={`pane-${props.id}`}
-      class={`absolute overflow-hidden ${glassOn() ? "" : "bg-pane"} ${compact() ? "" : "rounded-(--radius-pane) border"} ${
-        focused() && multi() && settings().highlightActiveEdges ? "border-ring" : glassOn() ? "border-glass-rim" : "border-pane-border"
-      }`}
+      class={`absolute overflow-hidden ${glassOn() ? "" : "bg-pane"} ${
+        compact() ? "" : `rounded-(--radius-pane) ${glassOn() ? "p-px" : "border"}`
+      } ${lit() ? "border-ring" : "border-pane-border"}`}
       style={{
         left: props.x,
         top: props.y,
@@ -144,13 +150,12 @@ function PaneCard(props: {
         height: props.h,
         display: props.visible ? "flex" : "none",
         flexDirection: "column",
-        // Glass: the terminal's ground, see-through, over the window's
-        // material; the terminal itself draws no ground of its own.
-        backgroundColor: glassOn() ? translucent(paneTheme().background, glassAlpha.pane) : undefined,
-        // Rex: a pane is a slab under the glass, its top edge catching light.
+        // Glass: the terminal's ground, see-through over the window's
+        // material while the window is active; the terminal itself draws no ground of its own.
+        backgroundColor: glassOn() ? paneGround() : undefined,
+        // Its edge is light and shade, not a border (see `paneGlassEdge`).
         // (Compact: none; the hairlines between panes are the gaps.)
-        borderTopColor:
-          glassOn() && !compact() && !(focused() && multi() && settings().highlightActiveEdges) ? color("glass-highlight") : undefined,
+        boxShadow: glassOn() && !compact() ? (lit() ? `inset 0 0 0 1px ${color("ring")}` : paneGlassEdge()) : undefined,
       }}
       onMouseEnter={() => {
         hovered.set(true);
@@ -483,12 +488,34 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
   );
 }
 
-/** While the first session starts: over the whole window, in its middle. */
+/** While the first session starts: over the whole window, in its middle.
+ * Nex's mark breathing, its name, and three dots stepping in turn; it rises
+ * in as it comes. */
 export function EmptyState() {
+  const shown = signal(false);
+  setTimeout(() => shown.set(true), 16);
   return (
-    <View class="absolute inset-0 items-center justify-center gap-2" style={{ pointerEvents: "none" }}>
-      <Text class="text-[15px] font-bold text-foreground">Nex</Text>
-      <Text class="text-[13px] text-fg-muted">Starting a shell…</Text>
+    <View class="absolute inset-0 items-center justify-center" style={{ pointerEvents: "none" }}>
+      <View
+        class="items-center gap-3"
+        style={{ ...popTransition(), opacity: shown() ? 1 : 0, transform: shown() ? "scale(1)" : "scale(0.94)" }}
+      >
+        <View style={{ animationName: "pulse", animationDuration: "2.4s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite" }}>
+          <AppMark size={56} />
+        </View>
+        <View class="items-center gap-1">
+          <Text class="text-[15px] font-bold text-foreground">Nex</Text>
+          <Text class="text-[13px] text-fg-muted">Starting a shell…</Text>
+        </View>
+        <View class="flex-row gap-1.5 mt-1">
+          {[0, 1, 2].map((i) => (
+            <View
+              class="w-1.5 h-1.5 rounded-full bg-fg-muted"
+              style={{ animationName: "bounce", animationDuration: "1s", animationDelay: `${i * 160}ms`, animationIterationCount: "infinite" }}
+            />
+          ))}
+        </View>
+      </View>
     </View>
   );
 }
