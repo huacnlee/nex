@@ -10,6 +10,7 @@
   --underline: #BEC2C6;
   --ink: #16191E;
   --ink-soft: #565B61;
+  --ink-faint: #8A8F95;
   --ground: #F3F4F5;
   --phosphor: #12813B;
   /* Glass, as the app draws it: a control is a wash with a rim of light along
@@ -28,6 +29,7 @@
   --underline: #54595F;
   --ink: #F1F2F4;
   --ink-soft: #AEB3B9;
+  --ink-faint: #747A81;
   --ground: #1D2022;
   --phosphor: #2EF26B;
   --track: #00000059;
@@ -90,7 +92,7 @@ h1 { margin-top: 18px; font-size: clamp(38px, 4.6vw, 56px); line-height: 1.14; l
 .hero-text p { margin-top: 12px; font-size: 16px; color: var(--ink-soft); }
 .hero-text a { color: var(--ink); text-decoration-color: var(--phosphor); }
 
-/* The field of dots, over the page's ground and under everything else. */
+/* The pixels, over the page's ground and under everything else. */
 body { position: relative; isolation: isolate; }
 #field { position: absolute; inset: 0 0 auto; z-index: -1; width: 100%; height: 480px; pointer-events: none; }
 
@@ -106,8 +108,9 @@ body { position: relative; isolation: isolate; }
 .pane-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 0; }
 .pane pre { padding: 20px 24px 6px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pane code::before { content: '> '; color: var(--phosphor); font-weight: 700; }
-.pane [role='tabpanel'] p { padding: 0 24px 20px; font-size: 13px; color: var(--ink-soft); }
-.pane p a { color: var(--ink); white-space: nowrap; }
+.pane [role='tabpanel'] p { padding: 0 24px 20px; font-size: 13px; color: var(--ink-faint); }
+.pane p a { white-space: nowrap; text-decoration-thickness: 1px; }
+.pane p a:hover { color: var(--ink); }
 #copy svg { width: 15px; height: 15px; }
 #copy .done, #copy.copied .idle { display: none; }
 #copy.copied .done { display: inline; stroke: var(--phosphor); stroke-width: 2.8; }

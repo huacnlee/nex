@@ -1,7 +1,7 @@
-// The field of dots behind the top of the page, as on NSH's home page: a
-// halftone whose round dots swell in slow drifting patches, and a few of them
-// light in the icon's green and go out again. It stays faint around the text
-// and is gone before the canvas ends.
+// The screen behind the top of the page: the icon's square pixels, small and
+// evenly set, all one size. Only their brightness moves: slow drifts of it, a
+// grain of their own, and a few that light in the icon's green and go out
+// again. It stays faint around the text and is gone before the canvas ends.
 
 const VERTEX = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
 
@@ -11,7 +11,7 @@ uniform vec2 size;      // the canvas, in CSS pixels
 uniform float ratio;    // device pixels in one
 uniform float time;
 uniform vec4 text;      // where the text is: centre, half size
-uniform vec4 dot_;      // an ordinary dot's colour and opacity
+uniform vec4 dot_;      // an ordinary pixel's colour and opacity
 uniform vec4 lit_;      // and a lit one's
 uniform vec3 pointer;   // position, and how present it is
 
@@ -23,32 +23,35 @@ float noise(vec2 p) {
 }
 
 void main() {
-  const float cell = 14.0;
+  const float cell = 9.0;
   vec2 p = vec2(gl_FragCoord.x, size.y * ratio - gl_FragCoord.y) / ratio;
   vec2 id = floor(p / cell), at = (id + 0.5) * cell;
 
-  float cloud = smoothstep(0.36, 0.74, noise(id * 0.075 + vec2(3.0 + time * 0.02, time * 0.03)));
-  float fine = noise(id * 0.31 + 11.0);
+  float cloud = smoothstep(0.36, 0.74, noise(id * vec2(0.035, 0.06) + vec2(3.0 + time * 0.03, time * 0.02)));
+  float grain = hash(id + 11.0);
+  // Each shimmers a little, in its own time.
+  float shimmer = 0.5 + 0.5 * sin(time * (0.5 + grain) + grain * 60.0);
   float near = pointer.z * exp(-dot(at - pointer.xy, at - pointer.xy) / 14000.0);
 
   // Every few seconds, at its own offset, a cell draws a lot; the few that win fade in and out.
   float clock = time * 0.22 + hash(id + vec2(3.1, 7.7)) * 9.0;
   float lot = hash(id * 1.37 + floor(clock));
-  float lit = smoothstep(0.93 - 0.04 * cloud, 0.985, lot) * pow(sin(fract(clock) * 3.14159), 2.0) * smoothstep(0.2, 0.6, cloud);
+  float lit = smoothstep(0.972, 0.992, lot) * pow(sin(fract(clock) * 3.14159), 2.0) * smoothstep(0.2, 0.6, cloud);
 
-  float radius = cell * (0.055 + 0.28 * cloud * fine + 0.13 * near + 0.06 * lit);
-  float face = smoothstep(radius + 0.7, radius - 0.7, length(p - at));
+  // Square, on whole device pixels, so every one is as crisp as the next.
+  vec2 q = abs(p - at);
+  float face = step(max(q.x, q.y), 1.5);
 
   vec2 from = max(abs(p - text.xy) - text.zw, 0.0);
   float calm = mix(0.22, 1.0, smoothstep(0.0, 150.0, length(from)));
   float end = smoothstep(0.0, size.y * 0.45, size.y - p.y);
 
-  float alpha = mix(dot_.a * (0.35 + 0.65 * cloud + near), lit_.a, lit) * face * calm * end;
+  float alpha = mix(dot_.a * (0.16 + cloud * (0.25 + 0.6 * grain) * (0.6 + 0.4 * shimmer) + 0.8 * near), lit_.a, lit) * face * calm * end;
   gl_FragColor = vec4(mix(dot_.rgb, lit_.rgb, lit) * alpha, alpha);
 }`;
 
-/** Draws the field on `canvas`, faint around `text`, for the page's theme. Without WebGL the canvas is removed. */
-export function startHalftone(canvas: HTMLCanvasElement, text: HTMLElement, still: boolean) {
+/** Draws the pixels on `canvas`, faint around `text`, for the page's theme. Without WebGL the canvas is removed. */
+export function startPixels(canvas: HTMLCanvasElement, text: HTMLElement, still: boolean) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
   if (!gl) { canvas.remove(); return; }
   const program = gl.createProgram()!;
@@ -85,7 +88,7 @@ export function startHalftone(canvas: HTMLCanvasElement, text: HTMLElement, stil
   };
   const loop = (now: number) => {
     frame = requestAnimationFrame(loop);
-    // 30 frames a second is plenty for dots this slow.
+    // 30 frames a second is plenty for pixels this slow.
     if (now - last < 30) return;
     last = now;
     draw(now);
@@ -96,7 +99,7 @@ export function startHalftone(canvas: HTMLCanvasElement, text: HTMLElement, stil
   };
   const paint = () => {
     const dark = document.documentElement.dataset.theme === 'dark';
-    gl.uniform4fv(at.dot, dark ? [0.74, 0.78, 0.82, 0.3] : [0.34, 0.38, 0.44, 0.36]);
+    gl.uniform4fv(at.dot, dark ? [0.74, 0.78, 0.82, 0.42] : [0.34, 0.38, 0.44, 0.5]);
     gl.uniform4fv(at.lit, dark ? [0.18, 0.95, 0.42, 0.85] : [0.07, 0.62, 0.27, 0.8]);
     draw(performance.now());
   };

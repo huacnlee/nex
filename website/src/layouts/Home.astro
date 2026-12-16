@@ -113,11 +113,11 @@ const related = [
     <footer class="shell"><p>{t.footer}</p><p>{t.built} <a href="https://nsh.dev">Native Shell</a> {t.and} <a href="https://ghostty.org">libghostty</a></p></footer>
 
     <script>
-      import { startHalftone } from '../lib/halftone';
+      import { startPixels } from '../lib/pixels';
       const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
       const root = document.documentElement;
 
-      startHalftone(byId<HTMLCanvasElement>('field'), document.querySelector('.hero-text')!, matchMedia('(prefers-reduced-motion: reduce)').matches);
+      startPixels(byId<HTMLCanvasElement>('field'), document.querySelector('.hero-text')!, matchMedia('(prefers-reduced-motion: reduce)').matches);
 
       // Theme.
       const themeToggle = byId<HTMLButtonElement>('theme-toggle');
