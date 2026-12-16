@@ -161,13 +161,14 @@ export function terminalThemeJson(t: TerminalTheme, opts: { improveContrast: boo
 }
 
 /** Chrome colours tinted by a theme ("Tint with theme"): the window ground a
- * step darker (dark) or lighter (light) than the terminal, panes on the
- * theme's own background. */
+ * step darker than the terminal, in its own hue (a light theme's is not
+ * washed toward grey: an inactive window's opaque ground would clash with
+ * the panes), panes on the theme's own background. */
 export function chromeTokens(t: TerminalTheme): Record<string, string> {
   const dark = t.appearance === "dark";
   const bg = t.background;
   const fg = t.foreground;
-  const ground = dark ? mix(bg, "#000000", 0.28) : mix(bg, "#e9ebee", 0.6);
+  const ground = dark ? mix(bg, "#000000", 0.28) : mix(bg, "#000000", 0.05);
   return {
     chrome: ground,
     background: ground,
