@@ -69,7 +69,7 @@ export function NotificationsPage() {
       </Section>
       <Section title="Program Activity" subtitle="How status from processes and agents is handled">
         <Card class="mb-2.5">
-          <Row first label="Show activity in tabs" control={<Switch label="Show activity in tabs" checked={s().activityInTabs} onChange={(v) => setSetting("activityInTabs", v)} />} />
+          <Row first label="Show activity in the sidebar" control={<Switch label="Show activity in the sidebar" checked={s().activityInTabs} onChange={(v) => setSetting("activityInTabs", v)} />} />
           <Row label="Show system notifications" control={<Switch label="Show system notifications" checked={s().systemNotifications} onChange={(v) => setSetting("systemNotifications", v)} />} />
         </Card>
         <Card class="mb-2.5">
@@ -115,7 +115,7 @@ export function StatusPage(props: { kind: StatusKind }) {
           />
         </Card>
         <Card>
-          <Row first disabled={!st().enabled} label="Show activity in tabs" control={<Switch label="Show activity in tabs" disabled={!st().enabled} checked={st().showInTabs} onChange={(v) => setStatusSetting(props.kind, "showInTabs", v)} />} />
+          <Row first disabled={!st().enabled} label="Show activity in the sidebar" control={<Switch label="Show activity in the sidebar" disabled={!st().enabled} checked={st().showInTabs} onChange={(v) => setStatusSetting(props.kind, "showInTabs", v)} />} />
           <Row
             disabled={!st().enabled}
             label="Show system notifications"

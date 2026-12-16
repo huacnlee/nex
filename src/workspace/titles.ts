@@ -83,10 +83,6 @@ export function tabActivity(tab: TabInfo): Activity {
   return "Idle";
 }
 
-export function tabBell(tab: TabInfo): boolean {
-  return layoutPanes(tab.layout).some((id) => paneInfo(id)?.bell);
-}
-
 export function tabProgress(tab: TabInfo): number | null {
   for (const id of layoutPanes(tab.layout)) {
     const p = paneInfo(id)?.progress;

@@ -10,7 +10,7 @@ export { Icon, type IconTone } from "./icon";
 export { Button, IconButton, Pressable, type ButtonVariant, type ButtonSize, type IconButtonVariant } from "./button";
 export { Switch, PopupSelect, Segmented, Stepper, Slider, TextField, Tile, SearchField, type Option } from "./controls";
 export { Section, Card, Row, DisclosureRow, Footnote, Value, AppIcon, Caption, ControlStrip, StripCell } from "./form";
-export { Keycap, ShortcutChip, StatusDot, ActivityWord, ProgressBar, ShellTile, Badge, ACTIVITY_TONE } from "./marks";
+export { Keycap, ShortcutChip, StatusDot, ProgressBar, ShellTile, Badge, ACTIVITY_TONE } from "./marks";
 export { PanelFrame, PanelSearch, PanelRow, PanelSeparator, PanelHeader, Highlighted, EmptyRow, shortcutLabel } from "./panel";
 export { Dialog, type DialogAction } from "./dialog";
 export { HeroIcon, StepCard, TileCaption, CardRule, StepButton, BackButton, KeyCombo, keyParts, type HeroTone } from "./onboarding";

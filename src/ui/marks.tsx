@@ -60,11 +60,11 @@ export const ACTIVITY_TONE: Record<Activity, ColorToken> = {
 };
 
 /** A status dot; working pulses. */
-export function StatusDot(props: { activity: Activity; size?: number; ring?: boolean }) {
+export function StatusDot(props: { activity: Activity; size?: number }) {
   const s = () => props.size ?? 7;
   return (
     <View
-      class={`rounded-full ${props.ring ? "border-2 border-chrome" : ""}`}
+      class="rounded-full"
       style={{
         width: s(),
         height: s(),
@@ -74,18 +74,6 @@ export function StatusDot(props: { activity: Activity; size?: number; ring?: boo
         animationIterationCount: "infinite",
       }}
     />
-  );
-}
-
-/** A pane header's activity word ("working", or what the program said). */
-export function ActivityWord(props: { activity: Activity; message?: string | null }) {
-  return (
-    <View class="flex-row items-center gap-1 px-1.5 h-5 rounded-full">
-      <StatusDot activity={props.activity} size={6} />
-      <Text  class="line-clamp-1 text-[11px] max-w-[220px]" style={{ color: color(ACTIVITY_TONE[props.activity]) }}>
-        {props.message || props.activity.toLowerCase()}
-      </Text>
-    </View>
   );
 }
 

@@ -177,7 +177,7 @@ export function TabsPage() {
               <Value text="Code review" />
             </View>
           </View>
-          <Row label="Show activity in tabs" control={<Switch label="Show activity in tabs" checked={s().activityInTabs} onChange={(v) => setSetting("activityInTabs", v)} />} />
+          <Row label="Show activity in the sidebar" control={<Switch label="Show activity in the sidebar" checked={s().activityInTabs} onChange={(v) => setSetting("activityInTabs", v)} />} />
         </Card>
       </Section>
     </View>

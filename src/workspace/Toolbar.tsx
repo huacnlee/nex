@@ -18,8 +18,8 @@ import { requestCloseTab } from "../state/closing";
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
-import { color, colorTransition, glassOn, selectedGlass, translucent, Icon, IconButton, ProgressBar, ShellTile, StatusDot, shortcutLabel, WindowControls } from "../ui";
-import { tabActivity, tabBell, tabProgress, tabTitle, tabTitleParts } from "./titles";
+import { color, colorTransition, glassOn, selectedGlass, translucent, Icon, IconButton, ProgressBar, ShellTile, shortcutLabel, WindowControls } from "../ui";
+import { tabProgress, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 import { setSidebarVisible, sidebarOpen } from "./Sidebar";
 
@@ -49,23 +49,6 @@ function SessionPill() {
     >
       {/* Rex shows the session as a bare stack glyph; its name lives in the tooltip and the switcher. */}
       <Icon name="stack" size={16} tone={open() ? "foreground" : "toolbar-icon"} />
-    </View>
-  );
-}
-
-/** The shell icon with the tab's activity as a mark on its corner. */
-function TabIcon(props: { tab: TabInfo }) {
-  const act = () => tabActivity(props.tab);
-  const bell = () => tabBell(props.tab);
-  const showMark = () => settings().activityInTabs && (act() !== "Idle" || bell());
-  return (
-    <View>
-      <ShellTile />
-      {showMark() ? (
-        <View class="absolute -top-[3px] -right-[3px]">
-          <StatusDot activity={act() !== "Idle" ? act() : "Blocked"} size={9} ring />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -133,7 +116,7 @@ function TabPill(props: { tab: TabInfo; index: number }) {
       }}
       onContextMenu={() => menu()}
     >
-      <TabIcon tab={props.tab} />
+      <ShellTile />
       {settings().showTabNumbers ? <Text class="text-[11px] text-fg-muted">{props.index + 1}</Text> : null}
       <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={active() ? "text-tab-foreground" : "text-tab-foreground-inactive"} />
       {props.tab.muted ? <Icon name="bellOff" size={12} tone="fg-muted" /> : null}

@@ -27,7 +27,7 @@ const en = {
   features: [
     ['Splits', 'Split right, left, down, up or best fit. Drag to resize, balance, zoom, swap panes, or move one to another tab.'],
     ['Sessions', 'Keep a session for each project. The switcher filters them as you type, and makes a new one from the name you typed.'],
-    ['Agent activity', 'Programs and coding agents report working, blocked, error and done. It shows on tabs and pane headers, and as notifications.'],
+    ['Agent activity', 'Programs and coding agents report working, blocked, error and done. It shows in the sidebar, and as notifications.'],
     ['Drawing', 'Only the rows that changed are drawn again, once a frame, however much output arrives. Box drawing is drawn as shapes, so lines join.'],
     ['Find', 'Search the screen and the scrollback, with every match highlighted.'],
     ['Themes', 'Rex’s Merino Light and Dark and a set of others, a theme editor, and Ghostty and iTerm2 theme files imported.'],
@@ -86,7 +86,7 @@ const zh: typeof en = {
   features: [
     ['分屏', '向右、左、下、上或自动分屏。可以拖动调整大小、平均分配、放大、交换面板，或移到其他标签页。'],
     ['会话', '每个项目一个会话。切换器边输入边筛选，没有匹配时用你输入的名称新建一个。'],
-    ['代理活动', '程序与编码代理可以上报工作中、等待中、出错和完成，显示在标签页和面板标题上，也会发出通知。'],
+    ['代理活动', '程序与编码代理可以上报工作中、等待中、出错和完成，显示在侧栏里，也会发出通知。'],
     ['绘制', '每帧只重绘有变化的行，输出再多也只画一次。制表符以图形绘制，线条无缝衔接。'],
     ['查找', '搜索屏幕与回滚缓冲区，高亮所有匹配。'],
     ['主题', 'Rex 的 Merino Light / Dark 与多款内置主题，带主题编辑器，可导入 Ghostty 与 iTerm2 主题文件。'],

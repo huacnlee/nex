@@ -17,7 +17,7 @@ import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
 import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
-import { ActivityWord, color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls, AppMark, popTransition, paneGlassEdge } from "../ui";
+import { color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls, AppMark, popTransition, paneGlassEdge } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
 import { paneTitle, paneTitleParts } from "./titles";
@@ -143,7 +143,6 @@ function PaneCard(props: {
     if (faded()) return { ...t, background: darkGround(t.background) ? mix(t.background, "#ffffff", 0.02) : mix(t.background, "#000000", 0.025) };
     return t;
   };
-  const activity = () => info()?.activity ?? "Idle";
   const paneGround = () => {
     const bg = paneTheme().background;
     return windowFocused() ? translucent(bg, darkGround(bg) ? glassAlpha.pane : glassAlpha.paneLight) : bg;
@@ -215,7 +214,6 @@ function PaneCard(props: {
             <TitleLabel fit class="shrink" parts={paneTitleParts(info())} />
           </View>
           <View class="flex-1" />
-          {activity() !== "Idle" ? <ActivityWord activity={activity()} message={info()?.activity_message} /> : null}
           {info()?.progress != null ? <Text class="text-[11px] text-fg-muted">{`${info()!.progress}%`}</Text> : null}
           {/* Rex: the pane's buttons show on the focused pane, and on a hovered one. */}
           {focused() || hovered() ? (

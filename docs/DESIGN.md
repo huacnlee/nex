@@ -51,7 +51,7 @@ Type: system UI font (Segoe UI Variable on Windows, SF Pro on macOS) at 13 body 
 | `Tile` | View (radio) | accent ring when selected |
 | `Section` / `Card` / `Row` / `DisclosureRow` / `Footnote` / `Value` / `AppIcon` | — | inset-grouped forms |
 | `PanelFrame` / `PanelSearch` / `PanelRow` / `PanelHeader` / `PanelSeparator` / `Highlighted` / `EmptyRow` | — | popover chrome and lists with fuzzy-match highlighting |
-| `Keycap` / `ShortcutChip` / `StatusDot` / `ActivityWord` / `ProgressBar` / `ShellTile` / `Badge` | — | marks |
+| `Keycap` / `ShortcutChip` / `StatusDot` / `ProgressBar` / `ShellTile` / `Badge` | — | marks |
 | `Dialog` | View over a scrim | confirmations; the safe action is the default |
 
 Native context menus (tab, pane, terminal) use `Menu.popup` from `nsh/desktop`, as Rex uses the system's menus.
