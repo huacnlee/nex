@@ -268,16 +268,37 @@ pub fn swap(layout: &mut Layout, a: PaneId, b: PaneId) {
 /// The pane next to `pane` toward `direction`: the nearest whose span
 /// overlaps along the other axis, preferring the one closest to its centre.
 pub fn neighbor(layout: &Layout, pane: PaneId, direction: Direction) -> Option<PaneId> {
+    beside(layout, pane, direction, false)
+}
+
+/// The same, but past the tab's edge comes the pane at the opposite one, in
+/// the same row or column.
+pub fn neighbor_around(layout: &Layout, pane: PaneId, direction: Direction) -> Option<PaneId> {
+    beside(layout, pane, direction, true)
+}
+
+fn beside(layout: &Layout, pane: PaneId, direction: Direction, around: bool) -> Option<PaneId> {
     let all = rects(layout, Rect::UNIT);
     let (_, from) = *all.iter().find(|(id, _)| *id == pane)?;
     const EPS: f32 = 1e-4;
+    // Where the pane looked for begins or ends.
+    let edge = match direction {
+        Direction::Left if around && from.x < EPS => 1.0,
+        Direction::Left => from.x,
+        Direction::Right if around && from.x + from.w > 1.0 - EPS => 0.0,
+        Direction::Right => from.x + from.w,
+        Direction::Up if around && from.y < EPS => 1.0,
+        Direction::Up => from.y,
+        Direction::Down if around && from.y + from.h > 1.0 - EPS => 0.0,
+        Direction::Down => from.y + from.h,
+    };
     all.iter()
         .filter(|(id, _)| *id != pane)
         .filter(|(_, r)| match direction {
-            Direction::Left => (r.x + r.w - from.x).abs() < EPS && overlaps(r.y, r.h, from.y, from.h),
-            Direction::Right => (from.x + from.w - r.x).abs() < EPS && overlaps(r.y, r.h, from.y, from.h),
-            Direction::Up => (r.y + r.h - from.y).abs() < EPS && overlaps(r.x, r.w, from.x, from.w),
-            Direction::Down => (from.y + from.h - r.y).abs() < EPS && overlaps(r.x, r.w, from.x, from.w),
+            Direction::Left => (r.x + r.w - edge).abs() < EPS && overlaps(r.y, r.h, from.y, from.h),
+            Direction::Right => (r.x - edge).abs() < EPS && overlaps(r.y, r.h, from.y, from.h),
+            Direction::Up => (r.y + r.h - edge).abs() < EPS && overlaps(r.x, r.w, from.x, from.w),
+            Direction::Down => (r.y - edge).abs() < EPS && overlaps(r.x, r.w, from.x, from.w),
         })
         .min_by(|(_, a), (_, b)| {
             let da = match direction {
@@ -372,6 +393,35 @@ mod tests {
         balance(&mut l);
         let r = rects(&l, Rect::UNIT);
         assert!((r[0].1.w - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn focus_goes_around() {
+        // [1 | (2 / 3) | 4]
+        let mut l = Layout::Pane(1);
+        split(&mut l, 1, 2, SplitDirection::Right, 0.5, 1.0);
+        split(&mut l, 2, 4, SplitDirection::Right, 0.5, 1.0);
+        split(&mut l, 2, 3, SplitDirection::Down, 0.5, 1.0);
+        assert_eq!(neighbor_around(&l, 1, Direction::Left), Some(4));
+        assert_eq!(neighbor_around(&l, 4, Direction::Right), Some(1));
+        assert_eq!(neighbor_around(&l, 2, Direction::Up), Some(3));
+        assert_eq!(neighbor_around(&l, 3, Direction::Down), Some(2));
+        // Inside the tab, the pane next to it as ever.
+        assert_eq!(neighbor_around(&l, 3, Direction::Right), Some(4));
+        assert_eq!(neighbor_around(&l, 3, Direction::Up), Some(2));
+        // Alone in its column, or in its tab, it keeps the focus.
+        assert_eq!(neighbor_around(&l, 1, Direction::Up), None);
+        assert_eq!(neighbor_around(&Layout::Pane(9), 9, Direction::Left), None);
+        // Seven equal panes: the shares' rounding does not hide the far edge.
+        let mut row = Layout::Pane(1);
+        for id in 2..=7 {
+            split(&mut row, id - 1, id, SplitDirection::Right, 0.5, 1.0);
+        }
+        balance(&mut row);
+        assert_eq!(neighbor_around(&row, 7, Direction::Right), Some(1));
+        assert_eq!(neighbor_around(&row, 1, Direction::Left), Some(7));
+        // Moving a pane stops at the edge.
+        assert_eq!(neighbor(&row, 7, Direction::Right), None);
     }
 
     #[test]

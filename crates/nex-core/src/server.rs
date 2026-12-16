@@ -628,7 +628,7 @@ impl State {
             }
             Request::FocusDirection { pane, direction } => {
                 let (si, ti) = self.find_pane_tab(pane).ok_or("no such pane")?;
-                let next = layout::neighbor(&self.sessions[si].tabs[ti].layout, pane, direction);
+                let next = layout::neighbor_around(&self.sessions[si].tabs[ti].layout, pane, direction);
                 match next {
                     Some(n) => {
                         self.focus(n);

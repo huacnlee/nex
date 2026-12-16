@@ -3,6 +3,7 @@
 ## Unreleased
 
 - On macOS, more than about eighty panes can be open at once; new ones failed with "dup of fd 253 failed".
+- Focus Pane Left, Right, Up and Down go around: past the tab's edge comes the pane at the opposite one.
 
 ## 0.1.1
 
