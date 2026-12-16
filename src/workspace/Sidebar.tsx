@@ -244,6 +244,8 @@ function SessionGroup(props: { session: SessionInfo; index: number }) {
 
 export function SessionSidebar() {
   const right = () => sidebarSide() === "right";
+  // Hidden, it stays in the layout (Compact) at no width.
+  const shown = () => expanded() && settings().sidebarVisible;
   let listEl: any;
   cleanup(registerTabTarget("sidebar-bar", null, () => listEl));
   const shellMenu = () =>
@@ -253,8 +255,8 @@ export function SessionSidebar() {
       testID="session-sidebar"
       // Compact panes start at a hairline (on the side toward them);
       // comfortable ones float apart.
-      class={`h-full overflow-hidden ${settings().paneStyle === "compact" ? (right() ? "border-l border-pane-border" : "border-r border-pane-border") : ""}`}
-      style={{ width: expanded() ? sidebarWidth() : 0 }}
+      class={`h-full overflow-hidden ${settings().paneStyle === "compact" && shown() ? (right() ? "border-l border-pane-border" : "border-r border-pane-border") : ""}`}
+      style={{ width: shown() ? sidebarWidth() : 0 }}
     >
       {/* Its content keeps its width against the window's edge, so as the
           sidebar narrows it slides out toward that edge rather than

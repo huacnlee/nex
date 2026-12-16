@@ -4,6 +4,8 @@
 
 - Nex has its own icon: a green pixel prompt and cursor on a dark screen in a gray case, in the taskbar, the Dock, Settings ▸
   General and the first launch. Settings ▸ General ▸ App Icon picks one of ten colorways.
+- Compact panes: hiding the sidebar gives the panes the whole window instead of bringing a tab bar in at the top;
+  the keys switch tabs.
 - Split Best Fit (Omarchy's Super+Enter) splits the pane under the pointer, and the focused one when there is none.
 - An inactive pane's buttons show when the pointer is over its terminal, not only over its header.
 - Toolbar layout (Settings ▸ Interface ▸ Toolbar), as Rex's: the tabs in a bar above or below the panes, or in the
