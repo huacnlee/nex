@@ -13,7 +13,7 @@ The first release of Nex, an open-source clone of Rex, the terminal.
 - Settings for the interface, tabs, panes, terminal (shell, font, cursor, selection), shortcuts and notifications.
 - Two keymaps: Default (Rex's keys) and Omarchy (Super keys for panes and tabs).
 - The shell of your choice for new panes on Windows: PowerShell, Nushell, Command Prompt.
-- Windows (x86_64) and macOS (Apple silicon).
+- Windows (x86_64), macOS (Apple silicon) and Linux (x86_64).
 
 In detail:
 
@@ -24,7 +24,7 @@ In detail:
   window's title bar no longer clashes with the panes under it.
 - Compact panes: hiding the sidebar gives the panes the whole window instead of bringing a tab bar in at the top;
   the keys switch tabs.
-- Install Nex with one command on macOS (`install.sh`) and Windows (`install.ps1`), from https://huacnlee.github.io/nex/.
+- Install Nex with one command on macOS and Linux (`install.sh`) and Windows (`install.ps1`), from https://huacnlee.github.io/nex/.
 - Split Best Fit (Omarchy's Super+Enter) splits the pane under the pointer, and the focused one when there is none.
 - An inactive pane's buttons show when the pointer is over its terminal, not only over its header.
 - Toolbar layout (Settings ▸ Interface ▸ Toolbar), as Rex's: the tabs in a bar above or below the panes, or in the

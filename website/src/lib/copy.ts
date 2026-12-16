@@ -12,7 +12,7 @@ const en = {
   installNotes: {
     macos: 'Apple silicon. Installs to ~/Applications without sudo, then updates itself.',
     windows: 'x86_64. Installs for your user and adds Nex to the Start menu, then updates itself.',
-    linux: 'There is no Linux package yet.',
+    linux: 'x86_64. Installs to ~/.local/share without sudo and adds Nex to your applications, then updates itself.',
   },
   sponsorText: 'If Nex is useful to you, please sponsor me.', sponsorButton: 'Sponsor on GitHub',
   screenshot: 'Nex with its sessions and tabs in the sidebar, and one tab split into panes: a coding agent at work beside the app it is building',
@@ -64,7 +64,7 @@ const zh: typeof en = {
   installNotes: {
     macos: '适用于 Apple 芯片。安装到 ~/Applications，不需要 sudo，之后会自行更新。',
     windows: '适用于 x86_64。只为当前用户安装，并加入开始菜单，之后会自行更新。',
-    linux: '暂时还没有 Linux 安装包。',
+    linux: '适用于 x86_64。安装到 ~/.local/share，不需要 sudo，并加入应用菜单，之后会自行更新。',
   },
   sponsorText: '如果 Nex 对你有用，欢迎赞助我。', sponsorButton: '在 GitHub 上赞助',
   screenshot: 'Nex 的侧栏列出会话与标签页，当前标签页分成几个面板：编码代理在工作，旁边是它正在构建的应用',

@@ -13,7 +13,7 @@ Nex 是一个 [Rex](https://www.superlogical.com/rex) 的开源克隆版本，�
 
 ## 安装
 
-macOS（Apple 芯片）：
+macOS（Apple 芯片）和 Linux（x86_64）：
 
 ```sh
 curl -fsSL https://huacnlee.github.io/nex/install.sh | sh
@@ -25,7 +25,7 @@ Windows（x86_64），在 PowerShell 中运行：
 irm https://huacnlee.github.io/nex/install.ps1 | iex
 ```
 
-之后 Nex 会自行更新。暂时没有 Linux 安装包。
+之后 Nex 会自行更新。
 
 ## 功能
 
@@ -51,7 +51,7 @@ irm https://huacnlee.github.io/nex/install.ps1 | iex
 
 ## 卸载
 
-macOS：
+macOS 和 Linux：
 
 ```sh
 curl -fsSL https://huacnlee.github.io/nex/install.sh | sh -s -- --uninstall

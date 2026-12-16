@@ -42,10 +42,8 @@ test('the install commands are the published ones, a tab per system', async ({ p
   await page.getByRole('button', { name: 'Copy' }).click();
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`irm ${site}/install.ps1 | iex`);
-  // Linux has no package, so nothing to copy either.
   await page.getByRole('tab', { name: 'Linux' }).click();
-  await expect(page.locator('#panel-linux')).toHaveText('There is no Linux package yet.');
-  await expect(page.locator('#copy')).toBeHidden();
+  await expect(page.locator('#command-linux')).toHaveText(`curl -fsSL ${site}/install.sh | sh`);
 });
 
 test('the screenshots load at their declared sizes', async ({ page }) => {

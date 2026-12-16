@@ -13,7 +13,7 @@ const site = 'https://huacnlee.github.io/nex';
 const panels = [
   { id: 'macos', label: 'macOS', command: `curl -fsSL ${site}/install.sh | sh`, script: 'install.sh', note: t.installNotes.macos },
   { id: 'windows', label: 'Windows', command: `irm ${site}/install.ps1 | iex`, script: 'install.ps1', note: t.installNotes.windows },
-  { id: 'linux', label: 'Linux', command: '', script: '', note: t.installNotes.linux },
+  { id: 'linux', label: 'Linux', command: `curl -fsSL ${site}/install.sh | sh`, script: 'install.sh', note: t.installNotes.linux },
 ];
 const related = [
   ['Noop', 'https://huacnlee.github.io/noop/', t.relatedItems.noop],
@@ -82,9 +82,8 @@ const related = [
             </div>
             {panels.map(({ id, command, script, note }, i) => (
               <div id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={i !== 0}>
-                {command
-                  ? <><pre id={`command-${id}`}><code>{command}</code></pre><p>{note} <a href={`${repo}/blob/main/${script}`}>{t.readScript}</a></p></>
-                  : <p class="none">{note}</p>}
+                <pre id={`command-${id}`}><code>{command}</code></pre>
+                <p>{note} <a href={`${repo}/blob/main/${script}`}>{t.readScript}</a></p>
               </div>
             ))}
             <p id="copy-status" class="sr-only" role="status"></p>
@@ -142,15 +141,11 @@ const related = [
       // Install tabs and copying.
       const copy = byId<HTMLButtonElement>('copy');
       const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-      const select = (tab: HTMLButtonElement) => {
-        tabs.forEach(item => {
-          item.setAttribute('aria-selected', String(item === tab));
-          item.tabIndex = item === tab ? 0 : -1;
-          byId(item.getAttribute('aria-controls')!).hidden = item !== tab;
-        });
-        // Linux has no command to copy yet.
-        copy.hidden = !document.querySelector('[role="tabpanel"]:not([hidden]) pre');
-      };
+      const select = (tab: HTMLButtonElement) => tabs.forEach(item => {
+        item.setAttribute('aria-selected', String(item === tab));
+        item.tabIndex = item === tab ? 0 : -1;
+        byId(item.getAttribute('aria-controls')!).hidden = item !== tab;
+      });
       tabs.forEach((tab, i) => {
         tab.addEventListener('click', () => select(tab));
         tab.addEventListener('keydown', event => {
@@ -181,7 +176,9 @@ const related = [
       });
 
       // Start on this visitor's platform.
-      if (/Win/i.test(navigator.userAgent)) select(byId<HTMLButtonElement>('tab-windows'));
+      const agent = navigator.userAgent;
+      if (/Win/i.test(agent)) select(byId<HTMLButtonElement>('tab-windows'));
+      else if (/Linux/i.test(agent) && !/Android/i.test(agent)) select(byId<HTMLButtonElement>('tab-linux'));
     </script>
   </body>
 </html>

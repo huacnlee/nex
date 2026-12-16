@@ -23,7 +23,13 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 curl -fsSL -o "$work/conpty.zip" "$url"
 echo "$sha256  $work/conpty.zip" | sha256sum -c --quiet -
-unzip -q "$work/conpty.zip" -d "$work/pkg"
+mkdir "$work/pkg"
+if command -v unzip > /dev/null; then
+  unzip -q "$work/conpty.zip" -d "$work/pkg"
+else
+  # Git Bash may have no unzip; Windows' own tar reads a zip.
+  "$(cygpath -S)/tar.exe" -xf "$(cygpath -w "$work/conpty.zip")" -C "$(cygpath -w "$work/pkg")"
+fi
 
 mkdir -p "$dest"
 cp "$work/pkg/runtimes/win-$arch/native/conpty.dll" "$dest/"

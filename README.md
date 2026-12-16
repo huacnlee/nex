@@ -14,7 +14,7 @@ do.
 
 ## Install
 
-macOS (Apple silicon):
+macOS (Apple silicon) and Linux (x86_64):
 
 ```sh
 curl -fsSL https://huacnlee.github.io/nex/install.sh | sh
@@ -26,7 +26,7 @@ Windows (x86_64), in PowerShell:
 irm https://huacnlee.github.io/nex/install.ps1 | iex
 ```
 
-Nex then updates itself. There is no Linux package yet.
+Nex then updates itself.
 
 ## Features
 
@@ -53,7 +53,7 @@ See and change all of them in Settings → Shortcuts, where you can also choose 
 
 ## Uninstall
 
-macOS:
+macOS and Linux:
 
 ```sh
 curl -fsSL https://huacnlee.github.io/nex/install.sh | sh -s -- --uninstall

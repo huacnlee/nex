@@ -1,11 +1,10 @@
-# Packages Nex for Windows and macOS. A tag `vX.Y.Z` publishes them as one GitHub release; running it by hand only
+# Packages Nex for Windows, macOS and Linux. A tag `vX.Y.Z` publishes them as one GitHub release; running it by hand only
 # builds them (workflow artifacts). The archives carry no version, so `releases/latest/download/<archive>` always
 # resolves:
 #
 # - `nex-windows-x86_64.zip`
 # - `nex-macos-aarch64.tar.gz`
-#
-# Linux waits for a libghostty-vt source build (Zig) in CI.
+# - `nex-linux-x86_64.tar.gz`
 name: Release
 on:
   push:
@@ -38,6 +37,9 @@ jobs:
           - os: macos-15
             platform: macos
             asset: nex-macos-aarch64.tar.gz
+          - os: ubuntu-24.04
+            platform: linux
+            asset: nex-linux-x86_64.tar.gz
     runs-on: ${{ matrix.os }}
     env:
       ASSET: ${{ matrix.asset }}
@@ -56,6 +58,23 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         with:
           version: "0.10"
+
+      - name: Linux system libraries
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev libglib2.0-bin xvfb dbus-x11
+
+      # libghostty-vt has no prebuilt library for Linux: its crate builds the pinned source with Zig.
+      - name: Zig
+        if: matrix.platform == 'linux'
+        run: |
+          name=zig-x86_64-linux-0.17.1
+          curl -fsSL --retry 3 "https://ziglang.org/download/0.17.1/$name.tar.xz" -o "$RUNNER_TEMP/zig.tar.xz"
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
 
       - name: Test
         run: |
@@ -85,11 +104,35 @@ jobs:
             macos)
               nsh package --target macos --arch aarch64 --sign - -o "$out" "${args[@]}"
               cp crates/nexd/target/release/nexd "$out/Nex.app/Contents/MacOS/"
+              # Sign again with nexd in it: the updater refuses an app whose signature is broken.
+              codesign --force --sign - --timestamp=none "$out/Nex.app/Contents/MacOS/nexd"
+              codesign --force --sign - --timestamp=none --preserve-metadata=entitlements,flags "$out/Nex.app"
+              codesign --verify --deep --strict "$out/Nex.app"
               COPYFILE_DISABLE=1 tar -czf "dist/$ASSET" -C "$out" Nex.app
               cp "dist/$ASSET" "dist/Nex-$version-macos-aarch64.tar.gz"
               ;;
+            linux)
+              nsh package --target linux -o "$out" "${args[@]}"
+              cp crates/nexd/target/release/nexd "$out/Nex/"
+              tar -czf "dist/$ASSET" -C "$out" Nex
+              cp "dist/$ASSET" "dist/Nex-$version-linux-x86_64.tar.gz"
+              ;;
           esac
           ls -l "$out" dist
+
+      # The package opens its window, and keeps running until it is stopped.
+      - name: Start the Linux package
+        if: matrix.platform == 'linux'
+        run: |
+          mkdir "$RUNNER_TEMP/try"
+          tar -xzf "dist/$ASSET" -C "$RUNNER_TEMP/try"
+          ! ldd "$RUNNER_TEMP/try/Nex/Nex" | grep 'not found'
+          status=0
+          NEX_HOME="$RUNNER_TEMP/try/home" dbus-run-session -- xvfb-run -a timeout 15 "$RUNNER_TEMP/try/Nex/Nex" \
+            > "$RUNNER_TEMP/try/log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/try/log"
+          [ "$status" = 124 ] || { echo "Nex exited by itself, with $status"; exit 1; }
+          ! grep -iE 'panicked|uncaught' "$RUNNER_TEMP/try/log"
 
       - uses: actions/upload-artifact@v4
         with:
