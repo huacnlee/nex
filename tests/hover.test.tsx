@@ -25,3 +25,4 @@ test("hovering an inactive pane's terminal shows its buttons", async () => {
   await app.wait(300);
   await app.waitUntil(() => app.count("id:pane-close") === 2, { timeout: 5000 });
 });
+

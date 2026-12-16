@@ -6,9 +6,9 @@
 import { computed, platform } from "nsh";
 import { Clipboard, keymap } from "nsh";
 import * as A from "../nex/actions";
-import { currentSession, currentSessionId, currentTab, focusedPaneId, paneInfo, sessions } from "../nex/client";
+import { currentSession, currentSessionId, currentTab, focusedPaneId, paneInfo, sessions, tabOfPane } from "../nex/client";
 import { layoutPanes } from "../nex/types";
-import { closeOverlay, diagnosticsOpen, find, openPalette, overlay, settingsOpen, settingsPage, terminalRef } from "./ui";
+import { closeOverlay, diagnosticsOpen, find, hoveredPane, openPalette, overlay, settingsOpen, settingsPage, terminalRef } from "./ui";
 import { DEFAULT_FONT_SIZE, setSetting, settings, type SuperKey } from "./settings";
 import { showToast } from "./toasts";
 import { canInstallUpdate, checkForUpdates, installUpdate } from "./updates";
@@ -37,6 +37,12 @@ export interface Command {
 
 const isMac = () => platform.os === "macos";
 const pane = () => focusedPaneId();
+/** The pane Split Best Fit splits: the one under the pointer (Omarchy's
+ * Super+Enter opens where you point), else the focused one. */
+const splitTarget = () => {
+  const h = hoveredPane();
+  return h != null && tabOfPane(h)?.tab.id === currentTab()?.id ? h : pane();
+};
 const hasPane = () => pane() != null;
 const multiPane = () => {
   const t = currentTab();
@@ -110,7 +116,7 @@ export const commands: Command[] = [
   { id: "pane.splitRight", title: "Split Pane Right", group: "Pane", mac: ["cmd+shift+right", "cmd+d"], other: ["ctrl+shift+d"], palette: true, enabled: hasPane, keywords: "split right", run: () => A.split(pane()!, "Right") },
   { id: "pane.splitUp", title: "Split Pane Up", group: "Pane", mac: ["cmd+shift+up"], palette: true, enabled: hasPane, keywords: "split up", run: () => A.split(pane()!, "Up") },
   { id: "pane.splitDown", title: "Split Pane Down", group: "Pane", mac: ["cmd+shift+down", "cmd+shift+d"], other: ["ctrl+shift+e"], palette: true, enabled: hasPane, keywords: "split down", run: () => A.split(pane()!, "Down") },
-  { id: "pane.splitBestFit", title: "Split Pane Best Fit", group: "Pane", mac: ["cmd+enter"], other: ["ctrl+shift+enter"], palette: true, enabled: hasPane, run: () => A.split(pane()!, "Auto") },
+  { id: "pane.splitBestFit", title: "Split Pane Best Fit", group: "Pane", mac: ["cmd+enter"], other: ["ctrl+shift+enter"], palette: true, enabled: hasPane, run: () => A.split(splitTarget()!, "Auto") },
   { id: "pane.focusLeft", title: "Focus Pane Left", group: "Pane", mac: ["cmd+alt+left"], other: ["ctrl+alt+left"], palette: true, enabled: multiPane, run: () => A.focusDirection(pane()!, "Left") },
   { id: "pane.focusRight", title: "Focus Pane Right", group: "Pane", mac: ["cmd+alt+right"], other: ["ctrl+alt+right"], palette: true, enabled: multiPane, run: () => A.focusDirection(pane()!, "Right") },
   { id: "pane.focusUp", title: "Focus Pane Up", group: "Pane", mac: ["cmd+alt+up"], other: ["ctrl+alt+up"], palette: true, enabled: multiPane, run: () => A.focusDirection(pane()!, "Up") },

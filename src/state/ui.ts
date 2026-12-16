@@ -75,6 +75,10 @@ export function terminalRef(pane: number | null | undefined): NexTerminalRef | u
 /** Whether the window has the keyboard (inactive windows fade panes). */
 export const windowFocused = signal(true);
 
+/** The pane under the pointer, if any: Super+Enter splits it rather than
+ * the focused one. */
+export const hoveredPane = signal<number | null>(null);
+
 /** Panes with text selected. */
 export const selectedPanes = signal<Record<number, boolean>>({});
 
