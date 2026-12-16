@@ -154,6 +154,7 @@
       "icon-developer-hi": "#c3d2dc",
       "icon-developer-lo": "#7590a8",
       "icon-glyph": "#ffffff",
+      "icon-silver-glyph": "#26313c",
       "scrim": "#0000004d",
       "shadow": "#00000099"
     },
@@ -298,6 +299,7 @@
       "icon-developer-hi": "#c3d2dc",
       "icon-developer-lo": "#7590a8",
       "icon-glyph": "#ffffff",
+      "icon-silver-glyph": "#26313c",
       "scrim": "#00000024",
       "shadow": "#00000033"
     }

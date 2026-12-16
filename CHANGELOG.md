@@ -4,6 +4,19 @@
 
 - Pasting an image works in programs that paste images themselves (Claude Code): with no text on the clipboard,
   Paste sends them Ctrl+V to read it, as Windows Terminal does.
+- The first launch shows Nex's mark breathing over "Starting a shell…", with dots stepping in turn.
+- Pop-up menus in Settings are as wide as their longest item: "Automatic (Windows PowerShell)" no longer wraps
+  over the next one.
+- Onboarding: choose the keymap (Default or Omarchy) and Omarchy's Super key, with the shortcuts shown following the
+  choice; the page takes the pane style as it is picked, and its buttons are neutral instead of blue.
+- Glass on macOS: the panes let the window's material through, in light and dark, as they do on Windows; before they
+  were all but opaque. The toolbar's selected tab is one pill of glass, as in the sidebar, not a pill in a capsule.
+- The selected tab's and the panes' edges are light along the top and bottom that fades at the sides, as Rex's, in
+  place of borders; light panes are less white. A window that is not the active one turns opaque.
+- Glass on macOS: the Command Palette, popovers, dialogs and the find bar show what is behind them, with one hairline
+  edge and a lighter shadow.
+- Closing a pane, tab or session no longer asks, unless a program is running in it, in front or in the background
+  (Settings ▸ Interface ▸ Closing can still ask always, or never).
 - Shortcuts work on Windows: it starts on the Default keymap (Ctrl+Shift+…), as Windows keeps most Super keys for
   itself; Omarchy's keys now come on top of Default's instead of replacing them. The palette, switcher, activity,
   find bar and dialogs take their keys even while a terminal has the keyboard.
@@ -47,7 +60,7 @@
   or onto its middle to swap them; the drop zone slides between edges as the pointer moves.
 - Omarchy keys follow Omarchy: Super+F full screen, Super+Alt+F zoom, Super+T new tab, Super+N new session, Super+,
   Settings, Super+A select all, Alt+Tab next pane; the Command Palette keeps its own key. Shortcut labels say Super.
-  Settings ▸ Shortcuts can make Super the Windows key, Alt or Ctrl+Alt.
+  Settings ▸ Shortcuts can make Super the Windows key or Alt.
 - Compact panes run to the window's edges with hairlines between them, as Rex's compact layout.
 - The sidebar slides open and closed, and its edge drags it wider or narrower (double-press: back to 260 pt).
 - The selected tab and Settings page are a pill of glass, as Rex's; fields, steppers and the back/forward pill share
