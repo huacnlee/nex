@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Glass on macOS: the panes let the window's material through, in light and dark, as they do on Windows; before they
+  were all but opaque. The toolbar's selected tab is one pill of glass, as in the sidebar, not a pill in a capsule.
+- The selected tab's and the panes' edges are light along the top and bottom that fades at the sides, as Rex's, in
+  place of borders; light panes are less white. A window that is not the active one turns opaque.
+- Glass on macOS: the Command Palette, popovers, dialogs and the find bar show what is behind them, with one hairline
+  edge and a lighter shadow.
 - Closing a pane, tab or session no longer asks, unless a program is running in it, in front or in the background
   (Settings ▸ Interface ▸ Closing can still ask always, or never).
 - Shortcuts work on Windows: it starts on the Default keymap (Ctrl+Shift+…), as Windows keeps most Super keys for

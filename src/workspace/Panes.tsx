@@ -17,7 +17,7 @@ import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
 import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalRef, unregisterTerminal, windowFocused, windowMaximized } from "../state/ui";
-import { ActivityWord, color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls } from "../ui";
+import { ActivityWord, color, colorTransition, duration, motion, glassAlpha, glassOn, paneGlassEdge, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
 import { paneTitle, paneTitleParts } from "./titles";
@@ -126,14 +126,20 @@ function PaneCard(props: {
     return t;
   };
   const activity = () => info()?.activity ?? "Idle";
+  const paneGround = () => {
+    const bg = paneTheme().background;
+    return windowFocused() ? translucent(bg, darkGround(bg) ? glassAlpha.pane : glassAlpha.paneLight) : bg;
+  };
+  /** Ringed as the active pane (Settings ▸ Interface ▸ Panes). */
+  const lit = () => focused() && multi() && settings().highlightActiveEdges;
   const lineHeight = () => BASE_LINE * (1 + settings().lineHeight / 100);
 
   return (
     <View
       testID={`pane-${props.id}`}
-      class={`absolute overflow-hidden ${glassOn() ? "" : "bg-pane"} ${compact() ? "" : "rounded-(--radius-pane) border"} ${
-        focused() && multi() && settings().highlightActiveEdges ? "border-ring" : glassOn() ? "border-glass-rim" : "border-pane-border"
-      }`}
+      class={`absolute overflow-hidden ${glassOn() ? "" : "bg-pane"} ${
+        compact() ? "" : `rounded-(--radius-pane) ${glassOn() ? "p-px" : "border"}`
+      } ${lit() ? "border-ring" : "border-pane-border"}`}
       style={{
         left: props.x,
         top: props.y,
@@ -141,13 +147,12 @@ function PaneCard(props: {
         height: props.h,
         display: props.visible ? "flex" : "none",
         flexDirection: "column",
-        // Glass: the terminal's ground, see-through, over the window's
-        // material; the terminal itself draws no ground of its own.
-        backgroundColor: glassOn() ? translucent(paneTheme().background, glassAlpha.pane) : undefined,
-        // Rex: a pane is a slab under the glass, its top edge catching light.
+        // Glass: the terminal's ground, see-through over the window's
+        // material while the window is active; the terminal itself draws no ground of its own.
+        backgroundColor: glassOn() ? paneGround() : undefined,
+        // Its edge is light and shade, not a border (see `paneGlassEdge`).
         // (Compact: none; the hairlines between panes are the gaps.)
-        borderTopColor:
-          glassOn() && !compact() && !(focused() && multi() && settings().highlightActiveEdges) ? color("glass-highlight") : undefined,
+        boxShadow: glassOn() && !compact() ? (lit() ? `inset 0 0 0 1px ${color("ring")}` : paneGlassEdge()) : undefined,
       }}
       onMouseEnter={() => {
         hovered.set(true);
