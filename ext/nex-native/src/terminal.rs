@@ -131,6 +131,10 @@ pub enum NexTerminalEvent {
     /// How many rows the view is scrolled back from the bottom.
     #[args(offset)]
     Scrolled(f64),
+    /// The pointer came over the terminal, or left it: its pane is hovered
+    /// (the pointer over this native view is its own, not its parent's).
+    #[args(hovered)]
+    Hover(bool),
     /// A press with the pane-drag modifier drags the pane: `phase` is
     /// "start", "move" or "end", at a point of the page.
     #[args(phase, x, y)]
@@ -1333,6 +1337,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
     };
 
     let (down, mv, up, wh, ctx) = (v.clone(), v.clone(), v.clone(), v.clone(), v.clone());
+    let hover_cx = v.cx.clone();
     view()
         .overflow_hidden()
         .cursor({
@@ -1344,6 +1349,14 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         .on_layout(on_layout)
         .on_press_down(move |e: &PressEvent| down.press_down(e))
         .on_mouse_move(move |e: &MouseEvent| mv.mouse_move(e))
+        .on_mouse_enter({
+            let cx = hover_cx.clone();
+            move |_: &MouseEvent| cx.emit(NexTerminalEvent::Hover(true))
+        })
+        .on_mouse_leave({
+            let cx = hover_cx.clone();
+            move |_: &MouseEvent| cx.emit(NexTerminalEvent::Hover(false))
+        })
         .on_mouse_up(move |e: &MouseEvent| up.mouse_up(e))
         .on_wheel(move |e: &WheelEvent| wh.wheel(e))
         .on_context_menu(move |e: &ContextMenuEvent| {
