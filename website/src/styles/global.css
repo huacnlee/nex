@@ -92,7 +92,7 @@ h1 span { display: block; }
 .command :focus-visible { outline-color: #F4F5F7; }
 .command + p { margin-top: 16px; }
 .install [id^='panel'] > p { max-width: 78ch; color: var(--ink-soft); }
-.install code { white-space: pre; }
+.install p code { white-space: nowrap; }
 .install [id^='panel'] > p code { color: var(--ink); font-weight: 700; }
 
 /* The app */

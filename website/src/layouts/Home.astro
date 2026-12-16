@@ -71,7 +71,7 @@ const related = [
       <section class="shell hero" aria-labelledby="title">
         <img src={asset('icon.png')} width="112" height="112" alt="" />
         <h1 id="title">{t.heading.map(line => <span>{line}</span>)}</h1>
-        <p>{t.intro}</p>
+        <p>{t.intro[0]}<a href="https://nsh.dev">NSH</a>{t.intro[1]}</p>
       </section>
 
       <section class="shell install" id="install" aria-labelledby="install-title">
