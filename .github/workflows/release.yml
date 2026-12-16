@@ -55,7 +55,7 @@ jobs:
 
       - uses: native-shell/setup-nsh@v1
         with:
-          version: nightly
+          version: "0.10"
 
       - name: Test
         run: |
@@ -113,7 +113,7 @@ jobs:
           merge-multiple: true
       - uses: native-shell/setup-nsh@v1
         with:
-          version: nightly
+          version: "0.10"
 
       # The updater's manifest (latest.json), signed with the key whose
       # public half is nsh.json's updater.publicKey: installed apps check it

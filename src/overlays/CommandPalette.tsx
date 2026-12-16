@@ -48,7 +48,7 @@ const PAGE_TITLE: Record<string, string> = {
 };
 
 export function CommandPalette() {
-  const page = computed<PalettePage>(() => {
+  const page = computed((): PalettePage => {
     const o = overlay();
     return (o?.kind === "palette" && o.page) || { kind: "commands" };
   });
