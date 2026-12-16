@@ -93,7 +93,7 @@ pub struct NexTerminalProps {
     #[prop(default = false)]
     pub copy_on_select: Prop<bool>,
     /// The modifier that drags the pane instead of selecting ("super",
-    /// "alt" or "ctrl+alt": Omarchy's Super-drag); none: presses select.
+    /// "alt": Omarchy's Super-drag); none: presses select.
     pub pane_drag_modifier: Prop<Option<SharedString>>,
     /// Send focus in/out reports to programs that ask (default on).
     #[prop(default = true)]
@@ -436,7 +436,6 @@ impl View_ {
         match self.pane_drag_modifier.get_untracked().as_deref() {
             Some("super") => mods.cmd,
             Some("alt") => mods.alt && !mods.ctrl,
-            Some("ctrl+alt") => mods.alt && mods.ctrl,
             _ => false,
         }
     }
