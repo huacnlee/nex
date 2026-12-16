@@ -55,6 +55,8 @@ const related = [
       try { mode = localStorage.getItem('nex-mode'); } catch {}
       document.documentElement.dataset.theme = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
     </script>
+    {/* Counts page views, anonymously; on this computer (localhost) it sends nothing. */}
+    <script is:inline defer src="https://nsmetry.huacnlee-account.workers.dev/em.js" data-domain="nex"></script>
   </head>
   <body>
     <a class="skip" href="#main">{t.skip}</a>
@@ -189,6 +191,7 @@ const related = [
         try {
           await navigator.clipboard.writeText(command);
           say(true);
+          (window as { nsmetry?: (event: string) => void }).nsmetry?.('copy_install');
           reset = window.setTimeout(() => say(false), 1600);
         } catch { status.textContent = copy.dataset.error!; }
       });

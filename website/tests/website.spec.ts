@@ -2,6 +2,16 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const site = 'https://huacnlee.github.io/nex';
+const counter = 'https://nsmetry.huacnlee-account.workers.dev';
+
+// The page's counter, answered here: no test reaches the real one.
+const counted = new Map<string, string[]>();
+test.beforeEach(async ({ page }, info) => {
+  const events: string[] = [];
+  counted.set(info.testId, events);
+  await page.exposeFunction('recordEvent', (name: string) => { events.push(name); });
+  await page.route(`${counter}/**`, route => route.fulfill({ contentType: 'text/javascript', body: 'window.nsmetry = name => recordEvent(name);' }));
+});
 
 test('both languages load without errors, link to each other and name their own address', async ({ page }) => {
   const errors: string[] = [];
@@ -30,8 +40,9 @@ test('the site serves the repository installers', async ({ page }) => {
   }
 });
 
-test('the install commands are the published ones, a tab per system', async ({ page }) => {
+test('the install commands are the published ones, a tab per system', async ({ page }, info) => {
   await page.goto('./');
+  await expect(page.locator(`script[src="${counter}/em.js"]`)).toHaveAttribute('data-domain', 'nex');
   await page.getByRole('tab', { name: 'macOS' }).click();
   await expect(page.locator('#command-macos')).toHaveText(`curl -fsSL ${site}/install.sh | sh`);
   await page.getByRole('tab', { name: 'macOS' }).press('ArrowRight');
@@ -42,6 +53,7 @@ test('the install commands are the published ones, a tab per system', async ({ p
   await page.getByRole('button', { name: 'Copy' }).click();
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`irm ${site}/install.ps1 | iex`);
+  await expect.poll(() => counted.get(info.testId)).toEqual(['copy_install']);
   await page.getByRole('tab', { name: 'Linux' }).click();
   await expect(page.locator('#command-linux')).toHaveText(`curl -fsSL ${site}/install.sh | sh`);
 });
