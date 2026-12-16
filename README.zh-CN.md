@@ -7,11 +7,13 @@
   <a href="README.md">English</a> · 简体中文
 </p>
 
-<p align="center"><img src="website/public/screenshot.webp" alt="Nex：侧栏里的会话，以及分成三个面板的标签页" width="900"></p>
-<p align="center">
-  <img src="website/public/screenshot-toolbar.webp" alt="标签页排在窗口顶部" width="446">
-  <img src="website/public/screenshot-light.webp" alt="浅色主题" width="446">
-</p>
+<table>
+  <tr><td colspan="2"><img src="website/public/screenshot.webp" alt="Nex：侧栏里的会话，以及分成三个面板的标签页"></td></tr>
+  <tr>
+    <td width="50%"><img src="website/public/screenshot-toolbar.webp" alt="标签页排在窗口顶部"></td>
+    <td width="50%"><img src="website/public/screenshot-light.webp" alt="浅色主题"></td>
+  </tr>
+</table>
 
 Nex 是一个 [Rex](https://www.superlogical.com/rex) 的开源克隆版本，用于实验 [NSH](https://nsh.dev) 的能力。
 

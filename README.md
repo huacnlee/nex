@@ -7,11 +7,13 @@
   English · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-<p align="center"><img src="website/public/screenshot.webp" alt="Nex: sessions in the sidebar, and a tab split into three panes" width="900"></p>
-<p align="center">
-  <img src="website/public/screenshot-toolbar.webp" alt="The tabs along the top of the window" width="446">
-  <img src="website/public/screenshot-light.webp" alt="A light theme" width="446">
-</p>
+<table>
+  <tr><td colspan="2"><img src="website/public/screenshot.webp" alt="Nex: sessions in the sidebar, and a tab split into three panes"></td></tr>
+  <tr>
+    <td width="50%"><img src="website/public/screenshot-toolbar.webp" alt="The tabs along the top of the window"></td>
+    <td width="50%"><img src="website/public/screenshot-light.webp" alt="A light theme"></td>
+  </tr>
+</table>
 
 Nex is an open-source clone of [Rex](https://www.superlogical.com/rex), built to try out what [NSH](https://nsh.dev) can
 do.
