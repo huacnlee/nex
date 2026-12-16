@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>A cross-platform terminal for macOS, Windows and Linux.</b><br>
-  <a href="https://huacnlee.github.io/nex/">Website</a> · English · <a href="README.zh-CN.md">简体中文</a>
+  English · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center"><img src="website/public/screenshot.webp" alt="Nex: sessions in the sidebar, and a tab split into three panes" width="900"></p>

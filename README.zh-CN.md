@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>跨平台终端，支持 macOS、Windows 和 Linux。</b><br>
-  <a href="https://huacnlee.github.io/nex/zh-CN/">网站</a> · <a href="README.md">English</a> · 简体中文
+  <a href="README.md">English</a> · 简体中文
 </p>
 
 <p align="center"><img src="website/public/screenshot.webp" alt="Nex：侧栏里的会话，以及分成三个面板的标签页" width="900"></p>
