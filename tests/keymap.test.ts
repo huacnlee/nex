@@ -3,7 +3,7 @@
 import { expect, test } from "nsh/test";
 import { commandsById, keymapBindings, withSuper } from "../src/state/commands";
 
-const keys = (id: string, superKey: "super" | "alt" | "ctrl+alt" = "super") => keymapBindings(commandsById.get(id)!, "omarchy", superKey);
+const keys = (id: string, superKey: "super" | "alt" = "super") => keymapBindings(commandsById.get(id)!, "omarchy", superKey);
 
 test("Omarchy: panes, tabs and sessions on Super", () => {
   // Splitting is Super+Enter alone.
@@ -31,9 +31,9 @@ test("Super+O pops the pane out (zoom), and shown keys say Super", async () => {
   expect(bindingsOf(commandsById.get("tab.new")!)[0]).toBe("super+t");
 });
 
-test("Super can stand for Alt or Ctrl+Alt", () => {
+test("Super can stand for Alt", () => {
   expect(keys("pane.splitBestFit", "alt")[0]).toBe("alt+enter");
-  expect(keys("pane.moveLeft", "ctrl+alt")[0]).toBe("ctrl+alt+shift+left");
+  expect(keys("pane.moveLeft", "alt")[0]).toBe("alt+shift+left");
   // A key that already has Alt would collide (Super+Alt+F as Super+F): unbound.
   expect(withSuper("super+alt+f", "alt")).toBe(null);
   expect(keys("pane.zoom", "alt").includes("alt+f")).toBe(false);

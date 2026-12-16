@@ -44,6 +44,17 @@ async function walk(app: App) {
   await app.waitFor("text:Drive Nex from the keyboard");
   // Windows bindings, as Settings ▸ Shortcuts has them.
   expect(app.shows("label:Ctrl+Shift+K")).toBe(true);
+  // Omarchy's keys, and a stand-in for Super, show on the keycaps at once.
+  expect(app.shows("id:onboarding-super-key")).toBe(false);
+  await app.press("label:Omarchy");
+  await app.waitFor("id:onboarding-super-key");
+  expect(app.shows("label:Super+N")).toBe(true);
+  await app.press("label:Alt");
+  await app.waitFor("label:Alt+N");
+  await app.waitUntil(() => saved(app).keymap === "omarchy" && saved(app).superKey === "alt");
+  await app.press("label:Default");
+  await app.waitFor("id:onboarding-super-key", { state: "gone" });
+  expect(app.shows("label:Ctrl+Shift+K")).toBe(true);
   await app.press("role:button[Continue]");
 
   await app.waitFor("text:You're all set");

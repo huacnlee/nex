@@ -86,7 +86,7 @@ function SidebarRow(props: { page: PageDef }) {
       accessibilityLabel={props.page.title}
       accessibilityState={{ selected: selected() }}
       class={`h-8 flex-row items-center gap-2 px-1.5 rounded-[10px] ${selected() ? "" : glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover"}`}
-      style={selected() ? selectedGlass() : { borderWidth: 1, borderColor: "transparent" }}
+      style={selected() ? { ...selectedGlass(), paddingLeft: 7, paddingRight: 7 } : { borderWidth: 1, borderColor: "transparent" }}
       onPress={() => goTo(props.page.id)}
     >
       <AppIcon icon={props.page.icon} tone={props.page.tone} />
@@ -94,6 +94,10 @@ function SidebarRow(props: { page: PageDef }) {
     </View>
   );
 }
+
+/** Whether the Settings window is the active one. */
+const settingsWindow = signal<WindowRef | null>(null);
+const focused = computed(() => settingsWindow()?.state()?.focused ?? true);
 
 function Sidebar() {
   const query = signal("");
@@ -108,7 +112,7 @@ function Sidebar() {
       // Off macOS (no traffic lights above it) the search field's middle is
       // the back/forward pill's, 26 pt down the 52 pt title bar, and it sits
       // as far from the window's left edge as from its top: 12 pt.
-      style={{ paddingTop: platform.os === "macos" ? 52 : 12, ...(glassOn() ? glassSurface(color("sidebar"), 0.35) : {}) }}
+      style={{ paddingTop: platform.os === "macos" ? 52 : 12, ...(glassOn() ? glassSurface(color("sidebar"), 0.35, focused()) : {}) }}
     >
       <View class="mx-1">
         <SearchField placeholder="Search Settings" value={query()} onChange={(v) => query.set(v)} testID="settings-search" />
@@ -211,7 +215,10 @@ export function SettingsWindow() {
     <Window
       id="settings"
       open={settingsOpen()}
-      ref={(r) => (win = r)}
+      ref={(r) => {
+        win = r;
+        settingsWindow.set(r);
+      }}
       onOpenChange={(e) => settingsOpen.set(e.open)}
       title={`Settings - ${title()}`}
       titleBar={{ style: "hidden", height: 52 }}
@@ -227,7 +234,7 @@ export function SettingsWindow() {
     >
       <View
         class={`flex-1 flex-row ${glassOn() ? "" : "bg-settings-detail"}`}
-        style={glassOn() ? glassSurface(color("settings-detail"), 0.72) : undefined}
+        style={glassOn() ? glassSurface(color("settings-detail"), 0.72, focused()) : undefined}
         testID="settings-window"
       >
         <Sidebar />
