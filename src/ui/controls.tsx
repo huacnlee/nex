@@ -64,6 +64,11 @@ export function PopupSelect<T extends string>(props: {
       value={props.value}
       items={props.options.map((o) => ({ value: o.value, title: o.label }))}
       onChange={(e) => e.value && props.onChange(e.value as T)}
+      // Below the trigger, its right edge on the trigger's: the trigger sits
+      // at a row's right end, so the list stays inside the settings card.
+      // macOS's default covers the trigger with the chosen row, which put
+      // this wider list out past the card's right edge.
+      cover={false}
       placement="bottom"
       align="end"
       // As wide as its longest item, so each stays on one line (a row is
@@ -71,7 +76,7 @@ export function PopupSelect<T extends string>(props: {
       // the trigger's width otherwise, so it is measured from the titles.
       popupClass="rounded-[10px] border border-menu-border bg-menu p-1"
       popupStyle={{ boxShadow: shadow.panel, minWidth: menuWidth(props.options.map((o) => o.label)) }}
-      itemClass="h-6 px-2 rounded-[5px] text-[13px] text-foreground hover:bg-menu-highlight focus:bg-menu-highlight hover:text-selection-row-foreground focus:text-selection-row-foreground"
+      itemClass="flex-row items-center h-6 px-2 rounded-[5px] text-[13px] text-foreground hover:bg-menu-highlight focus:bg-menu-highlight hover:text-selection-row-foreground focus:text-selection-row-foreground"
       trigger={
         <View class={`flex-row items-center gap-2 h-6 ${props.disabled ? "opacity-45" : ""}`}>
           <Text class="text-[13px] text-foreground">{current()?.label ?? props.value}</Text>
