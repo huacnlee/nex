@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+The first release of Nex, an open-source clone of Rex, the terminal.
+
+- Sessions, tabs and splits that keep running when the window closes.
+- Ghostty's terminal engine (libghostty-vt): true color, the Kitty keyboard protocol, mouse reporting, hyperlinks,
+  prompt marks and the working directory.
+- Command Palette, Session Switcher, Find, and the Activity popover for programs and coding agents (OSC 7501).
+- Themes: Rex's Merino Light and Dark, built-in themes, a theme editor, Ghostty and iTerm2 theme import, and the
+  window tinted with the theme.
+- Settings for the interface, tabs, panes, terminal (shell, font, cursor, selection), shortcuts and notifications.
+- Two keymaps: Default (Rex's keys) and Omarchy (Super keys for panes and tabs).
+- The shell of your choice for new panes on Windows: PowerShell, Nushell, Command Prompt.
+- Windows (x86_64) and macOS (Apple silicon).
+
+In detail:
 
 - Ctrl+Alt+I and Ctrl+Alt+M reach the program on macOS; before they sent nothing.
 - Nex has its own icon: a green pixel prompt and cursor on a dark screen in a gray case, in the taskbar, the Dock, Settings ▸
@@ -89,18 +104,3 @@
 - Windows: choose the default shell (Settings ▸ Terminal, Choose Default Shell…) and open a tab with any installed
   shell (New Tab with Shell…, or the ⌄ beside + in the toolbar): PowerShell 7, Windows PowerShell, Nushell,
   Command Prompt. macOS and Linux start the login shell.
-
-## 0.1.0
-
-The first release of Nex, an open-source clone of Rex, the terminal.
-
-- Sessions, tabs and splits that keep running when the window closes.
-- Ghostty's terminal engine (libghostty-vt): true color, the Kitty keyboard protocol, mouse reporting, hyperlinks,
-  prompt marks and the working directory.
-- Command Palette, Session Switcher, Find, and the Activity popover for programs and coding agents (OSC 7501).
-- Themes: Rex's Merino Light and Dark, built-in themes, a theme editor, Ghostty and iTerm2 theme import, and the
-  window tinted with the theme.
-- Settings for the interface, tabs, panes, terminal (shell, font, cursor, selection), shortcuts and notifications.
-- Two keymaps: Default (Rex's keys) and Omarchy (Super keys for panes and tabs).
-- The shell of your choice for new panes on Windows: PowerShell, Nushell, Command Prompt.
-- Windows (x86_64) and macOS (Apple silicon).
