@@ -4,6 +4,7 @@
 
 - The app's icon is as large as the others in the macOS Dock, in every colorway: its margin was applied twice.
 - Green Black is the app's icon unless you chose another: the green screen in a dark case.
+- In-app notices are glass, as the panes are: what is behind shows through, and their edge catches the light.
 
 ## 0.1.0
 

@@ -46,7 +46,7 @@ export function Toasts(props: { onShowPane: (pane: number) => void }) {
                 dismissToast(t().id);
               }}
             >
-              <PanelFrame width={320}>
+              <PanelFrame width={320} elevation="toast">
                 <View class="flex-row items-start gap-2.5 p-1.5" accessibilityLiveRegion="polite">
                   <View class="pt-0.5">
                     <Icon name={icon} size={16} tone={tone} />

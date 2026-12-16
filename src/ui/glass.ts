@@ -41,6 +41,9 @@ export const glassAlpha = {
    * than half and the panel reads as opaque, much less and what is behind
    * drowns the shortcuts' grey. */
   panel: mac ? 0.5 : 1,
+  /** In-app notices: a few words over a terminal, so they can be clearer
+   * than a popover's list. */
+  toast: mac ? 0.28 : 1,
   /** Popovers in Classic. */
   panelClassic: mac ? 0.97 : 1,
   /** Dialogs, over terminals that recede behind them. */
@@ -95,9 +98,9 @@ export function glassControl(interactive = true) {
  * Elsewhere the panel colour alone, all but opaque: Windows' backdrop
  * blur does not reach the terminals' canvases and, on a partial redraw,
  * reads the view's own last frame, leaving a ghost of its text. */
-export function frosted(panel: string, kind: "popover" | "dialog" = "popover") {
+export function frosted(panel: string, kind: "popover" | "dialog" | "toast" = "popover") {
   const glass = glassOn();
-  const alpha = kind === "dialog" ? (glass ? glassAlpha.dialog : glassAlpha.dialogClassic) : glass ? glassAlpha.panel : glassAlpha.panelClassic;
+  const alpha = kind === "dialog" ? (glass ? glassAlpha.dialog : glassAlpha.dialogClassic) : glass ? glassAlpha[kind === "toast" ? "toast" : "panel"] : glassAlpha.panelClassic;
   if (!mac) return { backgroundColor: translucent(panel, alpha) };
   return {
     ...(glass ? { glassEffect: "regular" as const } : {}),

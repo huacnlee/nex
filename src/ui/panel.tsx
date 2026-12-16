@@ -9,7 +9,7 @@ import { createMotion, keymap, motions, Text, View, type JSX } from "nsh";
 import { Input } from "nsh/base";
 import type { InputRef } from "nsh";
 import { Icon, type IconTone } from "./icon";
-import { color, duration, motion, shadow } from "./tokens";
+import { color, duration, motion, paneGlassEdge, shadow } from "./tokens";
 import { frosted, glassOn, translucent } from "./glass";
 export { Keycap } from "./marks";
 import type { IconName } from "./icons";
@@ -22,8 +22,9 @@ export function PanelFrame(props: {
   testID?: string;
   /** How it appears: a quick zoom by default (Animation style decides how quick). */
   enter?: "zoomIn" | "fadeInDown" | "fadeInUp" | "none";
-  /** Its lift: a popover's (default) or a dialog's, a little higher. */
-  elevation?: "popover" | "dialog";
+  /** Its lift: a popover's (default), a dialog's, a little higher, or a
+   * notice's, whose glass is clearer and has a pane's lit edge. */
+  elevation?: "popover" | "dialog" | "toast";
   /** Corner radius in points; Rex's panel radius when omitted. */
   radius?: number;
 }) {
@@ -50,7 +51,8 @@ export function PanelFrame(props: {
       <View
         class={`rounded-(--radius-panel) p-1.5 overflow-hidden ${glassOn() ? "" : "border border-panel-border"}`}
         style={{
-          ...frosted(color("panel"), props.elevation === "dialog" ? "dialog" : "popover"),
+          ...frosted(color("panel"), props.elevation),
+          ...(glassOn() && props.elevation === "toast" ? { boxShadow: paneGlassEdge() } : {}),
           ...(props.radius != null ? { borderRadius: props.radius } : {}),
         }}
       >
