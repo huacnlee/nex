@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A light theme tints the window in its own hue, a step darker than the panes, instead of a grey: an inactive
+  window's title bar no longer clashes with the panes under it.
 - Split Best Fit (Omarchy's Super+Enter) splits the pane under the pointer, and the focused one when there is none.
 - An inactive pane's buttons show when the pointer is over its terminal, not only over its header.
 - Toolbar layout (Settings ▸ Interface ▸ Toolbar), as Rex's: the tabs in a bar above or below the panes, or in the
