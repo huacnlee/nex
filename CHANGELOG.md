@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Nex counts anonymous usage: the screens opened and a few actions, never what is in a terminal. Settings ▸ General ▸ Share anonymous usage turns it off.
 - On macOS, more than about eighty panes can be open at once; new ones failed with "dup of fd 253 failed".
