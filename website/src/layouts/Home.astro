@@ -21,7 +21,6 @@ const looks = [
   { id: 'toolbar', image: 'screenshot-toolbar.webp' },
   { id: 'compact', image: 'screenshot-compact.webp' },
   { id: 'palette', image: 'screenshot-palette.webp' },
-  { id: 'light', image: 'screenshot-light.webp' },
 ].map(look => ({ ...look, label: t.looks[look.id as keyof typeof t.looks][0], alt: t.looks[look.id as keyof typeof t.looks][1] }));
 const related = [
   ['Noop', 'https://huacnlee.github.io/noop/', t.relatedItems.noop],

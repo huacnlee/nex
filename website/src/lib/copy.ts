@@ -21,7 +21,6 @@ const en = {
     toolbar: ['Toolbar', 'The same tab with the tabs along the top of the window instead of in a sidebar'],
     compact: ['Compact', 'Compact panes: they run to the window’s edges, with thin lines between them and no toolbar'],
     palette: ['Palette', 'The command palette open over the panes, with its commands and their shortcuts'],
-    light: ['Light', 'The sidebar and the panes in a light theme'],
   },
   featuresTitle: 'What it does',
   features: [
@@ -80,7 +79,6 @@ const zh: typeof en = {
     toolbar: ['工具栏', '同一个标签页，标签排在窗口顶部，而不是侧栏里'],
     compact: ['紧凑', '紧凑的窗格：一直铺到窗口边缘，之间只有细线，没有工具栏'],
     palette: ['命令面板', '命令面板打开在窗格上方，列出命令和快捷键'],
-    light: ['浅色', '浅色主题下的侧栏和窗格'],
   },
   featuresTitle: '功能',
   features: [

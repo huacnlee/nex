@@ -11,7 +11,7 @@
   <tr><td colspan="2"><img src="website/public/screenshot.webp" alt="Nex: sessions in the sidebar, and a tab split into three panes"></td></tr>
   <tr>
     <td width="50%"><img src="website/public/screenshot-toolbar.webp" alt="The tabs along the top of the window"></td>
-    <td width="50%"><img src="website/public/screenshot-light.webp" alt="A light theme"></td>
+    <td width="50%"><img src="website/public/screenshot-compact.webp" alt="Compact panes, edge to edge with thin lines between them"></td>
   </tr>
 </table>
 

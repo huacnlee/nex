@@ -11,7 +11,7 @@
   <tr><td colspan="2"><img src="website/public/screenshot.webp" alt="Nex：侧栏里的会话，以及分成三个面板的标签页"></td></tr>
   <tr>
     <td width="50%"><img src="website/public/screenshot-toolbar.webp" alt="标签页排在窗口顶部"></td>
-    <td width="50%"><img src="website/public/screenshot-light.webp" alt="浅色主题"></td>
+    <td width="50%"><img src="website/public/screenshot-compact.webp" alt="紧凑模式：面板铺到窗口边缘，之间只有细线"></td>
   </tr>
 </table>
 
