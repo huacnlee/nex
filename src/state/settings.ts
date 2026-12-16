@@ -174,7 +174,7 @@ export const defaultSettings: Settings = {
   fadeForInactiveWindows: true,
   autobalance: true,
   focusFollowsMouse: false,
-  closeConfirm: "always",
+  closeConfirm: "ifRunning",
   lightTheme: "merino-light",
   darkTheme: "merino-dark",
   fontFamily: "",
@@ -230,7 +230,7 @@ export const defaultSettings: Settings = {
   autoDownloadUpdates: true,
   autoInstallUpdates: true,
   lastUpdateCheck: null,
-  revision: 4,
+  revision: 5,
 };
 
 const KEY = "nex.settings.v1";
@@ -274,7 +274,10 @@ export async function loadSettings(): Promise<void> {
       // Before revision 4 the session sidebar did not exist: the saved
       // `sidebarVisible: false` was the old default, so it opens now.
       if ((stored.revision ?? 1) < 4) delete stored.sidebarVisible;
-      stored.revision = 4;
+      // Before revision 5 closing always asked by default; every setting is
+      // saved, so a saved "always" is that default.
+      if ((stored.revision ?? 1) < 5 && stored.closeConfirm === "always") delete stored.closeConfirm;
+      stored.revision = 5;
       settings.set(merge(defaultSettings, stored));
     }
   } catch {

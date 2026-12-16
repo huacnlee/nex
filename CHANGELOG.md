@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Closing a pane, tab or session no longer asks, unless a program is running in it, in front or in the background
+  (Settings ▸ Interface ▸ Closing can still ask always, or never).
 - Shortcuts work on Windows: it starts on the Default keymap (Ctrl+Shift+…), as Windows keeps most Super keys for
   itself; Omarchy's keys now come on top of Default's instead of replacing them. The palette, switcher, activity,
   find bar and dialogs take their keys even while a terminal has the keyboard.

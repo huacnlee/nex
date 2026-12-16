@@ -1295,6 +1295,7 @@ version = "0.1.0"
 dependencies = [
  "futures-channel",
  "futures-util",
+ "libc",
  "log",
  "nex-core",
  "nsh-base",

@@ -7,6 +7,7 @@
 //! The server, the protocol and the emulation are `nex-core`'s, shared
 //! with `nexd`.
 
+mod children;
 mod draw;
 mod keys;
 mod paint;
@@ -80,6 +81,12 @@ impl Nex {
     /// `cd <path>`, a script's keys).
     pub fn send_text(pane: f64, text: String) {
         store::store_if_ready(|s| s.input(pane as u64, text.into_bytes()));
+    }
+
+    /// Whether the process `pid` (a pane's shell) has programs running under
+    /// it, in front or in the background.
+    pub fn has_children(pid: f64) -> bool {
+        children::has_children(pid as u32)
     }
 
     /// Takes the Super (Windows key) shortcuts in `keystrokes`

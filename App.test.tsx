@@ -8,17 +8,22 @@
 
 import { expect, open, test } from "nsh/test";
 
+// Rex's own keys, which the labels below name; the toolbar layout (the
+// tab strip above the panes), which most tests drive.
+const saved = { onboarded: true, keymap: "default", sidebarVisible: false, revision: 5 };
+
 const desktop = {
   width: 1302,
   height: 760,
   platform: "windows" as const,
-  // Rex's own keys, which the labels below name; the toolbar layout (the
-  // tab strip above the panes), which most tests drive.
-  storage: { "nex.settings.v1": JSON.stringify({ onboarded: true, keymap: "default", sidebarVisible: false, revision: 4 }) },
+  storage: { "nex.settings.v1": JSON.stringify(saved) },
 };
 
-async function start() {
-  const app = await open("./App.tsx", desktop);
+async function start(settings: object = {}) {
+  const app = await open("./App.tsx", {
+    ...desktop,
+    storage: { "nex.settings.v1": JSON.stringify({ ...saved, ...settings }) },
+  });
   // Connected, with a session and its first tab.
   await app.waitFor("id:tab-0", { timeout: 20000 });
   return app;
@@ -30,8 +35,8 @@ test("connects and shows a session with a tab and a pane", async () => {
   expect(app.count("id:pane-area")).toBe(1);
 });
 
-test("the toolbar's + opens a tab; its × asks before closing, keeping it by default", async () => {
-  const app = await start();
+test("the toolbar's + opens a tab; its × asks before closing when set to, keeping it by default", async () => {
+  const app = await start({ closeConfirm: "always" });
   await app.press("id:toolbar-new-tab");
   await app.waitFor("id:tab-1", { timeout: 10000 });
   // The selected tab shows its menu (•••); Close shows on hover.
