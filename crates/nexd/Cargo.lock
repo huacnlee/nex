@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "nex-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dirs",
  "ghostty-vt",
@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "nexd"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "nex-core",
 ]
