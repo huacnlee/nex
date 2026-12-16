@@ -44,7 +44,7 @@ programs. Every shortcut can be changed in Settings → Shortcuts.
 | Change Session | ⌘K | Ctrl+Shift+K |
 | New Tab | ⌘T | Ctrl+Shift+T |
 | Split Right / Down | ⌘D / ⇧⌘D | Ctrl+Shift+D / Ctrl+Shift+E |
-| Zoom Pane | ⇧⌘↩ | Ctrl+Shift+Z |
+| Zoom Pane | ⇧⌘Enter | Ctrl+Shift+Z |
 | Close Pane | ⌘W | Ctrl+Shift+W |
 | Find | ⌘F | Ctrl+Shift+F |
 | Copy / Paste | ⌘C / ⌘V | Ctrl+Shift+C / Ctrl+Shift+V |
