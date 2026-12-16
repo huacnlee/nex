@@ -105,9 +105,14 @@ function Sidebar() {
   return (
     <View
       class={`w-[214px] px-2 gap-3.5 ${glassOn() ? "" : "bg-sidebar"}`}
-      style={{ paddingTop: platform.os === "macos" ? 52 : 14, ...(glassOn() ? glassSurface(color("sidebar"), 0.35) : {}) }}
+      // Off macOS (no traffic lights above it) the search field's middle is
+      // the back/forward pill's, 26 pt down the 52 pt title bar, and it sits
+      // as far from the window's left edge as from its top: 12 pt.
+      style={{ paddingTop: platform.os === "macos" ? 52 : 12, ...(glassOn() ? glassSurface(color("sidebar"), 0.35) : {}) }}
     >
-      <SearchField placeholder="Search Settings" value={query()} onChange={(v) => query.set(v)} testID="settings-search" />
+      <View class="mx-1">
+        <SearchField placeholder="Search Settings" value={query()} onChange={(v) => query.set(v)} testID="settings-search" />
+      </View>
       <If
         when={matches()}
         else={
