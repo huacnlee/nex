@@ -10,14 +10,9 @@ const absolute = (path: string) => new URL(asset(path), Astro.site);
 const repo = 'https://github.com/huacnlee/nex';
 const sponsorUrl = 'https://github.com/sponsors/huacnlee';
 const site = 'https://huacnlee.github.io/nex';
-const latest = `${repo}/releases/latest/download`;
-const downloads = [
-  { label: 'macOS', href: `${latest}/nex-macos-aarch64.tar.gz` },
-  { label: 'Windows', href: `${latest}/nex-windows-x86_64.zip` },
-];
 const panels = [
-  { id: 'macos', label: 'macOS', command: `curl -fsSL ${site}/install.sh | sh`, script: 'install.sh', note: t.installNotes.macos, uninstall: '--uninstall' },
-  { id: 'windows', label: 'Windows', command: `irm ${site}/install.ps1 | iex`, script: 'install.ps1', note: t.installNotes.windows, uninstall: '-Uninstall' },
+  { id: 'macos', label: 'macOS', command: `curl -fsSL ${site}/install.sh | sh`, script: 'install.sh', note: t.installNotes.macos },
+  { id: 'windows', label: 'Windows', command: `irm ${site}/install.ps1 | iex`, script: 'install.ps1', note: t.installNotes.windows },
 ];
 const related = [
   ['Noop', 'https://huacnlee.github.io/noop/', t.relatedItems.noop],
@@ -54,44 +49,46 @@ const related = [
   </head>
   <body>
     <a class="skip" href="#main">{t.skip}</a>
-    <header class="shell bar">
-      <a class="brand" href={asset(language === 'en' ? '' : 'zh-CN/')}><img src={asset('icon.png')} width="32" height="32" alt="" />Nex</a>
-      <nav aria-label={t.nav}>
-        <a class="sponsor-link" href={sponsorUrl} target="_blank" rel="noopener">{t.sponsor}</a>
-        <a class="icon-control" href={repo} aria-label="GitHub" title="GitHub"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" /></svg></a>
-        <div class="languages" role="group" aria-label={t.language}>
-          <a href={asset('')} lang="en" hreflang="en" aria-current={language === 'en' ? 'page' : undefined}>EN</a>
-          <a href={asset('zh-CN/')} lang="zh-CN" hreflang="zh-CN" aria-current={language === 'zh-CN' ? 'page' : undefined}>中文</a>
-        </div>
-        <button id="theme-toggle" class="icon-control" type="button" aria-label={t.theme} title={t.theme} aria-pressed="false"><svg class="moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg><svg class="sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg></button>
-      </nav>
-    </header>
 
     <main id="main">
-      <section class="shell hero" aria-labelledby="title">
-        <img src={asset('icon.png')} width="112" height="112" alt="" />
-        <h1 id="title">{t.heading.map(line => <span>{line}</span>)}</h1>
-        <p>{t.intro[0]}<a href="https://nsh.dev">NSH</a>{t.intro[1]}</p>
-      </section>
-
-      <section class="shell install" id="install" aria-labelledby="install-title">
-        <div class="install-head">
-          <h2 id="install-title">{t.install}</h2>
-          <div class="tabs" role="tablist" aria-labelledby="install-title">
-            {panels.map(({ id, label }, i) => <button type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{label}</button>)}
+      <div class="stage">
+        <canvas id="matrix" aria-hidden="true"></canvas>
+        <header class="bar">
+          <a class="brand" href={asset(language === 'en' ? '' : 'zh-CN/')}><img src={asset('icon.png')} width="32" height="32" alt="" />Nex</a>
+          <nav aria-label={t.nav}>
+            <a class="pill" href={sponsorUrl} target="_blank" rel="noopener">{t.sponsor}</a>
+            <a class="icon-control" href={repo} aria-label="GitHub" title="GitHub"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" /></svg></a>
+            <div class="segmented" role="group" aria-label={t.language}>
+              <a href={asset('')} lang="en" hreflang="en" aria-current={language === 'en' ? 'page' : undefined}>EN</a>
+              <a href={asset('zh-CN/')} lang="zh-CN" hreflang="zh-CN" aria-current={language === 'zh-CN' ? 'page' : undefined}>中文</a>
+            </div>
+            <button id="theme-toggle" class="icon-control" type="button" aria-label={t.theme} title={t.theme} aria-pressed="false"><svg class="moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg><svg class="sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg></button>
+          </nav>
+        </header>
+        <section class="hero" id="install" aria-labelledby="title">
+          <div class="hero-text">
+            <img src={asset('icon.png')} width="136" height="136" alt="" />
+            <h1 id="title">{t.heading.map(line => <span>{line}</span>)}</h1>
+            <p>{t.intro[0]}<a href="https://nsh.dev">NSH</a>{t.intro[1]}</p>
           </div>
-        </div>
-        {panels.map(({ id, command, script, note, uninstall }, i) => (
-          <div id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={i !== 0}>
-            <div class="command"><pre id={`command-${id}`}><code>{command}</code></pre><button type="button" data-copy={`command-${id}`} data-copied={t.copied} data-error={t.copyFailed}>{t.copy}</button></div>
-            <p>{note}</p>
-            <p><a href={`${repo}/blob/main/${script}`}>{t.readScript}</a>{t.stop}{t.uninstall}<code>{uninstall}</code>{t.stop}{t.direct}{downloads.map(({ label, href }, i) => <>{i > 0 && t.comma}<a href={href}>{label}</a></>)}{t.stop}</p>
+          <div class="pane">
+            <div class="pane-bar">
+              <div class="segmented" role="tablist" aria-label={t.install}>
+                {panels.map(({ id, label }, i) => <button type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{label}</button>)}
+              </div>
+              <button type="button" class="pill" id="copy" data-copy={t.copy} data-copied={t.copied} data-error={t.copyFailed}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="idle"><rect x="9" y="9" width="12" height="12" rx="2.5" /><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5" /></g><path class="done" d="m4 12.5 5.5 5.5L20 7" /></svg><span>{t.copy}</span></button>
+            </div>
+            {panels.map(({ id, command, script, note }, i) => (
+              <div id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={i !== 0}>
+                <pre id={`command-${id}`}><code>{command}</code></pre>
+                <p>{note} <a href={`${repo}/blob/main/${script}`}>{t.readScript}</a></p>
+              </div>
+            ))}
+            <p id="copy-status" class="sr-only" role="status"></p>
           </div>
-        ))}
-        <p id="copy-status" class="sr-only" role="status"></p>
-      </section>
-
-      <figure class="shell shot"><img src={asset('screenshot.webp')} width="2560" height="1600" decoding="async" alt={t.screenshot} /></figure>
+        </section>
+        <figure class="shot"><img src={asset('screenshot.webp')} width="2560" height="1600" decoding="async" alt={t.screenshot} /></figure>
+      </div>
 
       <section class="shell palette" aria-labelledby="palette-title">
         <div><h2 id="palette-title">{t.paletteTitle}</h2><p>{t.paletteBody}</p></div>
@@ -111,7 +108,7 @@ const related = [
         </table></div>
       </section>
 
-      <aside class="shell sponsor"><p>{t.sponsorText}</p><a class="button" href={sponsorUrl} target="_blank" rel="noopener">{t.sponsorButton}</a></aside>
+      <aside class="shell sponsor"><p>{t.sponsorText}</p><a class="pill solid" href={sponsorUrl} target="_blank" rel="noopener">{t.sponsorButton}</a></aside>
 
       <section class="shell related" aria-labelledby="related-title">
         <h2 id="related-title">{t.related}</h2>
@@ -122,8 +119,11 @@ const related = [
     <footer class="shell"><p>{t.footer}</p><p>{t.built} <a href="https://nsh.dev">Native Shell</a> {t.and} <a href="https://ghostty.org">libghostty</a></p></footer>
 
     <script>
+      import { startMatrix } from '../lib/matrix';
       const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
       const root = document.documentElement;
+
+      startMatrix(byId<HTMLCanvasElement>('matrix'), document.querySelector('.hero-text')!, matchMedia('(prefers-reduced-motion: reduce)').matches);
 
       // Theme.
       const themeToggle = byId<HTMLButtonElement>('theme-toggle');
@@ -160,16 +160,23 @@ const related = [
           target.focus();
         });
       });
-      document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach(button => button.addEventListener('click', async () => {
-        const status = byId('copy-status');
-        const label = button.textContent;
+      const copy = byId<HTMLButtonElement>('copy');
+      const status = byId('copy-status');
+      let reset = 0;
+      const say = (copied: boolean) => {
+        copy.classList.toggle('copied', copied);
+        copy.querySelector('span')!.textContent = (copied ? copy.dataset.copied : copy.dataset.copy)!;
+        status.textContent = copied ? copy.dataset.copied! : '';
+      };
+      copy.addEventListener('click', async () => {
+        const command = document.querySelector('[role="tabpanel"]:not([hidden]) pre')!.textContent!;
+        clearTimeout(reset);
         try {
-          await navigator.clipboard.writeText(byId(button.dataset.copy!).textContent!);
-          status.textContent = button.textContent = button.dataset.copied!;
-          button.disabled = true;
-          setTimeout(() => { button.textContent = label; button.disabled = false; status.textContent = ''; }, 1600);
-        } catch { status.textContent = button.dataset.error!; }
-      }));
+          await navigator.clipboard.writeText(command);
+          say(true);
+          reset = window.setTimeout(() => say(false), 1600);
+        } catch { status.textContent = copy.dataset.error!; }
+      });
 
       // Start on this visitor's platform.
       if (/Win/i.test(navigator.userAgent)) select(byId<HTMLButtonElement>('tab-windows'));

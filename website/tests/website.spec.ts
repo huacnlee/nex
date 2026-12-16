@@ -6,6 +6,7 @@ const site = 'https://huacnlee.github.io/nex';
 test('both languages load without errors, link to each other and name their own address', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
   await page.goto('./');
   await expect(page.locator('h1')).toContainText('Your programs keep running.');
@@ -37,6 +38,10 @@ test('the install commands are the published ones, a tab per system', async ({ p
   await expect(page.getByRole('tab', { name: 'Windows' })).toBeFocused();
   await expect(page.locator('#command-windows')).toHaveText(`irm ${site}/install.ps1 | iex`);
   await expect(page.locator('#command-macos')).toBeHidden();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`irm ${site}/install.ps1 | iex`);
 });
 
 test('the screenshots load at their declared sizes', async ({ page }) => {
