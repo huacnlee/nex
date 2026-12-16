@@ -235,7 +235,20 @@ function Divider(props: { d: DividerRect; onDragStart: (d: DividerRect, at: numb
         // A double press balances the split, as Rex does.
         if (e?.clicks === 2) A.balance(currentTab()!.id);
       }}
-    />
+    >
+      {/* Compact: the 1 pt gap between panes is drawn as a hairline, or
+          over the window's material the panes would run into each other. */}
+      {settings().paneStyle === "compact" ? (
+        <View
+          class={`absolute ${glassOn() ? "bg-glass-rim" : "bg-pane-border"}`}
+          style={
+            horizontal()
+              ? { left: props.d.w / 2 - 0.5, top: 0, width: 1, height: props.d.h }
+              : { top: props.d.h / 2 - 0.5, left: 0, height: 1, width: props.d.w }
+          }
+        />
+      ) : null}
+    </View>
   );
 }
 
