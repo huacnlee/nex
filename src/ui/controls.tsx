@@ -87,7 +87,11 @@ export function Segmented<T extends string>(props: { value: T; options: Option<T
           style={colorTransition()}
         >
           {o.icon ? <Icon name={o.icon} size={12} tone="foreground" /> : null}
-          <Text class="text-[13px] text-foreground">{o.label}</Text>
+          {/* Half a point up: the labels are mostly lowercase, so centred
+              by their capitals their body reads low in the pill. */}
+          <Text class="text-[13px] text-foreground" style={{ transform: "translateY(-0.5px)" }}>
+            {o.label}
+          </Text>
         </Toggle>
       ))}
     </ToggleGroup>
