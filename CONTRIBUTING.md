@@ -40,12 +40,18 @@ docs/performance.md     benchmarks and how to rerun them
 ```sh
 nsh check                    # cargo check + TypeScript
 nsh run                      # the app (Win32 on Windows)
+scripts/demo.sh              # demo mode for recording (scripts/demo.ps1 on Windows), see below
 NEX_HOME=$TMP/nex NEX_NO_DAEMON=1 nsh test        # headless behavior tests, isolated from your own sessions
 nsh test tests/visual.test.tsx --target windows   # screenshots of the real window
 cd crates/nex-core && cargo test                  # core: protocol, emulator, layout, server
 cd ext/nex-native && cargo test                   # terminal view: paint, keys
 cd crates/nexd && cargo build --release           # the session server; put nexd beside the app or on PATH
 ```
+
+Demo mode (`scripts/demo.sh`, `scripts/demo.ps1`) builds `crates/nex-demo` and starts Nex with `NEX_DEMO` naming it,
+on a throwaway `NEX_HOME` and server: three sessions of scripted work around Aurora, an NSH app (an agent building it
+beside it hot reloading on Windows and iOS, packaging for six platforms, git, a tab on NSH), an agent waiting for a
+permission (Enter answers it), a deploy. Nothing of your own sessions, paths or host name shows.
 
 Environment: `NEX_HOME` (where the server writes its endpoint), `NEX_NO_DAEMON` (never start `nexd`),
 `NEX_SHELL` (the shell new panes start), `NEX_SERVER_BIN` (where `nexd` is).

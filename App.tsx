@@ -13,6 +13,7 @@ import { commands, keysOf, setFullScreenToggle, setNoticeDismiss } from "./src/s
 import { startNotifications } from "./src/state/notify";
 import { startUpdates } from "./src/state/updates";
 import { loadSettings, settings } from "./src/state/settings";
+import { demoMode, startDemo } from "./src/state/demo";
 import { toasts } from "./src/state/toasts";
 import { mainWindow, overlay, ownWindowControls, windowFocused } from "./src/state/ui";
 import { color, glassGround, glassOn, windowMaterial } from "./src/ui";
@@ -108,6 +109,8 @@ function Workspace() {
       // arrives the model is empty, and a new server starts one of its own.
       if (st.state !== "connected" || !received) return;
       if (all.length === 0) {
+        // Demo mode lays out sessions of its own.
+        if (demoMode) return;
         // One at a time: the request answers before the model shows the new
         // session, so `creating` holds until a session is there (or the
         // request failed), or a second one would start.
@@ -208,6 +211,7 @@ function App() {
   bindShortcuts();
   startNotifications(showPane);
   startRex();
+  startDemo();
   startShellSync();
   startUpdates();
   // Full screen and back to the mode it had (maximized or not).

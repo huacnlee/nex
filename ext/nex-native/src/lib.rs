@@ -114,6 +114,12 @@ impl Nex {
         Stop::new(|| superkeys::set_taken(&[]))
     }
 
+    /// Demo mode's scene player (`nex-demo`): `NEX_DEMO`'s path, or null
+    /// outside demo mode (scripts/demo.sh and demo.ps1 set it).
+    pub fn demo() -> Option<String> {
+        std::env::var("NEX_DEMO").ok().filter(|p| !p.is_empty())
+    }
+
     /// This build's version.
     pub fn version() -> String {
         env!("CARGO_PKG_VERSION").to_owned()
