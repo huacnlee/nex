@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Nex has its own icon: a glossy green prompt and a pearl cursor on a dark tile, in the taskbar, the Dock and
+  Settings ▸ General.
 - Shortcuts work on Windows: it starts on the Default keymap (Ctrl+Shift+…), as Windows keeps most Super keys for
   itself; Omarchy's keys now come on top of Default's instead of replacing them. The palette, switcher, activity,
   find bar and dialogs take their keys even while a terminal has the keyboard.

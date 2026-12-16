@@ -5,6 +5,11 @@
   "build": 1,
   "appearance": "system",
   "theme": "theme.json",
+  "icon": {
+    "macos": "assets/icon/icon-macos.png",
+    "windows": "assets/icon/icon.png",
+    "linux": "assets/icon/icon.png"
+  },
   "dependencies": {
     "nex-native": {
       "path": "ext/nex-native"

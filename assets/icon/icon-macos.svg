@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024"><defs><linearGradient id="bgd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3443"/><stop offset="1" stop-color="#0a0d12"/></linearGradient></defs>
+<rect x="12.5" y="12.5" width="103.0" height="103.0" rx="23.175" fill="url(#bgd)"/>
+<rect x="13.0" y="13.0" width="102.0" height="102.0" rx="22.675" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+<g transform="translate(64 64) scale(0.64375) translate(-64 -64)"><defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="112">
+<stop offset="0" stop-color="#c8f7d6"/><stop offset="0.55" stop-color="#3fcf78"/><stop offset="1" stop-color="#5be08f"/></linearGradient>
+<radialGradient id="pd0" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="11" fx="-4" fy="-4.5">
+<stop offset="0" stop-color="#ffffff"/><stop offset="0.72" stop-color="#c9ced4"/><stop offset="1" stop-color="#7c838c"/></radialGradient>
+<radialGradient id="pl0" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="11" fx="-4" fy="-4.5">
+<stop offset="0" stop-color="#5a6068"/><stop offset="0.6" stop-color="#1d2126"/><stop offset="1" stop-color="#05070a"/></radialGradient>
+<filter id="h0" filterUnits="userSpaceOnUse" x="-40" y="-40" width="208" height="208"><feGaussianBlur stdDeviation="1.5"/></filter>
+<filter id="s0" filterUnits="userSpaceOnUse" x="-40" y="-40" width="208" height="208"><feGaussianBlur stdDeviation="0.6"/></filter>
+<filter id="d0" filterUnits="userSpaceOnUse" x="-40" y="-40" width="208" height="208"><feGaussianBlur stdDeviation="4"/></filter>
+</defs><path d="M34 38 L72 64 L34 90" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 5)" filter="url(#d0)"/>
+<path d="M34 38 L72 64 L34 90" fill="none" stroke="#0f6d36" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M34 38 L72 64 L34 90" fill="none" stroke="url(#g0)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" filter="url(#h0)"/>
+<path d="M34 38 L72 64 L34 90" fill="none" stroke="#0f6d36" stroke-opacity="0.45" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="translate(3 3)" filter="url(#h0)"/>
+<path d="M34 38 L72 64 L34 90" fill="none" stroke="#ecfff2" stroke-opacity="0.8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-3 -3)" filter="url(#h0)"/><path d="M33 44 L47 53.5" fill="none" stroke="#fff" stroke-opacity="0.92" stroke-width="3.4" stroke-linecap="round" filter="url(#s0)"/><g transform="translate(92 90)"><circle r="11" fill="url(#pd0)"/><circle cx="-3.6300000000000003" cy="-3.96" r="2.09" fill="#fff" fill-opacity="0.95"/></g></g></svg>
