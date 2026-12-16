@@ -1,5 +1,4 @@
-# Builds and tests website/, and publishes it to https://huacnlee.github.io/nex/ from main. release.yml runs it again
-# after a release, so the page starts to show the install commands.
+# Builds and tests website/, and publishes it to https://huacnlee.github.io/nex/ from main.
 name: Website
 
 on:
@@ -32,21 +31,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: shellcheck ../install.sh
       - run: bun --bun x playwright install --with-deps chromium
-      # The page as it is with a release, then as it is published.
-      - run: bun run build && bun run test
-        env:
-          NEX_RELEASE: 0.1.0
-      - name: Find the release the installers would install
-        run: |
-          latest="https://github.com/$GITHUB_REPOSITORY/releases/latest"
-          if sums="$(curl -fsSL --retry 3 "$latest/download/SHA256SUMS")" \
-            && grep -q '  nex-macos-aarch64\.tar\.gz$' <<< "$sums" && grep -q '  nex-windows-x86_64\.zip$' <<< "$sums"; then
-            url="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$latest")"
-            echo "NEX_RELEASE=${url##*/v}" >> "$GITHUB_ENV"
-          else
-            echo "::notice::No release the installers can install yet: the page says how to build Nex instead"
-          fi
-      - run: bun run build && bun run test
+      - run: bun run build
+      - run: bun run test
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

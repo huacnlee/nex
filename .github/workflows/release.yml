@@ -150,14 +150,3 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "Nex $version" \
             --notes-file "$RUNNER_TEMP/notes.md"
-
-  # The website shows the install commands once there is a release to install.
-  website:
-    needs: release
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main

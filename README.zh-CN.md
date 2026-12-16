@@ -45,7 +45,7 @@ irm https://huacnlee.github.io/nex/install.ps1 | iex
 ```
 
 两者都会在校验文件后为当前用户安装最新版本，之后 Nex 会自行更新。需要卸载时，下载脚本并加上 `--uninstall`
-（Windows 上为 `-Uninstall`）运行。暂时没有 Linux 安装包，请[从源码构建](CONTRIBUTING.md#commands)。
+（Windows 上为 `-Uninstall`）运行。暂时没有 Linux 安装包。
 
 ## 快捷键
 

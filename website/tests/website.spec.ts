@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const site = 'https://huacnlee.github.io/nex';
-const released = async (page: Page) => Boolean(await page.locator('html').getAttribute('data-release'));
 
 test('both languages load without errors, link to each other and name their own address', async ({ page }) => {
   const errors: string[] = [];
@@ -30,35 +29,23 @@ test('the site serves the repository installers', async ({ page }) => {
   }
 });
 
-test('install commands show only when there is a release', async ({ page }) => {
+test('the install commands are the published ones, a tab per system', async ({ page }) => {
   await page.goto('./');
-  if (!(await released(page))) {
-    await expect(page.getByRole('tab')).toHaveCount(0);
-    await expect(page.locator('#install')).toContainText('nsh run');
-    await expect(page.locator('#install')).not.toContainText('install.sh');
-    return;
-  }
   await page.getByRole('tab', { name: 'macOS' }).click();
   await expect(page.locator('#command-macos')).toHaveText(`curl -fsSL ${site}/install.sh | sh`);
   await page.getByRole('tab', { name: 'macOS' }).press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Windows' })).toBeFocused();
   await expect(page.locator('#command-windows')).toHaveText(`irm ${site}/install.ps1 | iex`);
-  await page.getByRole('tab', { name: 'Windows' }).press('ArrowRight');
-  await expect(page.locator('#panel-linux')).toContainText('nsh run');
+  await expect(page.locator('#command-macos')).toBeHidden();
 });
 
-test('programs keep running while the window is closed', async ({ page }) => {
+test('the screenshots load at their declared sizes', async ({ page }) => {
   await page.goto('./');
-  const running = page.locator('#running');
-  await expect(running).toHaveText('3 programs running', { timeout: 6000 });
-  await page.getByRole('button', { name: 'Close window' }).click();
-  await expect(page.getByRole('button', { name: 'Split right' })).toBeDisabled();
-  const before = await running.textContent();
-  expect(before).toContain('3 programs still running');
-  await expect(running).not.toHaveText(before!, { timeout: 3000 });
-  await page.getByRole('button', { name: 'Open window' }).click();
-  await page.getByRole('button', { name: 'Close pane' }).click();
-  await expect(running).toHaveText('2 programs running');
+  for (const image of await page.locator('.shot img').all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate((e: HTMLImageElement) => `${e.naturalWidth}x${e.naturalHeight}`))
+      .toBe(`${await image.getAttribute('width')}x${await image.getAttribute('height')}`);
+  }
 });
 
 test('the theme is remembered, and nothing overflows a phone', async ({ page }) => {

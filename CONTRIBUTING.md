@@ -76,8 +76,7 @@ installed apps stop updating until they are reinstalled.
 
 `website/` is https://huacnlee.github.io/nex/ (Astro, with [Bun](https://bun.sh)): `bun install`, then `bun run dev`,
 `bun run build` and `bun run test`. `.github/workflows/website.yml` publishes it from `main`. It serves the repository's
-own `install.sh` and `install.ps1`, and shows their commands once a release has the archives and checksums they need;
-`NEX_RELEASE=0.1.0 bun run build` previews that.
+own `install.sh` and `install.ps1`.
 
 ## Rules
 

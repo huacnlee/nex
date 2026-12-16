@@ -50,8 +50,7 @@ irm https://huacnlee.github.io/nex/install.ps1 | iex
 ```
 
 Both install the latest release for your user only, after checking its checksum; Nex updates itself from then on. To
-remove it, download the script and run it with `--uninstall` (`-Uninstall` on Windows). There is no Linux package yet:
-[build it from source](CONTRIBUTING.md#commands).
+remove it, download the script and run it with `--uninstall` (`-Uninstall` on Windows). There is no Linux package yet.
 
 ## Shortcuts
 

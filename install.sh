@@ -26,7 +26,7 @@ repo=https://github.com/huacnlee/nex
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64|Darwin:aarch64) asset=nex-macos-aarch64.tar.gz ;;
   Darwin:*) die 'macOS releases are for Apple silicon only.' ;;
-  Linux:*) die "There is no Linux package yet. Build it from source: $repo/blob/main/CONTRIBUTING.md" ;;
+  Linux:*) die 'There is no Linux package yet.' ;;
   *) die 'Use install.ps1 on Windows. This script installs Nex on macOS.' ;;
 esac
 app="$destination/Nex.app"
@@ -49,7 +49,7 @@ if [ "$version" = latest ]; then
   release_url="$(download --output /dev/null --write-out '%{url_effective}' "$repo/releases/latest")" \
     || die 'Could not reach GitHub to find the latest release.'
   version="${release_url##*/}"
-  [ "$version" != releases ] || die "There is no release yet. Build it from source: $repo/blob/main/CONTRIBUTING.md"
+  [ "$version" != releases ] || die "Could not find a release. See $repo/releases."
 fi
 version="${version#v}"
 awk -v version="$version" 'BEGIN {exit !(version ~ /^[0-9]+\.[0-9]+\.[0-9]+$/)}' \
