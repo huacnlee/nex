@@ -100,7 +100,7 @@ void main() {
   float calm = mix(quiet, 1.0, smoothstep(0.0, 56.0, length(from))) * mix(0.35, 1.0, smoothstep(50.0, 120.0, at.y));
   // Waves and arrows show there too, less than in the open.
   calm = max(calm, max(0.45 * min(stirred * 1.5, 1.0), 0.8 * streak));
-  calm *= smoothstep(0.0, 0.24, 1.0 - at.y / (cells.y * cell.y));
+  calm *= smoothstep(0.0, 0.3, 1.0 - at.y / (cells.y * cell.y));
   // Its place in the colours: they drift along it, and the waves push them on. Most of it stays green.
   float hue = 0.5 + 0.34 * sin((at.x - text.x) * 0.0026 - time * 0.22 + 0.9 * sin(at.y * 0.009 + time * 0.17)) + 0.16 * sin(at.y * 0.017 - at.x * 0.0041 + time * 0.31) + 0.08 * w;
   gl_FragColor = vec4(light * calm, (min(high, 1.0) + own) * 0.5, glow * glow * calm, mix(pow(clamp(hue, 0.0, 1.0), 6.0), arrow.b, max(arrow.a, own)));

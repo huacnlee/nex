@@ -48,8 +48,8 @@ test('the install commands are the published ones, a tab per system', async ({ p
 
 test('the screenshots load at their declared sizes', async ({ page }) => {
   await page.goto('./');
-  for (const name of ['Sidebar', 'Toolbar', 'Classic']) {
-    await page.getByRole('tab', { name }).click();
+  for (const name of ['Sidebar', 'Toolbar', 'Compact', 'Palette', 'Light']) {
+    await page.getByRole('tab', { name, exact: true }).click();
     const image = page.locator('.shot img:visible');
     await expect(image).toHaveCount(1);
     await expect.poll(() => image.evaluate((e: HTMLImageElement) => `${e.naturalWidth}x${e.naturalHeight}`))
@@ -64,5 +64,8 @@ test('the theme is remembered, and nothing overflows a phone', async ({ page }) 
   await page.locator('#theme-toggle').click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', before === 'dark' ? 'light' : 'dark');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  for (const path of ['./', './zh-CN/']) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  }
 });
