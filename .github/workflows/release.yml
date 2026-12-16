@@ -83,7 +83,7 @@ jobs:
               cp "dist/$ASSET" "dist/Nex-$version-windows-x86_64.zip"
               ;;
             macos)
-              nsh package --target macos --arch aarch64 -o "$out" "${args[@]}"
+              nsh package --target macos --arch aarch64 --sign - -o "$out" "${args[@]}"
               cp crates/nexd/target/release/nexd "$out/Nex.app/Contents/MacOS/"
               COPYFILE_DISABLE=1 tar -czf "dist/$ASSET" -C "$out" Nex.app
               cp "dist/$ASSET" "dist/Nex-$version-macos-aarch64.tar.gz"
