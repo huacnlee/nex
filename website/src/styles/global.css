@@ -18,6 +18,9 @@
   --track: #0000000d;
   --glass: #ffffffcc;
   --glass-hover: #F3F4F5;
+  --rose: #B3246B;
+  --rose-glass: #FDE7F1;
+  --rose-hover: #FBD8E8;
   --glass-rim: inset 0 1px 0 #ffffff, inset 0 -1px 0 #ffffff, 0 0 0 1px #00000017, 0 1px 3px #0000001f;
   --pane: #ffffff8c;
   --pane-edge: inset 0 1px 0 #ffffff, inset 0 -1px 0 #ffffffcc, inset 0 0 0 1px #ffffff66, 0 0 0 1px #0000001a, 0 14px 30px -14px #00000033;
@@ -35,6 +38,9 @@
   --track: #00000059;
   --glass: #ffffff1c;
   --glass-hover: #ffffff2b;
+  --rose: #FFA3CF;
+  --rose-glass: #ff5fa838;
+  --rose-hover: #ff5fa84d;
   --glass-rim: inset 0 1px 0 #ffffff3d, inset 0 -1px 0 #ffffff3d, inset 0 6px 5px -5px #ffffff1a, inset 0 -6px 5px -5px #ffffff1a, .5px 0 0 #00000073, -.5px 0 0 #00000073;
   --pane: #1a1d1f99;
   --pane-edge: inset 0 1px 0 #ffffff3d, inset 0 -1px 0 #ffffff30, inset 0 0 0 1px #ffffff12, inset 0 10px 10px -8px #ffffff1f, 0 0 0 1px #00000080, 0 18px 36px -16px #000000a6;
@@ -72,6 +78,8 @@ img { display: block; max-width: 100%; height: auto; }
 .segmented > [aria-selected='true'], .segmented > [aria-current] { background: var(--glass); box-shadow: var(--glass-rim); color: var(--ink); }
 .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--glass); box-shadow: var(--glass-rim); color: var(--ink); font-size: 13px; line-height: 1; text-decoration: none; white-space: nowrap; }
 .pill:hover { background: var(--glass-hover); }
+.pill.rose { background: var(--rose-glass); color: var(--rose); }
+.pill.rose:hover { background: var(--rose-hover); }
 .pill:active { transform: scale(.97); }
 
 /* Hero */
@@ -114,7 +122,7 @@ body { position: relative; isolation: isolate; }
 .pane p a { white-space: nowrap; text-decoration-thickness: 1px; }
 .pane p a:hover { color: var(--ink); }
 .pane [role='tabpanel'] .none { padding-top: 22px; padding-bottom: 24px; font-size: 15px; color: var(--ink-soft); }
-.pill[hidden] { display: none; }
+.icon-control[hidden] { display: none; }
 .pane-bar { min-height: 46px; }
 #copy svg { width: 15px; height: 15px; }
 #copy .done, #copy.copied .idle { display: none; }
