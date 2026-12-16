@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Nex counts anonymous usage: the screens opened and a few actions, never what is in a terminal. Settings ▸ General ▸ Share anonymous usage turns it off.
 - On macOS, more than about eighty panes can be open at once; new ones failed with "dup of fd 253 failed".
 - Focus Pane Left, Right, Up and Down go around: past the tab's edge comes the pane at the opposite one.
 

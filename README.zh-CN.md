@@ -55,6 +55,11 @@ irm https://huacnlee.github.io/nex/install.ps1 | iex
 
 全部快捷键都可以在“设置 → 快捷键”中查看和修改，也可以在那里换成 [Omarchy](https://omarchy.org) 键位（Linux 默认使用）。
 
+## 隐私
+
+Nex 会匿名统计打开了哪些界面，以及分屏等少量操作，并附上 Nex 和系统的版本。终端里的内容、名称和路径都不会发送。
+可以在 Settings → General → Share anonymous usage 关闭。
+
 ## 卸载
 
 macOS 和 Linux：

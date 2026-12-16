@@ -150,6 +150,15 @@ export function GeneralPage() {
           <AppIconPicker />
         </Card>
       </Section>
+      <Section title="Privacy" footnote="Which screens are opened, and a few actions such as splitting a pane. Never what is in a terminal, nor names or paths.">
+        <Card>
+          <Row
+            first
+            label="Share anonymous usage"
+            control={<Switch testID="share-usage" label="Share anonymous usage" checked={s().shareUsage} onChange={(v) => setSetting("shareUsage", v)} />}
+          />
+        </Card>
+      </Section>
       {/* About Nex: where it lives, what it is built on, who makes it. */}
       <Section title="About" footnote="Nex is open source, made by Jason Lee on NSH, with Ghostty's terminal engine inside.">
         <Card>

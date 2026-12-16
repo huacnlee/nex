@@ -15,7 +15,8 @@
       "path": "ext/nex-native"
     },
     "nsh-icon": "^0.2.4",
-    "nsh-icon-lucide": "^0.2.4"
+    "nsh-icon-lucide": "^0.2.4",
+    "nsmetry": "^0.1.1"
   },
   "updater": {
     "github": "huacnlee/nex",

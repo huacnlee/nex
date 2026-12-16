@@ -4,6 +4,7 @@
 import { Nex } from "nex-native";
 import { currentSession, currentSessionId, currentTab, focusedPaneId, model, paneInfo, sessions, tabOfPane } from "./client";
 import { layoutPanes, type DirListing, type Direction, type ServerInfo, type SplitDirection } from "./types";
+import { track } from "../state/analytics";
 import { showToast } from "../state/toasts";
 
 async function send<T = unknown>(request: Record<string, unknown> | string, quiet = false): Promise<T | null> {
@@ -48,6 +49,7 @@ export async function newTab(opts: { session?: number; cwd?: string | null; afte
   }
   // New tabs start where the focused pane is.
   const cwd = opts.cwd !== undefined ? opts.cwd : (paneInfo(focusedPaneId())?.cwd ?? null);
+  track("tab_new");
   await send({ NewTab: { session, cwd, after: opts.after ?? currentTab()?.id ?? null, command: opts.command ?? null } });
 }
 
@@ -72,6 +74,7 @@ export async function muteTab(tab: number, muted: boolean) {
 }
 
 export async function split(pane: number, direction: SplitDirection) {
+  track("pane_split", { direction: direction.toLowerCase() });
   await send({ Split: { pane, direction, share: null, cwd: null } });
 }
 

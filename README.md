@@ -57,6 +57,12 @@ Nex then updates itself.
 See and change all of them in Settings → Shortcuts, where you can also choose the [Omarchy](https://omarchy.org) keymap
 (the default on Linux).
 
+## Privacy
+
+Nex counts, anonymously, which of its screens are opened and a few actions such as splitting a pane, with its version and
+your system's. It never sends what is in a terminal, nor names or paths. Turn it off in Settings → General → Share
+anonymous usage.
+
 ## Uninstall
 
 macOS and Linux:

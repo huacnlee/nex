@@ -12,6 +12,7 @@ import { applyAppearance } from "./src/state/appearance";
 import { commands, keysOf, setFullScreenToggle, setNoticeDismiss } from "./src/state/commands";
 import { startNotifications } from "./src/state/notify";
 import { startUpdates } from "./src/state/updates";
+import { startAnalytics } from "./src/state/analytics";
 import { loadSettings, settings } from "./src/state/settings";
 import { startAppIcon } from "./src/state/appIcon";
 import { demoMode, startDemo } from "./src/state/demo";
@@ -214,7 +215,7 @@ function Workspace() {
 
 function App() {
   let win: WindowRef | undefined;
-  loadSettings();
+  const settingsLoaded = loadSettings();
   void loadCustomThemes();
   applyAppearance();
   bindShortcuts();
@@ -224,6 +225,7 @@ function App() {
   startShellSync();
   startUpdates();
   startAppIcon();
+  startAnalytics(settingsLoaded);
   // Full screen and back to the mode it had (maximized or not).
   let beforeFullScreen: "normal" | "maximized" = "normal";
   setFullScreenToggle(() => {
