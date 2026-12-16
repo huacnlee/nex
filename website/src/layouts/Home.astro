@@ -13,6 +13,7 @@ const site = 'https://huacnlee.github.io/nex';
 const panels = [
   { id: 'macos', label: 'macOS', command: `curl -fsSL ${site}/install.sh | sh`, script: 'install.sh', note: t.installNotes.macos },
   { id: 'windows', label: 'Windows', command: `irm ${site}/install.ps1 | iex`, script: 'install.ps1', note: t.installNotes.windows },
+  { id: 'linux', label: 'Linux', command: '', script: '', note: t.installNotes.linux },
 ];
 const related = [
   ['Noop', 'https://huacnlee.github.io/noop/', t.relatedItems.noop],
@@ -69,7 +70,8 @@ const related = [
           <div class="shell hero-text">
             <img src={asset('icon.png')} width="136" height="136" alt="" />
             <h1 id="title">Nex</h1>
-            <p>{t.intro[0]}<a href="https://nsh.dev">NSH</a>{t.intro[1]}</p>
+            <p class="what">{t.what}</p>
+            <p>{t.intro[0]}<a href="https://www.superlogical.com/rex">Rex</a>{t.intro[1]}<a href="https://nsh.dev">NSH</a>{t.intro[2]}</p>
           </div>
           <div class="shell pane">
             <div class="pane-bar">
@@ -80,8 +82,9 @@ const related = [
             </div>
             {panels.map(({ id, command, script, note }, i) => (
               <div id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={i !== 0}>
-                <pre id={`command-${id}`}><code>{command}</code></pre>
-                <p>{note} <a href={`${repo}/blob/main/${script}`}>{t.readScript}</a></p>
+                {command
+                  ? <><pre id={`command-${id}`}><code>{command}</code></pre><p>{note} <a href={`${repo}/blob/main/${script}`}>{t.readScript}</a></p></>
+                  : <p class="none">{note}</p>}
               </div>
             ))}
             <p id="copy-status" class="sr-only" role="status"></p>
@@ -137,12 +140,17 @@ const related = [
       dark.addEventListener('change', event => { if (!stored()) applyTheme(event.matches); });
 
       // Install tabs and copying.
+      const copy = byId<HTMLButtonElement>('copy');
       const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-      const select = (tab: HTMLButtonElement) => tabs.forEach(item => {
-        item.setAttribute('aria-selected', String(item === tab));
-        item.tabIndex = item === tab ? 0 : -1;
-        byId(item.getAttribute('aria-controls')!).hidden = item !== tab;
-      });
+      const select = (tab: HTMLButtonElement) => {
+        tabs.forEach(item => {
+          item.setAttribute('aria-selected', String(item === tab));
+          item.tabIndex = item === tab ? 0 : -1;
+          byId(item.getAttribute('aria-controls')!).hidden = item !== tab;
+        });
+        // Linux has no command to copy yet.
+        copy.hidden = !document.querySelector('[role="tabpanel"]:not([hidden]) pre');
+      };
       tabs.forEach((tab, i) => {
         tab.addEventListener('click', () => select(tab));
         tab.addEventListener('keydown', event => {
@@ -154,7 +162,6 @@ const related = [
           target.focus();
         });
       });
-      const copy = byId<HTMLButtonElement>('copy');
       const status = byId('copy-status');
       let reset = 0;
       const say = (copied: boolean) => {

@@ -1,9 +1,10 @@
 export type Language = 'en' | 'zh-CN';
 
 const en = {
-  title: 'An open-source clone of Rex',
-  description: 'Nex is an open-source terminal for macOS and Windows: sessions, tabs and splits that outlive the window, a command palette, and Ghostty’s terminal engine inside.',
-  intro: ['Nex is an open-source clone of Rex, built to try out what ', ' can do.'],
+  title: 'A cross-platform terminal',
+  what: 'A cross-platform terminal for macOS, Windows and Linux.',
+  description: 'Nex is an open-source, cross-platform terminal for macOS, Windows and Linux: sessions, tabs and splits that outlive the window, a command palette, and Ghostty’s terminal engine inside.',
+  intro: ['Nex is an open-source clone of ', ', built to try out what ', ' can do.'],
   skip: 'Skip to content', nav: 'Site', sponsor: 'Sponsor me', language: 'Language', theme: 'Dark mode',
   
   install: 'Install', copy: 'Copy', copied: 'Copied', copyFailed: 'Could not copy. Select the command instead.',
@@ -11,6 +12,7 @@ const en = {
   installNotes: {
     macos: 'Apple silicon. Installs to ~/Applications without sudo, then updates itself.',
     windows: 'x86_64. Installs for your user and adds Nex to the Start menu, then updates itself.',
+    linux: 'There is no Linux package yet.',
   },
   sponsorText: 'If Nex is useful to you, please sponsor me.', sponsorButton: 'Sponsor on GitHub',
   screenshot: 'Nex with its sessions and tabs in the sidebar, and one tab split into panes: a coding agent at work beside the app it is building',
@@ -27,8 +29,8 @@ const en = {
     ['App icon', 'Ten to choose from in Settings, General. Green comes fitted.'],
   ],
   keysTitle: 'Two keymaps',
-  keysBody: 'Default has Rex’s keys. On Windows ⌘ becomes Ctrl+Shift, so Ctrl with a letter always reaches your programs. Omarchy adds its Super keys, with panes for its windows and tabs for its workspaces. Every shortcut can be changed.',
-  keysHead: ['Action', 'macOS', 'Windows', 'Omarchy'],
+  keysBody: 'Default has Rex’s keys. On Windows and Linux ⌘ becomes Ctrl+Shift, so Ctrl with a letter always reaches your programs. Omarchy adds its Super keys, with panes for its windows and tabs for its workspaces. Every shortcut can be changed.',
+  keysHead: ['Action', 'macOS', 'Windows / Linux', 'Omarchy'],
   keys: [
     ['Command Palette', '⇧⌘P', 'Ctrl+Shift+P', 'Super+Space'],
     ['Split right', '⌘D', 'Ctrl+Shift+D', ''],
@@ -51,9 +53,10 @@ const en = {
 };
 
 const zh: typeof en = {
-  title: 'Rex 的开源克隆版本',
-  description: 'Nex 是 macOS 与 Windows 上的开源终端：会话、标签页和分屏不随窗口关闭而结束，带命令面板，内置 Ghostty 的终端引擎。',
-  intro: ['Nex 是一个 Rex 的开源克隆版本，用于实验 ', ' 的能力。'],
+  title: '跨平台终端',
+  what: '跨平台终端，支持 macOS、Windows 和 Linux。',
+  description: 'Nex 是支持 macOS、Windows 和 Linux 的开源跨平台终端：会话、标签页和分屏不随窗口关闭而结束，带命令面板，内置 Ghostty 的终端引擎。',
+  intro: ['Nex 是一个 ', ' 的开源克隆版本，用于实验 ', ' 的能力。'],
   skip: '跳到正文', nav: '站点', sponsor: '赞助我', language: '语言', theme: '深色模式',
   
   install: '安装', copy: '复制', copied: '已复制', copyFailed: '复制失败，请手动选中命令。',
@@ -61,6 +64,7 @@ const zh: typeof en = {
   installNotes: {
     macos: '适用于 Apple 芯片。安装到 ~/Applications，不需要 sudo，之后会自行更新。',
     windows: '适用于 x86_64。只为当前用户安装，并加入开始菜单，之后会自行更新。',
+    linux: '暂时还没有 Linux 安装包。',
   },
   sponsorText: '如果 Nex 对你有用，欢迎赞助我。', sponsorButton: '在 GitHub 上赞助',
   screenshot: 'Nex 的侧栏列出会话与标签页，当前标签页分成几个面板：编码代理在工作，旁边是它正在构建的应用',
@@ -77,8 +81,8 @@ const zh: typeof en = {
     ['应用图标', '在“设置 → 通用”里有十款可选，默认是绿色。'],
   ],
   keysTitle: '两套键位',
-  keysBody: 'Default 沿用 Rex 的快捷键。在 Windows 上 ⌘ 对应 Ctrl+Shift，因此 Ctrl 加字母始终交给终端里的程序。Omarchy 在此之上加入它的 Super 键，面板对应它的窗口，标签页对应它的工作区。所有快捷键都可以修改。',
-  keysHead: ['操作', 'macOS', 'Windows', 'Omarchy'],
+  keysBody: 'Default 沿用 Rex 的快捷键。在 Windows 与 Linux 上 ⌘ 对应 Ctrl+Shift，因此 Ctrl 加字母始终交给终端里的程序。Omarchy 在此之上加入它的 Super 键，面板对应它的窗口，标签页对应它的工作区。所有快捷键都可以修改。',
+  keysHead: ['操作', 'macOS', 'Windows / Linux', 'Omarchy'],
   keys: [
     ['命令面板', '⇧⌘P', 'Ctrl+Shift+P', 'Super+Space'],
     ['向右分屏', '⌘D', 'Ctrl+Shift+D', ''],
