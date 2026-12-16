@@ -16,6 +16,11 @@ const panels = [
   { id: 'windows', label: 'Windows', command: `irm ${site}/install.ps1 | iex`, script: 'install.ps1', note: t.installNotes.windows },
   { id: 'linux', label: 'Linux', command: `curl -fsSL ${site}/install.sh | sh`, script: 'install.sh', note: t.installNotes.linux },
 ];
+const looks = [
+  { id: 'sidebar', image: 'screenshot.webp' },
+  { id: 'toolbar', image: 'screenshot-toolbar.webp' },
+  { id: 'classic', image: 'screenshot-classic.webp' },
+].map(look => ({ ...look, label: t.looks[look.id as keyof typeof t.looks][0], alt: t.looks[look.id as keyof typeof t.looks][1] }));
 const related = [
   ['Noop', 'https://huacnlee.github.io/noop/', t.relatedItems.noop],
   ['Omamail', 'https://huacnlee.github.io/omamail/', t.relatedItems.omamail],
@@ -90,7 +95,14 @@ const related = [
             <p id="copy-status" class="sr-only" role="status"></p>
           </div>
         </section>
-        <figure class="shell shot"><img src={asset('screenshot.webp')} width="2428" height="1552" decoding="async" alt={t.screenshot} /></figure>
+        <section class="shell shots" aria-label={t.screenshots}>
+          <div class="segmented" role="tablist" aria-label={t.screenshots}>
+            {looks.map(({ id, label }, i) => <button type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{label}</button>)}
+          </div>
+          {looks.map(({ id, image, alt }, i) => (
+            <div class="shot" id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={i !== 0}><img src={asset(image)} width="2506" height="1626" decoding="async" alt={alt} /></div>
+          ))}
+        </section>
 
       <section class="shell features" aria-labelledby="features-title">
         <h2 id="features-title">{t.featuresTitle}</h2>
@@ -139,17 +151,17 @@ const related = [
       });
       dark.addEventListener('change', event => { if (!stored()) applyTheme(event.matches); });
 
-      // Install tabs and copying.
-      const copy = byId<HTMLButtonElement>('copy');
-      const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-      const select = (tab: HTMLButtonElement) => tabs.forEach(item => {
+      // Tabs: the install commands, and the screenshots.
+      const tabsBeside = (tab: HTMLButtonElement) => [...tab.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+      const select = (tab: HTMLButtonElement) => tabsBeside(tab).forEach(item => {
         item.setAttribute('aria-selected', String(item === tab));
         item.tabIndex = item === tab ? 0 : -1;
         byId(item.getAttribute('aria-controls')!).hidden = item !== tab;
       });
-      tabs.forEach((tab, i) => {
+      document.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach(tab => {
         tab.addEventListener('click', () => select(tab));
         tab.addEventListener('keydown', event => {
+          const tabs = tabsBeside(tab), i = tabs.indexOf(tab);
           const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: -1 }[event.key];
           if (next === undefined) return;
           event.preventDefault();
@@ -158,6 +170,9 @@ const related = [
           target.focus();
         });
       });
+
+      // Copying the command.
+      const copy = byId<HTMLButtonElement>('copy');
       const status = byId('copy-status');
       let reset = 0;
       const say = (copied: boolean) => {
@@ -167,7 +182,7 @@ const related = [
         status.textContent = copied ? copy.dataset.copied! : '';
       };
       copy.addEventListener('click', async () => {
-        const command = document.querySelector('[role="tabpanel"]:not([hidden]) pre')!.textContent!;
+        const command = document.querySelector('.pane [role="tabpanel"]:not([hidden]) pre')!.textContent!;
         clearTimeout(reset);
         try {
           await navigator.clipboard.writeText(command);

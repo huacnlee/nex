@@ -15,7 +15,12 @@ const en = {
     linux: 'x86_64. Installs to ~/.local/share without sudo and adds Nex to your applications, then updates itself.',
   },
   sponsorText: 'If Nex is useful to you, please sponsor me.', sponsorButton: 'Sponsor on GitHub',
-  screenshot: 'Nex with its sessions and tabs in the sidebar, and one tab split into panes: a coding agent at work beside an introduction to NSH and an app that reloads as it is edited',
+  screenshots: 'Screenshots',
+  looks: {
+    sidebar: ['Sidebar', 'Nex with its sessions and tabs in a sidebar, and a tab split into three glass panes: a coding agent at work, an introduction to NSH and an app that reloads as it is edited. A notice in the corner says a package is done'],
+    toolbar: ['Toolbar', 'The same tab with the tabs along the top of the window instead of in a sidebar'],
+    classic: ['Classic', 'The Classic style: four panes edge to edge with thin lines between them, and no toolbar'],
+  },
   featuresTitle: 'What it does',
   features: [
     ['Splits', 'Split right, left, down, up or best fit. Drag to resize, balance, zoom, swap panes, or move one to another tab.'],
@@ -67,7 +72,12 @@ const zh: typeof en = {
     linux: '适用于 x86_64。安装到 ~/.local/share，不需要 sudo，并加入应用菜单，之后会自行更新。',
   },
   sponsorText: '如果 Nex 对你有用，欢迎赞助我。', sponsorButton: '在 GitHub 上赞助',
-  screenshot: 'Nex 的侧栏列出会话与标签页，当前标签页分成几个面板：编码代理在工作，旁边是 NSH 的介绍和一个随编辑刷新的应用',
+  screenshots: '截图',
+  looks: {
+    sidebar: ['侧栏', 'Nex 的会话和标签页在侧栏里，一个标签页分成三个玻璃窗格：正在工作的编程代理、NSH 的介绍，以及随编辑重新加载的应用。角落里的通知说打包已完成'],
+    toolbar: ['工具栏', '同一个标签页，标签排在窗口顶部，而不是侧栏里'],
+    classic: ['经典', '经典样式：四个窗格紧贴排列，之间只有细线，没有工具栏'],
+  },
   featuresTitle: '功能',
   features: [
     ['分屏', '向右、左、下、上或自动分屏。可以拖动调整大小、平均分配、放大、交换面板，或移到其他标签页。'],

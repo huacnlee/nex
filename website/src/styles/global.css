@@ -135,6 +135,8 @@ body { position: relative; isolation: isolate; background: linear-gradient(var(-
 #copy.copied .done { display: inline; stroke: var(--phosphor); stroke-width: 2.8; }
 
 /* The app */
+.shots { display: grid; justify-items: center; gap: 20px; }
+.shots .segmented { background: linear-gradient(var(--track), var(--track)), var(--pane); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .shot img { border-radius: 14px; box-shadow: 0 0 0 1px #00000040, 0 26px 50px -22px #0000008c; }
 .keymaps p { margin-top: 14px; color: var(--ink-soft); }
 .features { padding-block: 88px 96px; }

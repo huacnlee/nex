@@ -48,8 +48,10 @@ test('the install commands are the published ones, a tab per system', async ({ p
 
 test('the screenshots load at their declared sizes', async ({ page }) => {
   await page.goto('./');
-  for (const image of await page.locator('.shot img').all()) {
-    await image.scrollIntoViewIfNeeded();
+  for (const name of ['Sidebar', 'Toolbar', 'Classic']) {
+    await page.getByRole('tab', { name }).click();
+    const image = page.locator('.shot img:visible');
+    await expect(image).toHaveCount(1);
     await expect.poll(() => image.evaluate((e: HTMLImageElement) => `${e.naturalWidth}x${e.naturalHeight}`))
       .toBe(`${await image.getAttribute('width')}x${await image.getAttribute('height')}`);
   }
