@@ -8,6 +8,7 @@
   window's title bar no longer clashes with the panes under it.
 - Compact panes: hiding the sidebar gives the panes the whole window instead of bringing a tab bar in at the top;
   the keys switch tabs.
+- Install Nex with one command on macOS (`install.sh`) and Windows (`install.ps1`), from https://huacnlee.github.io/nex/.
 - Split Best Fit (Omarchy's Super+Enter) splits the pane under the pointer, and the focused one when there is none.
 - An inactive pane's buttons show when the pointer is over its terminal, not only over its header.
 - Toolbar layout (Settings ▸ Interface ▸ Toolbar), as Rex's: the tabs in a bar above or below the panes, or in the

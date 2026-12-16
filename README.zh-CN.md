@@ -30,6 +30,23 @@ Nex 基于 [Native Shell](https://nsh.dev) 构建，内部使用 Ghostty 的终�
   或命令面板的 New Tab with Shell… 用任意一个打开标签页。macOS 与 Linux 使用登录 Shell。
 - **安全关闭。** 关闭面板、标签页或会话前会说明将结束什么，默认保持运行。
 
+## 安装
+
+macOS（Apple 芯片）：
+
+```sh
+curl -fsSL https://huacnlee.github.io/nex/install.sh | sh
+```
+
+Windows（x86_64），在 PowerShell 中运行：
+
+```powershell
+irm https://huacnlee.github.io/nex/install.ps1 | iex
+```
+
+两者都会在校验文件后为当前用户安装最新版本，之后 Nex 会自行更新。需要卸载时，下载脚本并加上 `--uninstall`
+（Windows 上为 `-Uninstall`）运行。暂时没有 Linux 安装包，请[从源码构建](CONTRIBUTING.md#commands)。
+
 ## 快捷键
 
 macOS 上沿用 Rex 的快捷键。Windows 与 Linux 上 ⌘ 对应 Ctrl+Shift，因此 Ctrl+字母始终交给终端里的程序。

@@ -35,6 +35,24 @@ when the window closes, a keyboard-first command palette, and a calm, compact in
   any of them from the ⌄ beside + or New Tab with Shell… in the palette. macOS and Linux start your login shell.
 - **Safe closing.** Closing a pane, tab or session says what will end, and keeps it running unless you say otherwise.
 
+## Install
+
+macOS (Apple silicon):
+
+```sh
+curl -fsSL https://huacnlee.github.io/nex/install.sh | sh
+```
+
+Windows (x86_64), in PowerShell:
+
+```powershell
+irm https://huacnlee.github.io/nex/install.ps1 | iex
+```
+
+Both install the latest release for your user only, after checking its checksum; Nex updates itself from then on. To
+remove it, download the script and run it with `--uninstall` (`-Uninstall` on Windows). There is no Linux package yet:
+[build it from source](CONTRIBUTING.md#commands).
+
 ## Shortcuts
 
 Rex's shortcuts on macOS. On Windows and Linux, ⌘ becomes Ctrl+Shift, so Ctrl with a letter always reaches your

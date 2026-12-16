@@ -1,0 +1,73 @@
+# Builds and tests website/, and publishes it to https://huacnlee.github.io/nex/ from main. release.yml runs it again
+# after a release, so the page starts to show the install commands.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', 'install.sh', 'install.ps1', '.github/workflows/website.yml']
+  pull_request:
+    paths: ['website/**', 'install.sh', 'install.ps1', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - run: bun install --frozen-lockfile
+      - run: shellcheck ../install.sh
+      - run: bun --bun x playwright install --with-deps chromium
+      # The page as it is with a release, then as it is published.
+      - run: bun run build && bun run test
+        env:
+          NEX_RELEASE: 0.1.0
+      - name: Find the release the installers would install
+        run: |
+          latest="https://github.com/$GITHUB_REPOSITORY/releases/latest"
+          if sums="$(curl -fsSL --retry 3 "$latest/download/SHA256SUMS")" \
+            && grep -q '  nex-macos-aarch64\.tar\.gz$' <<< "$sums" && grep -q '  nex-windows-x86_64\.zip$' <<< "$sums"; then
+            url="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$latest")"
+            echo "NEX_RELEASE=${url##*/v}" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No release the installers can install yet: the page says how to build Nex instead"
+          fi
+      - run: bun run build && bun run test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-test-results
+          path: website/test-results
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

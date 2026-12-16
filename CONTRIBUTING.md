@@ -17,6 +17,7 @@ src/diagnostics/        the Diagnostics window (Developer mode): the terminal tr
 ext/nex-native/         the app's Rust (nshm): the connection, NexTerminal (the libghostty terminal view), stats
 crates/nex-core/        protocol, libghostty emulator wrapper, split layouts, the session server, the client
 crates/nexd/            the session server as its own process
+website/                the website, and the address the installers are served from
 docs/design/            Rex's design, measured from its screenshots
 docs/DESIGN.md          the design system and motion inventory
 docs/performance.md     benchmarks and how to rerun them
@@ -70,6 +71,13 @@ manifest: `latest.json`, signed with the key whose public half is `nsh.json`'s `
 check it at `releases/latest/download/latest.json` and refuse an unsigned or altered one. The secret half is the
 repository secret `NEX_UPDATE_KEY` (the text of `nsh keygen`'s `.secret` file); keep a copy offline: a new key means
 installed apps stop updating until they are reinstalled.
+
+## Website
+
+`website/` is https://huacnlee.github.io/nex/ (Astro, with [Bun](https://bun.sh)): `bun install`, then `bun run dev`,
+`bun run build` and `bun run test`. `.github/workflows/website.yml` publishes it from `main`. It serves the repository's
+own `install.sh` and `install.ps1`, and shows their commands once a release has the archives and checksums they need;
+`NEX_RELEASE=0.1.0 bun run build` previews that.
 
 ## Rules
 

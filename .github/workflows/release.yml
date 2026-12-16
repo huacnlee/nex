@@ -134,7 +134,13 @@ jobs:
             --base-url "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME" \
             -o dist
           rm -f "$key"
-          ls -l dist
+
+      # What install.sh and install.ps1 check their download against.
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum nex-* > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Publish the release
         env:
@@ -144,3 +150,14 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "Nex $version" \
             --notes-file "$RUNNER_TEMP/notes.md"
+
+  # The website shows the install commands once there is a release to install.
+  website:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main
