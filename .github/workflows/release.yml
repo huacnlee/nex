@@ -126,13 +126,13 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/try"
           tar -xzf "dist/$ASSET" -C "$RUNNER_TEMP/try"
-          ! ldd "$RUNNER_TEMP/try/Nex/Nex" | grep 'not found'
+          if ldd "$RUNNER_TEMP/try/Nex/Nex" | grep 'not found'; then exit 1; fi
           status=0
           NEX_HOME="$RUNNER_TEMP/try/home" dbus-run-session -- xvfb-run -a timeout 15 "$RUNNER_TEMP/try/Nex/Nex" \
             > "$RUNNER_TEMP/try/log" 2>&1 || status=$?
           cat "$RUNNER_TEMP/try/log"
           [ "$status" = 124 ] || { echo "Nex exited by itself, with $status"; exit 1; }
-          ! grep -iE 'panicked|uncaught' "$RUNNER_TEMP/try/log"
+          if grep -iE 'panicked|uncaught' "$RUNNER_TEMP/try/log"; then exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:
