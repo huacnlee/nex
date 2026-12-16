@@ -1,6 +1,8 @@
-# Packages Nex for Windows, macOS and Linux. A tag `vX.Y.Z` publishes them as one GitHub release; running it by hand only
-# builds them (workflow artifacts). The archives carry no version, so `releases/latest/download/<archive>` always
-# resolves:
+# Packages Nex for Windows, macOS and Linux. A tag `vX.Y.Z` publishes them as one GitHub release. A push to main, or
+# running it by hand, only builds them (workflow artifacts): a tag can read no branch's cache but main's, so the build on
+# main is what makes a release's fast.
+#
+# The archives carry no version, so `releases/latest/download/<archive>` always resolves:
 #
 # - `nex-windows-x86_64.zip`
 # - `nex-macos-aarch64.tar.gz`
@@ -8,7 +10,15 @@
 name: Release
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+    # Nothing in the packages. Tags ignore this list.
+    paths-ignore:
+      - "website/**"
+      - "docs/**"
+      - "**.md"
+      - "install.*"
+      - ".github/workflows/website.yml"
   workflow_dispatch:
 
 permissions:
@@ -16,10 +26,13 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer push to main replaces the build of an older one. A release always runs to its end.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
   CARGO_TERM_COLOR: always
+  # The tests need no debug information: faster to build, and a smaller cache.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 defaults:
   run:
@@ -47,17 +60,23 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+
+      - id: nsh
+        uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.10"
+
       - uses: Swatinem/rust-cache@v2
         with:
-          key: release-${{ matrix.asset }}
+          key: ${{ matrix.platform }}-nsh-${{ steps.nsh.outputs.cachekey }}
+          # Only main's cache is read by others.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # NSH builds the app's runner, most of the time here, from .nsh/rust-describe into ./target.
           workspaces: |
             crates/nex-core
             crates/nexd
             ext/nex-native
-
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: "0.10"
+            .nsh/rust-describe -> ../../target
 
       - name: Linux system libraries
         if: matrix.platform == 'linux'
