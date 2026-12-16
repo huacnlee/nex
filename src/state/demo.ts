@@ -1,10 +1,10 @@
 // Demo mode, for recording Nex: started with NEX_DEMO naming the scene
 // player (scripts/demo.sh, scripts/demo.ps1), on a server of its own (a
 // throwaway NEX_HOME), Nex lays out three sessions of scripted work in
-// place of the server's first one, around Aurora, an app built with NSH
-// (https://nsh.dev, which Nex is built with too): an agent building it beside
-// it hot reloading on Windows and iOS, packaging for six platforms, git and
-// a tab on NSH itself; an agent waiting for a permission beside an API
+// place of the server's first one, around NSH (https://nsh.dev, which Nex is
+// built with): an agent working on it beside what NSH is and its example app
+// hot reloading on Windows, the same on iOS, packaging for six platforms and
+// git; an agent waiting for a permission beside an API
 // server; a deploy beside a system monitor. The scenes (crates/nex-demo)
 // report their activity, so the sidebar shows working, blocked and done.
 
@@ -58,16 +58,16 @@ async function dock(sessionId: number, tabId: number, target: number, dir: Dir, 
 async function build(): Promise<void> {
   const before = sessions().map((s) => s.id);
 
-  // aurora, an NSH app: an agent building it beside it running on Windows
-  // and on an iPhone simulator; packaging for six platforms; git; NSH itself.
-  const aurora = await session("aurora", scene("agent"));
-  await req({ RenameTab: { tab: aurora.tab, name: "agent" } });
-  const desktop = await dock(aurora.id, aurora.tab, aurora.pane, "Right", scene("dev"));
-  await dock(aurora.id, aurora.tab, desktop, "Down", scene("dev", "--ios"));
-  await req({ SetShares: { tab: aurora.tab, path: [], shares: [0.56, 0.44] } }).catch(() => {});
-  await tab(aurora.id, scene("build"), "package");
-  await tab(aurora.id, scene("git"), "git");
-  await tab(aurora.id, scene("nsh"), "nsh");
+  // nsh: an agent working on it, beside what it is and its example app
+  // running on Windows; on an iPhone simulator; packaging for six platforms; git.
+  const nsh = await session("nsh", scene("agent"));
+  await req({ RenameTab: { tab: nsh.tab, name: "agent" } });
+  const about = await dock(nsh.id, nsh.tab, nsh.pane, "Right", scene("nsh"));
+  await dock(nsh.id, nsh.tab, about, "Down", scene("dev"));
+  await req({ SetShares: { tab: nsh.tab, path: [], shares: [0.56, 0.44] } }).catch(() => {});
+  await tab(nsh.id, scene("dev", "--ios"), "ios");
+  await tab(nsh.id, scene("build"), "package");
+  await tab(nsh.id, scene("git"), "git");
 
   // atlas-api: an agent waiting for a permission, beside its server.
   const atlas = await session("atlas-api", scene("agent", "--ask"));
@@ -79,11 +79,11 @@ async function build(): Promise<void> {
   await req({ RenameTab: { tab: infra.tab, name: "deploy" } });
   await dock(infra.id, infra.tab, infra.pane, "Right", scene("top"));
 
-  // The server's own first session goes; aurora's agent is what shows.
+  // The server's own first session goes; nsh's agent is what shows.
   for (const id of before) await req({ CloseSession: { session: id } }).catch(() => {});
-  await req({ SelectTab: { tab: aurora.tab } });
-  await req({ FocusPane: { pane: aurora.pane } });
-  currentSessionId.set(aurora.id);
+  await req({ SelectTab: { tab: nsh.tab } });
+  await req({ FocusPane: { pane: nsh.pane } });
+  currentSessionId.set(nsh.id);
 }
 
 /** Lays the demo out once connected (demo mode only). */

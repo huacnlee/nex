@@ -50,8 +50,8 @@ cd crates/nexd && cargo build --release           # the session server; put nexd
 ```
 
 Demo mode (`scripts/demo.sh`, `scripts/demo.ps1`) builds `crates/nex-demo` and starts Nex with `NEX_DEMO` naming it,
-on a throwaway `NEX_HOME` and server: three sessions of scripted work around Aurora, an NSH app (an agent building it
-beside it hot reloading on Windows and iOS, packaging for six platforms, git, a tab on NSH), an agent waiting for a
+on a throwaway `NEX_HOME` and server: three sessions of scripted work around NSH (an agent working on it beside an
+introduction to it and its example app hot reloading, packaging for six platforms, git), an agent waiting for a
 permission (Enter answers it), a deploy. Nothing of your own sessions, paths or host name shows.
 
 Environment: `NEX_HOME` (where the server writes its endpoint), `NEX_NO_DAEMON` (never start `nexd`),
