@@ -121,8 +121,12 @@ export function Stepper(props: {
         style={{ width: props.width ?? 72 }}
         inputClass="flex-1 px-2 text-[13px] text-foreground text-right"
         controlsClass="w-[14px] h-full border-l border-field-border"
-        incrementButtonClass="flex-1 items-center justify-center hover:bg-tab-hover"
-        decrementButtonClass="flex-1 items-center justify-center hover:bg-tab-hover"
+        // A step lighter on hover, two when pressed (the field's own ground
+        // is the tab-hover one, so that would not show).
+        incrementButtonClass="flex-1 items-center justify-center hover:bg-panel-hover active:bg-panel-field"
+        decrementButtonClass="flex-1 items-center justify-center hover:bg-panel-hover active:bg-panel-field"
+        incrementButtonStyle={colorTransition()}
+        decrementButtonStyle={colorTransition()}
         incrementButton={<Icon name="chevronUp" size={8} tone="fg-secondary" />}
         decrementButton={<Icon name="chevronDown" size={8} tone="fg-secondary" />}
       />
@@ -219,16 +223,17 @@ export function Tile(props: {
 /** Rex's filter field (Settings ▸ Shortcuts): a 28 pt capsule in the field
  * fill with a 1 pt edge, a magnifier and a dim placeholder. `sidebar` is
  * Settings' sidebar search: 30 pt, 8 pt corners, the search fill. */
-export function SearchField(props: { value: string; onChange: (v: string) => void; placeholder: string; label?: string; testID?: string; sidebar?: boolean }) {
+/** A search field: a 28 pt capsule on the field colour with a hairline,
+ * the magnifier, then the text. One look wherever it appears (Settings'
+ * sidebar, Shortcuts' filter). */
+export function SearchField(props: { value: string; onChange: (v: string) => void; placeholder: string; label?: string; testID?: string }) {
   return (
-    <View
-      class={`flex-row items-center px-2.5 ${props.sidebar ? "h-[30px] gap-2 rounded-[8px] bg-search-field" : "h-7 gap-1.5 rounded-full bg-field border border-field-border"}`}
-    >
-      <Icon name="search" size={props.sidebar ? 14 : 13} tone={props.sidebar ? "panel-glyph" : "fg-placeholder"} />
+    <View class="h-7 flex-row items-center gap-1.5 px-2.5 rounded-full bg-field border border-field-border">
+      <Icon name="search" size={13} tone="fg-placeholder" />
       <Input
         testID={props.testID}
         accessibilityLabel={props.label ?? props.placeholder}
-        class={`flex-1 text-[13px] text-foreground ${props.sidebar ? "placeholder:text-panel-placeholder" : "placeholder:text-fg-placeholder"}`}
+        class="flex-1 text-[13px] text-foreground placeholder:text-fg-placeholder"
         style={{ backgroundColor: "transparent", borderWidth: 0, padding: 0 }}
         placeholder={props.placeholder}
         value={props.value}

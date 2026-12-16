@@ -72,3 +72,59 @@ installed apps stop updating until they are reinstalled.
 - Show only what works: no controls that do nothing.
 - Every action is a command in `src/state/commands.ts`, with a shortcut where Rex has one, and in the palette.
 - Don't copy code from other Rex clients; Rex's screenshots and the specs in `docs/design` are the reference.
+
+## Pull requests
+
+Every change goes through a topic branch and a pull request, releases and CI fixes included. Never push to `main`
+directly or bypass the required checks.
+
+Submit **one pull request that does one thing**: it is easier to review and faster to merge. A refactor needed to
+fix a fault at its root is part of that one thing (reproduce the defect, trace the faulty state to its origin,
+migrate the callers and remove the paths it made obsolete); unrelated refactors, clean-up and formatting are not.
+Don't paper over a fault with retries, swallowed errors or guards you can't explain.
+
+AI-assisted contributions are welcome, including pull requests whose code was entirely generated. What matters is
+that the change is needed, follows the existing patterns and the rules above, and is tested; the contributor is
+responsible for the result. Before opening one:
+
+- The problem is real and the change is necessary.
+- It is tested at the layer that owns the behavior: `nsh test` for the interface (`tests/`, `App.test.tsx`),
+  `cargo test` for `crates/nex-core` and `ext/nex-native`.
+- A visible change has before / after screenshots of the real window (`--target windows` or `macos`), and, where it
+  follows Rex's design, the screenshot in `docs/screenshots` it was measured against.
+- `CHANGELOG.md` says what changed for someone using Nex.
+
+The description follows `.github/pull_request_template.md`. A change to the session server's protocol
+(`crates/nex-core/src/proto.rs`) says so: new requests are appended at the end of `Request` (postcard numbers them by
+position), and a running `nexd` must be restarted for the app to use them.
+
+## Commits and pull request titles
+
+Commit subjects and pull request titles name the area first, then say what changed as an imperative sentence:
+
+```
+<area>: <What the change does>
+```
+
+- The area is the part of Nex the change is mostly about, in lower case: `panes`, `sidebar`, `toolbar`, `palette`,
+  `settings`, `onboarding`, `keymap` (commands and shortcuts), `theme` (tokens and colours), `ui` (the design
+  system in `src/ui`), `terminal` (`ext/nex-native`), `server` (`crates/nex-core`, `nexd`), `windows`, `macos`,
+  `update`, `docs`, `ci`. Name one area only: when a change spans several, name the part it is mostly about.
+- The sentence starts with a capital letter, uses the imperative mood, has no trailing period and fits in about 72
+  characters with its area. It says what the change does for someone using Nex, not which files moved:
+  `panes: Dock a pane dragged onto another's edge`, not `panes: Update Panes.tsx`.
+- No conventional prefixes (`fix:`, `feat:`, `chore:`). Pull requests are squash merged and GitHub appends their
+  number: `sidebar: Resize by dragging its edge (#12)`.
+- The body (optional for small changes) explains why, wrapped at 72 columns: the problem, the approach and what it
+  costs.
+
+Examples:
+
+```
+panes: Dock a pane dragged onto another's edge, or swap with its middle
+sidebar: Slide open and closed, and resize by dragging its edge
+keymap: Show Super in Omarchy's shortcuts whatever key stands in for it
+terminal: Drag the pane when Super is held instead of selecting text
+server: Add DockPane to move a pane beside another
+windows: Toggle full screen with the window's own mode
+```

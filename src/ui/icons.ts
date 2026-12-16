@@ -6,6 +6,7 @@
 import {
   Activity,
   AppWindow,
+  ExternalLink,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -133,6 +134,7 @@ export const icons = {
   spinner: LoaderCircle,
   sparkles: Sparkles,
   link: Link,
+  externalLink: ExternalLink,
   qr: QrCode,
   history: History,
   pin: Pin,

@@ -8,7 +8,8 @@
 // here: there is no toolbar above the panes, which start at the window's
 // top.
 
-import { computed, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, LayoutAnimation, Scroll, signal, Text, View } from "nsh";
+import { registerTabTarget, tabDropKey } from "../state/paneDrag";
 import { TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import * as A from "../nex/actions";
@@ -16,15 +17,100 @@ import { currentSessionId, currentTab, sessions } from "../nex/client";
 import type { SessionInfo, TabInfo } from "../nex/types";
 import { requestCloseSession, requestCloseTab } from "../state/closing";
 import { bindingsOf, commandsById, openSettings } from "../state/commands";
-import { setSetting } from "../state/settings";
+import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay } from "../state/ui";
-import { colorTransition, glassOn, IconButton, shortcutLabel, ShellTile, StatusDot } from "../ui";
+import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, translucent, shortcutLabel, ShellTile, StatusDot } from "../ui";
 import { tabActivity, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 
-/** The sidebar's width, in points. */
+/** The sidebar's default width, and how narrow and wide its edge drags it. */
 export const SIDEBAR_WIDTH = 260;
+const MIN_WIDTH = 180;
+const MAX_WIDTH = 420;
+const clampWidth = (w: number) => Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, w)));
+
+/** While the edge is dragged, the width it is at (saved when let go). */
+const liveWidth = signal<number | null>(null);
+let resizing: { x: number; width: number } | null = null;
+
+/** Whether the sidebar is drawn open: its width slides to and from 0 around
+ * the setting's change (closing slides it out, then the layout switches;
+ * opening switches the layout with it closed, then slides it in). */
+const expanded = signal(true);
+
+/** Shows or hides the sidebar, sliding. */
+export function setSidebarVisible(visible: boolean): void {
+  if (visible === settings().sidebarVisible) return;
+  const ms = duration(motion.sheet);
+  const slide = () => LayoutAnimation.configureNext(LayoutAnimation.create(ms, "easeInEaseOut", "opacity"));
+  if (ms === 0) {
+    expanded.set(visible);
+    setSetting("sidebarVisible", visible);
+    return;
+  }
+  if (!visible) {
+    // Once it has slid out (a timer too: the end is not promised).
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setSetting("sidebarVisible", false);
+    };
+    LayoutAnimation.configureNext(LayoutAnimation.create(ms, "easeInEaseOut", "opacity"), finish);
+    expanded.set(false);
+    setTimeout(finish, ms + 40);
+  } else {
+    expanded.set(false);
+    setSetting("sidebarVisible", true);
+    setTimeout(() => {
+      slide();
+      expanded.set(true);
+    }, 16);
+  }
+}
+
+/** The sidebar's width now. */
+export const sidebarWidth = computed(() => liveWidth() ?? clampWidth(settings().sidebarWidth ?? SIDEBAR_WIDTH));
+
+/** The pointer moved over the window: follows it while the edge is dragged. */
+export function sidebarResizeMove(e: any): void {
+  const x = e?.pagePosition?.x;
+  if (!resizing || x == null) return;
+  liveWidth.set(clampWidth(resizing.width + x - resizing.x));
+}
+
+/** The button was let go: the width is kept. */
+export function sidebarResizeEnd(): void {
+  if (!resizing) return;
+  resizing = null;
+  const w = liveWidth();
+  liveWidth.set(null);
+  if (w != null) setSetting("sidebarWidth", w);
+}
+
+/** The sidebar's right edge: drag to resize, double-press for the default. */
+function ResizeEdge() {
+  return (
+    <View
+      testID="sidebar-resize"
+      class="absolute top-0 bottom-0 right-0 w-[5px]"
+      style={{ cursor: "col-resize" }}
+      onPressDown={(e: any) => {
+        const x = e?.pagePosition?.x;
+        if (x != null) resizing = { x, width: sidebarWidth() };
+      }}
+      onPress={(e: any) => {
+        if (e?.clicks === 2) setSetting("sidebarWidth", SIDEBAR_WIDTH);
+      }}
+      onPanEnd={(e) => {
+        // A drag made of pan events (no moves reach the window): its end.
+        if (resizing && !e.cancelled) liveWidth.set(clampWidth(resizing.width + e.translation.x));
+        sidebarResizeEnd();
+      }}
+    />
+  );
+}
 
 function hint(id: string, fallback?: string): string {
   const c = commandsById.get(id);
@@ -36,6 +122,11 @@ function hint(id: string, fallback?: string): string {
 function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
   const lit = computed(() => currentSessionId() === props.session.id && currentTab()?.id === props.tab.id);
   const hovered = signal(false);
+  // A pane dragged here moves into this tab.
+  let el: any;
+  const dropKey = `sidebar-tab-${props.tab.id}`;
+  cleanup(registerTabTarget(dropKey, props.tab.id, () => el));
+  const dropLit = () => tabDropKey() === dropKey;
   const activity = () => tabActivity(props.tab);
   const menu = () =>
     Menu.popup([
@@ -44,15 +135,24 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       { type: "separator" },
       { label: "Close Tab", onSelect: () => requestCloseTab(props.tab.id) },
     ]);
-  const fill = () => (lit() ? (glassOn() ? "bg-glass-pressed" : "bg-tab") : glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover");
+  // Lit: Rex's pill of glass; else a wash on hover (with the same 1 pt rim,
+  // clear, so the row doesn't shift when lit).
+  const fill = () => (lit() ? "" : glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover");
   return (
     <View
       testID={`sidebar-tab-${props.index}`}
+      ref={(r: any) => (el = r)}
       role="tab"
       accessibilityLabel={tabTitle(props.tab)}
       accessibilityState={{ selected: lit() }}
-      class={`h-[34px] flex-row items-center gap-2.5 pl-2 pr-1 rounded-[10px] ${fill()}`}
-      style={colorTransition()}
+      class={`h-[34px] flex-row items-center gap-2.5 pl-2 pr-1 rounded-full ${fill()}`}
+      style={
+        dropLit()
+          ? { ...colorTransition(), borderWidth: 1, borderColor: color("ring"), backgroundColor: translucent(color("ring"), 0.18) }
+          : lit()
+            ? { ...colorTransition(), ...selectedGlass() }
+            : { ...colorTransition(), borderWidth: 1, borderColor: "transparent" }
+      }
       onMouseEnter={() => hovered.set(true)}
       onMouseLeave={() => hovered.set(false)}
       onPress={(e: any) => {
@@ -113,10 +213,20 @@ function SessionGroup(props: { session: SessionInfo; index: number }) {
 }
 
 export function SessionSidebar() {
+  let listEl: any;
+  cleanup(registerTabTarget("sidebar-bar", null, () => listEl));
   const shellMenu = () =>
     void Menu.popup(shellChoices().map((c) => ({ label: c.name, onSelect: () => newTabWithShell(c.id) })));
   return (
-    <View testID="session-sidebar" class="h-full" style={{ width: SIDEBAR_WIDTH }}>
+    <View
+      testID="session-sidebar"
+      // Compact panes start at a hairline; comfortable ones float apart.
+      class={`h-full overflow-hidden ${settings().paneStyle === "compact" ? "border-r border-pane-border" : ""}`}
+      style={{ width: expanded() ? sidebarWidth() : 0 }}
+    >
+      {/* Its content keeps its width against the right edge, so as the
+          sidebar narrows it slides out to the left rather than squeezing. */}
+      <View class="absolute top-0 bottom-0 right-0" style={{ width: sidebarWidth() }}>
       {/* Its title bar: it moves the window, and keeps clear of macOS's
           traffic lights; the controls take their presses. */}
       <TitleBar class="h-[40px]">
@@ -126,7 +236,7 @@ export function SessionSidebar() {
             icon="sidebar"
             testID="session-pill"
             label={hint("view.toggleSidebar")}
-            onPress={() => setSetting("sidebarVisible", false)}
+            onPress={() => setSidebarVisible(false)}
           />
           <View class="flex-1" />
           <IconButton
@@ -153,8 +263,13 @@ export function SessionSidebar() {
           </View>
         </View>
       </TitleBar>
-      <Scroll class="flex-1">
-        <View class="px-2 pt-1 pb-2">
+      {/* The list's free space: a pane dragged here becomes a tab. */}
+      <Scroll
+        ref={(r: any) => (listEl = r)}
+        class="flex-1 mx-1 rounded-[12px] border border-transparent"
+        style={tabDropKey() === "sidebar-bar" ? { ...colorTransition(), borderColor: color("ring"), backgroundColor: translucent(color("ring"), 0.1) } : colorTransition()}
+      >
+        <View class="px-1 pt-1 pb-2">
           <Each of={sessions()} key={(s) => s.id}>
             {(s, i) => <SessionGroup session={s()} index={i()} />}
           </Each>
@@ -164,6 +279,8 @@ export function SessionSidebar() {
         <IconButton variant="toolbar" icon="gear" testID="sidebar-settings" label={hint("app.settings")} onPress={() => openSettings("general")} />
         <View class="flex-1" />
         <IconButton variant="toolbar" icon="stackPlus" testID="sidebar-new-session" label={hint("session.new")} onPress={() => void A.newSession()} />
+      </View>
+      <ResizeEdge />
       </View>
     </View>
   );

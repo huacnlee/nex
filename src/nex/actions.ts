@@ -103,6 +103,16 @@ export async function zoom(pane: number, on?: boolean) {
   await send({ Zoom: { pane, zoom: on ?? null } });
 }
 
+/** Moves `pane` beside `target` on `direction`'s side (dragged onto its edge). */
+export async function dockPane(pane: number, target: number, direction: SplitDirection) {
+  await send({ DockPane: { pane, target, direction } });
+}
+
+/** Swaps two panes of a tab (one dragged onto the other's middle). */
+export async function swapPanes(a: number, b: number) {
+  await send({ SwapPanes: { a, b } });
+}
+
 export async function swapDirection(pane: number, direction: Direction) {
   await send({ SwapDirection: { pane, direction } });
 }

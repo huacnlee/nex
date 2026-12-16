@@ -228,7 +228,7 @@ export function shortcutLabel(keystroke: string | null | undefined): string | nu
   try {
     return keystroke
       .split(" ")
-      .map((k) => keymap.label(k))
+      .map((k) => keymap.label(k).replace(/\bWin\b/g, "Super"))
       .join(" ");
   } catch {
     return keystroke;

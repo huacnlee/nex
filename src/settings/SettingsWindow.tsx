@@ -7,7 +7,7 @@ import { cleanup, computed, effect, platform, Scroll, signal, Text, View } from 
 import { TitleBar } from "nsh/base";
 import { Window, type WindowRef } from "nsh/desktop";
 import { settingsOpen, settingsPage } from "../state/ui";
-import { AppIcon, color, glassOn, glassSurface, IconButton, NavPill, SearchField, secondaryWindowMaterial, type IconName } from "../ui";
+import { AppIcon, color, glassOn, selectedGlass, glassSurface, IconButton, NavPill, SearchField, secondaryWindowMaterial, type IconName } from "../ui";
 import { InterfacePage, PanesPage, TabsPage } from "./InterfacePages";
 import { ThemesPage } from "./ThemesPage";
 import { AdvancedFontPage, TerminalPage } from "./TerminalPage";
@@ -29,7 +29,7 @@ interface PageDef {
 }
 
 export const PAGES: PageDef[] = [
-  { id: "general", title: "General", icon: "gear", tone: "general", keywords: "update version check install automatic" },
+  { id: "general", title: "General", icon: "gear", tone: "general", keywords: "update version check install automatic about github nsh twitter" },
   { id: "interface", title: "Interface", icon: "window", tone: "interface", keywords: "appearance color scheme toolbar panes animation" },
   { id: "tabs", title: "Tabs", icon: "window", tone: "interface", parent: "interface", keywords: "tab icons fill numbers" },
   { id: "panes", title: "Panes", icon: "window", tone: "interface", parent: "interface", keywords: "padding fade focus follows mouse closing" },
@@ -85,7 +85,8 @@ function SidebarRow(props: { page: PageDef }) {
       role="tab"
       accessibilityLabel={props.page.title}
       accessibilityState={{ selected: selected() }}
-      class={`h-8 flex-row items-center gap-2 px-1.5 rounded-[8px] ${selected() ? "bg-sidebar-primary" : glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover"}`}
+      class={`h-8 flex-row items-center gap-2 px-1.5 rounded-[10px] ${selected() ? "" : glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover"}`}
+      style={selected() ? selectedGlass() : { borderWidth: 1, borderColor: "transparent" }}
       onPress={() => goTo(props.page.id)}
     >
       <AppIcon icon={props.page.icon} tone={props.page.tone} />
@@ -106,7 +107,7 @@ function Sidebar() {
       class={`w-[214px] px-2 gap-3.5 ${glassOn() ? "" : "bg-sidebar"}`}
       style={{ paddingTop: platform.os === "macos" ? 52 : 14, ...(glassOn() ? glassSurface(color("sidebar"), 0.35) : {}) }}
     >
-      <SearchField sidebar placeholder="Search Settings" value={query()} onChange={(v) => query.set(v)} testID="settings-search" />
+      <SearchField placeholder="Search Settings" value={query()} onChange={(v) => query.set(v)} testID="settings-search" />
       <If
         when={matches()}
         else={

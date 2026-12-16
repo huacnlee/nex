@@ -3,7 +3,7 @@
 // placed from the server's layout. Dividers between them resize the split
 // on the server. The focused pane's terminal has the keyboard.
 
-import { Clipboard, computed, effect, openUrl, signal, Text, untracked, View } from "nsh";
+import { cleanup, Clipboard, computed, effect, LayoutAnimation, openUrl, signal, Text, untracked, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { NexTerminal, type NexTerminalRef } from "nex-native";
 import * as A from "../nex/actions";
@@ -12,11 +12,12 @@ import { layoutPanes, type TabInfo } from "../nex/types";
 import { terminalTheme, appearance } from "../state/appearance";
 import { mix, shaded } from "../state/themes";
 import { bindingsOf, commandsById, openFind } from "../state/commands";
+import { measureTabTargets, setPaneDragHandlers, tabDropKey, tabTargetAt } from "../state/paneDrag";
 import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
 import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalRef, unregisterTerminal, windowFocused, windowMaximized } from "../state/ui";
-import { ActivityWord, color, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, translucent, WindowControls } from "../ui";
+import { ActivityWord, color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
 import { paneTitle, paneTitleParts } from "./titles";
@@ -65,7 +66,22 @@ function terminalMenu(pane: number, hasSelection: boolean, at?: { x: number; y: 
   );
 }
 
-function PaneCard(props: { id: number; tab: TabInfo; x: number; y: number; w: number; h: number; visible: boolean; windowControls?: boolean }) {
+function PaneCard(props: {
+  id: number;
+  tab: TabInfo;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  visible: boolean;
+  windowControls?: boolean;
+  /** A press on the header that may become a drag (docking the pane). */
+  onDragStart?: (pane: number, title: string, at: { x: number; y: number }) => void;
+  /** The header's drag ended at `at` (page points): drop the pane there. */
+  onDragEnd?: (at: { x: number; y: number }) => void;
+  /** The pointer moved during a drag the terminal started (page points). */
+  onDragMove?: (at: { x: number; y: number }) => void;
+}) {
   let ref: NexTerminalRef | undefined;
   const info = () => paneInfo(props.id);
   const focused = () => props.tab.focused === props.id;
@@ -86,7 +102,7 @@ function PaneCard(props: { id: number; tab: TabInfo; x: number; y: number; w: nu
     const fade = settings().fadeInactive;
     const content = fade === "content" || fade === "surfaceAndContent";
     let d = 0;
-    if (content && multi() && !focused() && !zoomed()) d = 0.28;
+    if (content && multi() && !focused() && !zoomed()) d = 0.15;
     if (settings().fadeForInactiveWindows && !windowFocused()) d = Math.max(d, 0.18);
     if (find()?.pane === props.id) d = Math.max(d, 0.35);
     // Behind a dialog the terminals recede: the dialog is see-through, and
@@ -104,7 +120,9 @@ function PaneCard(props: { id: number; tab: TabInfo; x: number; y: number; w: nu
   const paneTheme = () => {
     const t = terminalTheme();
     if (find()?.pane === props.id) return { ...t, background: shaded(t.background) };
-    if (faded()) return { ...t, background: mix(t.background, t.foreground, darkGround(t.background) ? 0.05 : 0.035) };
+    // A small step of light (shade in a light theme), not toward the text:
+    // the ground keeps its own hue instead of going grey (Rex: #12151a → #171a1e).
+    if (faded()) return { ...t, background: darkGround(t.background) ? mix(t.background, "#ffffff", 0.02) : mix(t.background, "#000000", 0.025) };
     return t;
   };
   const activity = () => info()?.activity ?? "Idle";
@@ -127,7 +145,9 @@ function PaneCard(props: { id: number; tab: TabInfo; x: number; y: number; w: nu
         // material; the terminal itself draws no ground of its own.
         backgroundColor: glassOn() ? translucent(paneTheme().background, glassAlpha.pane) : undefined,
         // Rex: a pane is a slab under the glass, its top edge catching light.
-        borderTopColor: glassOn() && !(focused() && multi() && settings().highlightActiveEdges) ? color("glass-highlight") : undefined,
+        // (Compact: none; the hairlines between panes are the gaps.)
+        borderTopColor:
+          glassOn() && !compact() && !(focused() && multi() && settings().highlightActiveEdges) ? color("glass-highlight") : undefined,
       }}
       onMouseEnter={() => {
         hovered.set(true);
@@ -138,12 +158,32 @@ function PaneCard(props: { id: number; tab: TabInfo; x: number; y: number; w: nu
       {headerShown() ? (
         <View
           class={`flex-row items-center pl-3 gap-1.5 ${props.windowControls ? "" : "pr-1.5"}`}
-          style={{ height: HEADER, opacity: !focused() && multi() && settings().fadeInactive.startsWith("surface") ? 0.6 : 1 }}
+          style={{ height: HEADER, opacity: !focused() && multi() && settings().fadeInactive.startsWith("surface") ? 0.75 : 1 }}
+          testID="pane-header"
           onPress={() => A.focusPane(props.id)}
+          onPressDown={(e: any) => {
+            const p = e?.pagePosition ?? e?.position;
+            if (p && multi()) props.onDragStart?.(props.id, paneTitle(info()), { x: p.x, y: p.y });
+          }}
+          // The drag's own end says where it was released (mouse moves need
+          // not reach the area while a button is held).
+          onPanStart={(e) => {
+            if (multi()) props.onDragStart?.(props.id, paneTitle(info()), e.origin);
+          }}
+          onPanEnd={(e) => {
+            if (!e.cancelled) props.onDragEnd?.({ x: e.origin.x + e.translation.x, y: e.origin.y + e.translation.y });
+          }}
           onContextMenu={() => terminalMenu(props.id, !!selectedPanes()[props.id])}
         >
-          <Icon name="terminal" size={13} tone="foreground" />
-          <TitleLabel class="flex-1" parts={paneTitleParts(info())} />
+          {/* The title: what the header drags by, lit on hover (Rex). */}
+          <View
+            class={`flex-row items-center gap-1.5 h-6 px-1.5 -ml-1.5 rounded-[6px] shrink ${multi() ? (glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover") : ""}`}
+            style={colorTransition()}
+          >
+            <Icon name="terminal" size={13} tone="foreground" />
+            <TitleLabel fit class="shrink" parts={paneTitleParts(info())} />
+          </View>
+          <View class="flex-1" />
           {activity() !== "Idle" ? <ActivityWord activity={activity()} message={info()?.activity_message} /> : null}
           {info()?.progress != null ? <Text class="text-[11px] text-fg-muted">{`${info()!.progress}%`}</Text> : null}
           {/* Rex: the pane's buttons show on the focused pane, and on a hovered one. */}
@@ -186,6 +226,16 @@ function PaneCard(props: { id: number; tab: TabInfo; x: number; y: number; w: nu
         search={find()?.pane === props.id ? find()!.query : null}
         searchRegex={find()?.regex ?? false}
         copyOnSelect={settings().copyOnSelect}
+        // Omarchy's Super-drag: anywhere on the terminal, Super (or its
+        // stand-in) held, the pane moves as its header does.
+        paneDragModifier={multi() ? settings().superKey : null}
+        onPaneDrag={(e: { phase: string; x: number; y: number }) => {
+          const at = { x: e.x, y: e.y };
+          if (e.phase === "start") props.onDragStart?.(props.id, paneTitle(info()), at);
+          else if (e.phase === "move") props.onDragMove?.(at);
+          else props.onDragEnd?.(at);
+        }}
+        testID="pane-terminal"
         accessibilityLabel={`Terminal: ${paneTitle(info())}`}
         onPress={() => {
           if (!focused()) A.focusPane(props.id);
@@ -240,7 +290,8 @@ function Divider(props: { d: DividerRect; onDragStart: (d: DividerRect, at: numb
           over the window's material the panes would run into each other. */}
       {settings().paneStyle === "compact" ? (
         <View
-          class={`absolute ${glassOn() ? "bg-glass-rim" : "bg-pane-border"}`}
+          // The sidebar's edge's colour: a quiet line, not the glass's bright rim.
+          class="absolute bg-pane-border"
           style={
             horizontal()
               ? { left: props.d.w / 2 - 0.5, top: 0, width: 1, height: props.d.h }
@@ -255,6 +306,71 @@ function Divider(props: { d: DividerRect; onDragStart: (d: DividerRect, at: numb
 export function PaneArea(props: { windowControls: boolean }) {
   const size = signal({ w: 0, h: 0 });
   const drag = signal<{ d: DividerRect; start: number; shares: number[] } | null>(null);
+  // Docking: a pane dragged by its header onto another pane's edge (beside
+  // it there) or middle (swap). Points are the area's: the page's less the
+  // area's place on the page, measured as the drag starts.
+  let areaRef: any;
+  const origin = { x: 0, y: 0 };
+  const dock = signal<{
+    pane: number;
+    title: string;
+    start: { x: number; y: number };
+    at: { x: number; y: number } | null;
+    target: number | null;
+    zone: DockZone | null;
+  } | null>(null);
+  const dragging = computed(() => !!dock()?.at);
+  let tabDrop: { key: string; tab: number | null } | null = null;
+  // Past the pane area's edge only the window hears the pointer: it hands
+  // its moves and the release here.
+  cleanup(setPaneDragHandlers((p) => moveDock(p), () => (dock() ? endDock() : undefined)));
+  const startDock = (pane: number, title: string, at: { x: number; y: number }) => {
+    // A press and its pan both start it: the first one counts.
+    if (dock()?.pane === pane) return;
+    dock.set({ pane, title, start: at, at: null, target: null, zone: null });
+    void measureTabTargets();
+    void areaRef?.measure?.().then((m: any) => {
+      if (m) {
+        origin.x = m.pagePosition.x;
+        origin.y = m.pagePosition.y;
+      }
+    });
+  };
+  const moveDock = (page: { x: number; y: number }) => {
+    const d = dock();
+    if (!d) return;
+    // A press that has not moved 6 pt is a click on the header.
+    if (!d.at && Math.hypot(page.x - d.start.x, page.y - d.start.y) < 6) return;
+    const at = { x: page.x - origin.x, y: page.y - origin.y };
+    const hit = rects().panes.find((r) => r.id !== d.pane && at.x >= r.x && at.x < r.x + r.w && at.y >= r.y && at.y < r.y + r.h);
+    const target = hit?.id ?? null;
+    const zone = hit ? dockZone(hit, at) : null;
+    // Off the panes: a tab (into it), or the tab bar (a tab of its own);
+    // never the pane's own tab.
+    const tabHit = hit ? null : tabTargetAt(page);
+    tabDropKey.set(tabHit && tabHit.tab !== tab()?.id ? tabHit.key : null);
+    tabDrop = tabHit && tabHit.tab !== tab()?.id ? tabHit : null;
+    // A new zone: the highlight glides there (its frame is layout, which
+    // only a layout animation moves; a style transition can't).
+    if (d.zone && zone && (zone !== d.zone || target !== d.target)) {
+      LayoutAnimation.configureNext(LayoutAnimation.create(duration(motion.popover), "easeInEaseOut", "opacity"));
+    }
+    dock.set({ ...d, at, target, zone });
+  };
+  const endDock = () => {
+    const d = dock();
+    dock.set(null);
+    const into = tabDrop;
+    tabDrop = null;
+    tabDropKey.set(null);
+    if (d?.at && into) {
+      void A.movePaneToTab(d.pane, into.tab);
+      return;
+    }
+    if (!d?.at || d.target == null || !d.zone) return;
+    if (d.zone === "Center") void A.swapPanes(d.pane, d.target);
+    else void A.dockPane(d.pane, d.target, d.zone);
+  };
   const tab = currentTab;
   const gap = () => (settings().paneStyle === "compact" ? 1 : 8);
   const layout = computed(() => {
@@ -291,8 +407,10 @@ export function PaneArea(props: { windowControls: boolean }) {
     <View
       testID="pane-area"
       class="flex-1"
+      ref={(r: any) => (areaRef = r)}
       onLayout={(e) => size.set({ w: e.bounds.size.width, h: e.bounds.size.height })}
       onMouseMove={(e: any) => {
+        if (dock()) return moveDock(e.pagePosition ?? e.position);
         const dr = drag();
         if (!dr) return;
         const pos = dr.d.axis === "Horizontal" ? e.pagePosition?.x ?? e.position.x : e.pagePosition?.y ?? e.position.y;
@@ -300,6 +418,7 @@ export function PaneArea(props: { windowControls: boolean }) {
         drag.set({ ...dr, shares });
       }}
       onMouseUp={() => {
+        if (dock()) return endDock();
         const dr = drag();
         const t = tab();
         if (dr && t) A.setShares(t.id, dr.d.path, dr.shares);
@@ -320,6 +439,12 @@ export function PaneArea(props: { windowControls: boolean }) {
               w={z() ? size().w : (r()?.w ?? 0)}
               h={z() ? size().h : (r()?.h ?? 0)}
               visible={visible() && !!r()}
+              onDragStart={startDock}
+              onDragMove={moveDock}
+              onDragEnd={(at) => {
+                moveDock(at);
+                endDock();
+              }}
               // The pane at the top right holds the window's buttons in its
               // header (the sidebar layout, off macOS).
               windowControls={props.windowControls && (z() ? true : (r()?.y ?? 1) === 0 && (r()?.x ?? 0) + (r()?.w ?? 0) >= size().w - 1)}
@@ -332,14 +457,27 @@ export function PaneArea(props: { windowControls: boolean }) {
           {(d) => <Divider d={d()} onDragStart={(dd, at) => drag.set({ d: dd, start: at, shares: dd.shares })} />}
         </Each>
       ) : null}
-      {currentSession() == null ? <EmptyState /> : null}
+      {/* Made once per drag, then moved: its frame animates between zones. */}
+      {dragging() ? (
+        <>
+          <DockHighlight
+            rect={() => {
+              const d = dock();
+              const r = d?.target != null ? rects().panes.find((p) => p.id === d.target) : undefined;
+              return r && d?.zone ? zoneRect(r, d.zone) : null;
+            }}
+          />
+          <DockChip title={() => dock()?.title ?? ""} at={() => dock()?.at ?? { x: 0, y: 0 }} />
+        </>
+      ) : null}
     </View>
   );
 }
 
-function EmptyState() {
+/** While the first session starts: over the whole window, in its middle. */
+export function EmptyState() {
   return (
-    <View class="absolute inset-0 items-center justify-center gap-2">
+    <View class="absolute inset-0 items-center justify-center gap-2" style={{ pointerEvents: "none" }}>
       <Text class="text-[15px] font-bold text-foreground">Nex</Text>
       <Text class="text-[13px] text-fg-muted">Starting a shell…</Text>
     </View>
@@ -347,3 +485,79 @@ function EmptyState() {
 }
 
 export { unregisterTerminal, settingsOpen, appearance };
+
+/** Where on a pane a dragged pane goes: beside it on an edge, or in its
+ * place (swapped) in the middle. */
+type DockZone = "Left" | "Right" | "Up" | "Down" | "Center";
+
+/** The zone of `r` under `at`: its middle third swaps, else the nearest edge. */
+function dockZone(r: { x: number; y: number; w: number; h: number }, at: { x: number; y: number }): DockZone {
+  const fx = (at.x - r.x) / r.w;
+  const fy = (at.y - r.y) / r.h;
+  if (fx > 0.3 && fx < 0.7 && fy > 0.3 && fy < 0.7) return "Center";
+  const edges: [DockZone, number][] = [
+    ["Left", fx],
+    ["Right", 1 - fx],
+    ["Up", fy],
+    ["Down", 1 - fy],
+  ];
+  return edges.reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+}
+
+/** The part of `r` a zone covers: its half on that side, or all of it. */
+function zoneRect(r: { x: number; y: number; w: number; h: number }, z: DockZone) {
+  switch (z) {
+    case "Left":
+      return { x: r.x, y: r.y, w: r.w / 2, h: r.h };
+    case "Right":
+      return { x: r.x + r.w / 2, y: r.y, w: r.w / 2, h: r.h };
+    case "Up":
+      return { x: r.x, y: r.y, w: r.w, h: r.h / 2 };
+    case "Down":
+      return { x: r.x, y: r.y + r.h / 2, w: r.w, h: r.h / 2 };
+    default:
+      return r;
+  }
+}
+
+/** Where the dragged pane would go: the accent over that part of the target.
+ * One view for the whole drag: moving between zones animates its frame; with
+ * no target it fades where it was. */
+function DockHighlight(props: { rect: () => { x: number; y: number; w: number; h: number } | null }) {
+  let last = { x: 0, y: 0, w: 0, h: 0 };
+  const rect = () => {
+    const r = props.rect();
+    if (r) last = r;
+    return last;
+  };
+  return (
+    <View
+      class="absolute rounded-(--radius-pane) border-2 border-ring"
+      style={{
+        pointerEvents: "none",
+        left: rect().x + 3,
+        top: rect().y + 3,
+        width: Math.max(0, rect().w - 6),
+        height: Math.max(0, rect().h - 6),
+        opacity: props.rect() ? 1 : 0,
+        backgroundColor: translucent(color("ring"), 0.22),
+        transitionProperty: "opacity",
+        transitionDuration: duration(motion.popover),
+        transitionTimingFunction: motion.easeOut,
+      }}
+    />
+  );
+}
+
+/** The dragged pane's title, following the pointer. */
+function DockChip(props: { title: () => string; at: () => { x: number; y: number } }) {
+  return (
+    <View
+      class="absolute flex-row items-center gap-1.5 h-7 px-2.5 rounded-full bg-panel border border-panel-border"
+      style={{ pointerEvents: "none", left: props.at().x + 12, top: props.at().y + 10, boxShadow: shadow.panel }}
+    >
+      <Icon name="terminal" size={12} tone="foreground" />
+      <Text class="text-[12px] text-foreground line-clamp-1">{props.title()}</Text>
+    </View>
+  );
+}

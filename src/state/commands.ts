@@ -9,11 +9,12 @@ import * as A from "../nex/actions";
 import { currentSession, currentSessionId, currentTab, focusedPaneId, paneInfo, sessions } from "../nex/client";
 import { layoutPanes } from "../nex/types";
 import { closeOverlay, diagnosticsOpen, find, openPalette, overlay, settingsOpen, settingsPage, terminalRef } from "./ui";
-import { DEFAULT_FONT_SIZE, setSetting, settings } from "./settings";
+import { DEFAULT_FONT_SIZE, setSetting, settings, type SuperKey } from "./settings";
 import { showToast } from "./toasts";
 import { canInstallUpdate, checkForUpdates, installUpdate } from "./updates";
 import { requestClosePane, requestCloseSession, requestCloseTab } from "./closing";
 import { shellChoices } from "./shell";
+import { setSidebarVisible } from "../workspace/Sidebar";
 
 export type CommandGroup = "Window" | "App" | "Session" | "Tab" | "Pane" | "Find" | "View" | "Edit";
 
@@ -167,7 +168,7 @@ export const commands: Command[] = [
   { id: "view.fontBigger", title: "Increase Font Size", group: "View", mac: ["cmd+=", "cmd+shift+="], other: ["ctrl+=", "ctrl+shift+="], palette: true, run: () => fontSize(1) },
   { id: "view.fontSmaller", title: "Decrease Font Size", group: "View", mac: ["cmd+-"], other: ["ctrl+-"], palette: true, run: () => fontSize(-1) },
   { id: "view.fontReset", title: "Reset Font Size", group: "View", mac: ["cmd+0"], other: ["ctrl+0"], palette: true, run: () => fontSize(null) },
-  { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => setSetting("sidebarVisible", !settings().sidebarVisible) },
+  { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => setSidebarVisible(!settings().sidebarVisible) },
   { id: "view.toggleActivity", title: "Toggle Activity", group: "View", mac: ["cmd+."], other: ["ctrl+shift+."], palette: true, run: () => overlay.set(overlay()?.kind === "activity" ? null : { kind: "activity" }) },
   { id: "view.toggleToolbarLayout", title: "Toggle Toolbar Layout", group: "View", mac: ["cmd+shift+s"], palette: true, run: () => setSetting("toolbarLayout", settings().toolbarLayout === "above" ? "leftSide" : "above") },
   { id: "view.changeTheme", title: "Change Theme...", group: "View", palette: true, page: true, run: () => openPalette({ kind: "theme" }) },
@@ -251,7 +252,17 @@ async function copyDebugInfo() {
 }
 
 /** A command's keystrokes on this platform, with the user's override. */
+/** A command's keystrokes as shown: Omarchy's say Super, whatever key the
+ * Super key setting has stand in for it. */
 export function bindingsOf(c: Command): string[] {
+  const over = settings().shortcuts[c.id];
+  if (over === null) return [];
+  if (typeof over === "string") return [over];
+  return keymapBindings(c, settings().keymap, settings().superKey, true);
+}
+
+/** A command's keystrokes as bound: Super as the Super key setting has it. */
+export function keysOf(c: Command): string[] {
   const over = settings().shortcuts[c.id];
   if (over === null) return [];
   if (typeof over === "string") return [over];
@@ -262,10 +273,35 @@ export function bindingsOf(c: Command): string[] {
  * Omarchy's keys for what it covers (windows → panes, workspaces → tabs)
  * in front of Default's, which keep working (a Super key the desktop keeps
  * for itself never reaches the app). */
-export function keymapBindings(c: Command, keymap: Keymap): string[] {
+/** Commands whose Omarchy keys replace the defaults rather than add to them. */
+const OMARCHY_ONLY = new Set(["pane.splitBestFit", "pane.splitLeft", "pane.splitRight", "pane.splitUp", "pane.splitDown"]);
+
+export function keymapBindings(c: Command, keymap: Keymap, superKey: SuperKey = settings().superKey, display = false): string[] {
   const base = (isMac() ? c.mac : c.other) ?? [];
-  if (keymap === "omarchy" && OMARCHY[c.id]) return [...OMARCHY[c.id], ...base.filter((k) => !OMARCHY[c.id].includes(k))];
+  if (keymap === "omarchy" && OMARCHY[c.id]) {
+    const bound = OMARCHY[c.id].map((k) => [k, withSuper(k, superKey)] as const).filter(([, b]) => b != null);
+    const keys = bound.map(([, b]) => b!);
+    // Shown, they say Super (the key the setting picks stands in for it).
+    const shown = display ? bound.map(([k]) => k) : keys;
+    // The splits take Omarchy's keys only, not the default ones as well.
+    if (OMARCHY_ONLY.has(c.id)) return shown;
+    return [...shown, ...base.filter((k) => !keys.includes(k))];
+  }
   return base;
+}
+
+/** `keystroke` with Omarchy's Super as `superKey` says: the Super key itself,
+ * or its stand-in's modifiers (each once, in keymap order). `null` when the
+ * stand-in swallows a modifier the keystroke already has (Super+Alt+F with
+ * Super as Alt would be Super+F's Alt+F): that key is left unbound. */
+export function withSuper(keystroke: string, superKey: SuperKey): string | null {
+  if (superKey === "super" || !/(^|\+)super\+/.test(keystroke)) return keystroke;
+  const parts = keystroke.split("+");
+  const key = parts.pop()!;
+  if (superKey.split("+").some((m) => parts.includes(m))) return null;
+  const mods = new Set(parts.flatMap((m) => (m === "super" ? superKey.split("+") : [m])));
+  const order = ["ctrl", "alt", "shift", "super"];
+  return [...order.filter((m) => mods.has(m)), key].join("+");
 }
 
 export type Keymap = "default" | "omarchy";
@@ -282,7 +318,17 @@ export const KEYMAPS: { id: Keymap; name: string }[] = [
  * terminal in the focused one's. */
 export const OMARCHY: Record<string, string[]> = {
   // Windows → panes.
+  // Splitting is Super+Enter alone (the split goes where there's room):
+  // the directional splits keep no keys, and Best Fit none of its own.
   "pane.splitBestFit": ["super+enter"],
+  "pane.splitLeft": [],
+  "pane.splitRight": [],
+  "pane.splitUp": [],
+  "pane.splitDown": [],
+  // New session and new tab; Settings.
+  "session.new": ["super+n"],
+  "tab.new": ["super+t"],
+  "app.settings": ["super+,"],
   "pane.close": ["super+w", "super+q"],
   "pane.focusLeft": ["super+left"],
   "pane.focusRight": ["super+right"],
@@ -292,17 +338,18 @@ export const OMARCHY: Record<string, string[]> = {
   "pane.moveRight": ["super+shift+right"],
   "pane.moveUp": ["super+shift+up"],
   "pane.moveDown": ["super+shift+down"],
-  "pane.zoom": ["super+f"],
+  // Super+Alt+F, full width in the workspace → the pane zoomed in its tab.
+  // Omarchy's pop-out: the pane floats over the tab, focused; again, it's back.
+  "pane.zoom": ["super+o", "super+alt+f"],
   "pane.shrinkWidth": ["super+-"],
   "pane.growWidth": ["super+="],
   "pane.shrinkHeight": ["super+shift+-"],
   "pane.growHeight": ["super+shift+="],
   // Pop the window out (Super+O) → the pane to a tab of its own.
-  "pane.toNewTab": ["super+o"],
   // Cycle the workspace's layout (Super+L) → balance the splits.
   "pane.balance": ["super+l"],
-  // Full screen and full width (Super+Ctrl+F, Super+Alt+F) → the window's.
-  "window.toggleFullScreen": ["super+ctrl+f", "super+alt+f"],
+  // Super+F, full screen → the window's.
+  "window.toggleFullScreen": ["super+f"],
   // Workspaces → tabs: 1–9, and 0 (workspace 10) for the last.
   "tab.next": ["super+tab"],
   "tab.previous": ["super+shift+tab"],
@@ -311,10 +358,15 @@ export const OMARCHY: Record<string, string[]> = {
   // Universal clipboard.
   "pane.copy": ["super+c"],
   "pane.paste": ["super+v"],
-  // The launcher → the Command Palette; the keybindings list → Settings ▸
-  // Shortcuts.
-  "app.commandPalette": ["super+space"],
+  "pane.selectAll": ["super+a"],
+  // The keybindings list → Settings ▸ Shortcuts. The Command Palette keeps
+  // its Default key.
   "app.changeShortcut": ["super+k"],
+  // A terminal attached to tmux (Super+Alt+Enter) → change session.
+  "session.change": ["super+alt+enter"],
+  // The next window of the workspace → the next pane of the tab.
+  "pane.focusNext": ["alt+tab"],
+  "pane.focusPrevious": ["alt+shift+tab"],
 };
 
 export const commandsById = new Map(commands.map((c) => [c.id, c]));
@@ -348,7 +400,8 @@ export const paletteCommands = computed(() => {
 
 export function label(keystroke: string): string {
   try {
-    return keymap.label(keystroke);
+    // Omarchy's key is Super, whatever the keyboard prints on it.
+    return keymap.label(keystroke).replace(/\bWin\b/g, "Super");
   } catch {
     return keystroke;
   }

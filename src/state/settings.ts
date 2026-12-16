@@ -23,6 +23,7 @@ export type StatusKind = "working" | "blocked" | "error" | "done";
 export type Sound = "attention" | "warning" | "error" | "success" | "ready" | "loading" | "tap";
 export type CloseConfirm = "always" | "ifRunning" | "never";
 export type FontStyle = "regular" | "italic" | "bold" | "boldItalic";
+export type SuperKey = "super" | "alt" | "ctrl+alt";
 export type RenderBoldItalic = "both" | "boldOnly" | "italicOnly" | "neither";
 
 export interface StatusSettings {
@@ -119,9 +120,14 @@ export interface Settings {
   onboarded: boolean;
   // Sidebar
   sidebarVisible: boolean;
+  /** The sidebar's width, in points (its edge drags it). */
+  sidebarWidth: number;
   /** The keymap: "default" (Rex's keys) or "omarchy" (Omarchy's Super keys
    * for panes and tabs, Default's for the rest). */
   keymap: "default" | "omarchy";
+  /** What Omarchy's Super means: the Windows / Command key ("super"), or a
+   * stand-in for it ("alt", "ctrl+alt") where the system keeps Super. */
+  superKey: SuperKey;
   // Updates (Settings ▸ General)
   /** Download a new version in the background as soon as it is found. */
   autoDownloadUpdates: boolean;
@@ -215,10 +221,12 @@ export const defaultSettings: Settings = {
   shortcuts: {},
   onboarded: false,
   sidebarVisible: true,
+  sidebarWidth: 260,
   // Linux (where Omarchy's Hyprland lives) starts on Omarchy's keys; macOS
   // and Windows on Rex's (Windows keeps Win+arrows, Win+1…9, Win+Space and
   // Win+Tab for itself, so Super keys rarely reach an app there).
   keymap: platform.os === "linux" ? "omarchy" : "default",
+  superKey: "super",
   autoDownloadUpdates: true,
   autoInstallUpdates: true,
   lastUpdateCheck: null,

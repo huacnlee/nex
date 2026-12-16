@@ -92,6 +92,9 @@ pub struct NexTerminalProps {
     /// Report the selection as soon as it ends (`onCopy`).
     #[prop(default = false)]
     pub copy_on_select: Prop<bool>,
+    /// The modifier that drags the pane instead of selecting ("super",
+    /// "alt" or "ctrl+alt": Omarchy's Super-drag); none: presses select.
+    pub pane_drag_modifier: Prop<Option<SharedString>>,
     /// Send focus in/out reports to programs that ask (default on).
     #[prop(default = true)]
     pub report_focus: Prop<bool>,
@@ -128,6 +131,10 @@ pub enum NexTerminalEvent {
     /// How many rows the view is scrolled back from the bottom.
     #[args(offset)]
     Scrolled(f64),
+    /// A press with the pane-drag modifier drags the pane: `phase` is
+    /// "start", "move" or "end", at a point of the page.
+    #[args(phase, x, y)]
+    PaneDrag(SharedString, f64, f64),
 }
 
 /// The methods of a [`NexTerminal`]'s ref.
@@ -232,6 +239,8 @@ impl NexTerminalApi {
 enum DragKind {
     Select,
     Report(mouse::Button),
+    /// The pane itself, dragged with its modifier held.
+    Pane,
 }
 
 /// The view's state.
@@ -242,6 +251,9 @@ struct View_ {
     cx: Scope<NexTerminalEvent>,
     sink: ElementRef,
     focused: Signal<bool>,
+    /// The arrow over a pane its modifier would drag, or one being dragged
+    /// (it's the pane that moves, not text to select); else the text cursor.
+    pane_cursor: Signal<Cursor>,
     composition: Signal<Option<String>>,
     metrics: Memo<Metrics>,
     pad: Memo<(f32, f32)>,
@@ -255,6 +267,7 @@ struct View_ {
     wheel_acc: Rc<Cell<f32>>,
     last_cell: Rc<Cell<(u16, u16)>>,
     report_focus: Memo<bool>,
+    pane_drag_modifier: Memo<Option<SharedString>>,
     key_encoder: Rc<RefCell<gkey::Encoder>>,
     mouse_encoder: Rc<RefCell<mouse::Encoder>>,
     gesture: Rc<RefCell<Gesture>>,
@@ -418,6 +431,20 @@ impl View_ {
         }
     }
 
+    /// Whether `mods` are the pane-drag modifier the app set.
+    fn pane_drag_held(&self, mods: &nsh_core::keymap::Modifiers) -> bool {
+        match self.pane_drag_modifier.get_untracked().as_deref() {
+            Some("super") => mods.cmd,
+            Some("alt") => mods.alt && !mods.ctrl,
+            Some("ctrl+alt") => mods.alt && mods.ctrl,
+            _ => false,
+        }
+    }
+
+    fn emit_pane_drag(&self, phase: &str, at: Point<Points>) {
+        self.cx.emit(NexTerminalEvent::PaneDrag(SharedString::from(phase.to_owned()), at.x.0 as f64, at.y.0 as f64));
+    }
+
     fn press_down(&self, e: &PressEvent) {
         self.sink.focus();
         self.cx.emit(NexTerminalEvent::Press);
@@ -435,6 +462,13 @@ impl View_ {
                 self.cx.emit(NexTerminalEvent::OpenLink(url.into()));
                 return;
             }
+        }
+        // The pane-drag modifier held: the pane moves, nothing is selected.
+        if self.pane_drag_held(&mods) {
+            self.drag.set(Some(DragKind::Pane));
+            self.pane_cursor.set(Cursor::Default);
+            self.emit_pane_drag("start", e.page_position);
+            return;
         }
         let (gx, gy) = (e.position.x.0 as f64, e.position.y.0 as f64);
         let t = self.term();
@@ -470,6 +504,16 @@ impl View_ {
     }
 
     fn mouse_move(&self, e: &MouseEvent) {
+        if let Some(DragKind::Pane) = self.drag.get() {
+            self.emit_pane_drag("move", e.page_position);
+            return;
+        }
+        // The modifier held over the terminal: the pane can be grabbed.
+        let grab = e.pressed_button.is_none() && self.pane_drag_held(&e.modifiers);
+        let want = if grab { Cursor::Default } else { Cursor::Text };
+        if self.pane_cursor.get_untracked() != want {
+            self.pane_cursor.set(want);
+        }
         let (col, row) = self.cell_at(e.position);
         match self.drag.get() {
             Some(DragKind::Select) if e.pressed_button.is_some() => {
@@ -514,6 +558,12 @@ impl View_ {
     }
 
     fn mouse_up(&self, e: &MouseEvent) {
+        if let Some(DragKind::Pane) = self.drag.get() {
+            self.drag.set(None);
+            self.pane_cursor.set(if self.pane_drag_held(&e.modifiers) { Cursor::Default } else { Cursor::Text });
+            self.emit_pane_drag("end", e.page_position);
+            return;
+        }
         match self.drag.take() {
             Some(DragKind::Report(button)) => {
                 self.report(mouse::Action::Release, Some(button), &e.modifiers, e.position);
@@ -534,7 +584,8 @@ impl View_ {
                     self.cx.emit(NexTerminalEvent::Copy(text.into()));
                 }
             }
-            None => {}
+            // Ended above.
+            Some(DragKind::Pane) | None => {}
         }
     }
 
@@ -887,6 +938,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         Rc::new(t)
     });
     let report_focus = computed(move || props.report_focus.get());
+    let pane_drag_modifier = computed(move || props.pane_drag_modifier.get());
 
     let v = View_ {
         pane: Rc::new(Cell::new(props.pane.get_untracked() as PaneId)),
@@ -894,6 +946,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         cx,
         sink: element_ref(),
         focused: signal(false),
+        pane_cursor: signal(Cursor::Text),
         composition: signal(None),
         metrics,
         pad,
@@ -906,6 +959,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         wheel_acc: Rc::new(Cell::new(0.0)),
         last_cell: Rc::new(Cell::new((u16::MAX, u16::MAX))),
         report_focus,
+        pane_drag_modifier,
         key_encoder: Rc::new(RefCell::new(gkey::Encoder::new().expect("key encoder"))),
         mouse_encoder: Rc::new(RefCell::new(mouse::Encoder::new().expect("mouse encoder"))),
         gesture: Rc::new(RefCell::new(Gesture::new().expect("selection gesture"))),
@@ -1281,7 +1335,10 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
     let (down, mv, up, wh, ctx) = (v.clone(), v.clone(), v.clone(), v.clone(), v.clone());
     view()
         .overflow_hidden()
-        .cursor(Cursor::Text)
+        .cursor({
+            let c = v.pane_cursor;
+            move || c.get()
+        })
         .focusable(false)
         .bg(move || draw::hsla(theme.get().bg(), props.background_opacity.get().clamp(0.0, 1.0) as f32))
         .on_layout(on_layout)

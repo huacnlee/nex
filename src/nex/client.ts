@@ -12,6 +12,10 @@ const statusSource = signal<(() => unknown) | null>(null);
 /** The server's model (empty until connected). */
 export const model = computed<Model>(() => (modelSource()?.() as Model | null) ?? emptyModel);
 
+/** Whether the server's model has arrived: until then `model()` is empty
+ * whatever the server holds. */
+export const modelReceived = computed(() => modelSource()?.() != null);
+
 const idleStatus: Status = {
   state: "idle",
   message: null,

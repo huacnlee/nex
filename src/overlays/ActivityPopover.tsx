@@ -13,6 +13,7 @@ import { settings } from "../state/settings";
 import { closeOverlay } from "../state/ui";
 import { ACTIVITY_TONE, color, PanelFrame, PanelHeader, PanelSearch, ShellTile } from "../ui";
 import { age, paneTitle } from "../workspace/titles";
+import { sidebarWidth } from "../workspace/Sidebar";
 
 const ORDER: Activity[] = ["Blocked", "Error", "Working", "Done"];
 
@@ -50,7 +51,10 @@ export function ActivityPopover() {
 
   return (
     <View class="absolute inset-0" onPress={closeOverlay}>
-      <View class="absolute" style={{ right: platform.os === "macos" ? 70 : 210, top: 43 }}>
+      {/* Under the eye that opened it: in the sidebar's title bar with the
+          sidebar open (its left edge under the button), else at the
+          toolbar's right end. */}
+      <View class="absolute" style={settings().sidebarVisible ? { left: sidebarWidth() - 124, top: 40 } : { right: platform.os === "macos" ? 70 : 210, top: 43 }}>
         <PanelFrame width={301} testID="activity-popover">
           <View onPress={() => {}}>
             {groups().length === 0 ? (

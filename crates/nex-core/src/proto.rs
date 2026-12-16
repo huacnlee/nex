@@ -310,6 +310,10 @@ pub enum Request {
     Respawn { pane: PaneId },
     ListDir { pane: PaneId, path: Option<String> },
     StopServer,
+    /// Moves `pane` beside `target` (in the same tab) on `direction`'s
+    /// side: a pane dragged onto an edge of another. Last, so the variants
+    /// before it keep their wire numbers.
+    DockPane { pane: PaneId, target: PaneId, direction: SplitDirection },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

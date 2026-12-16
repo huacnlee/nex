@@ -5,7 +5,8 @@
 // (traffic lights before, Windows' caption buttons after), and the bar
 // moves the window.
 
-import { computed, platform, signal, Text, View } from "nsh";
+import { cleanup, computed, platform, signal, Text, View } from "nsh";
+import { registerTabTarget, tabDropKey } from "../state/paneDrag";
 import { TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import * as A from "../nex/actions";
@@ -20,6 +21,7 @@ import { openPalette, overlay, ownWindowControls, windowMaximized } from "../sta
 import { color, colorTransition, glassAlpha, glassControl, glassOn, translucent, Icon, IconButton, ProgressBar, ShellTile, StatusDot, shortcutLabel, WindowControls } from "../ui";
 import { tabActivity, tabBell, tabProgress, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
+import { setSidebarVisible } from "./Sidebar";
 
 function hint(commandId: string): string {
   const c = commandsById.get(commandId);
@@ -43,7 +45,7 @@ function SessionPill() {
         open() ? "bg-session-pill" : "hover:bg-session-pill"
       }`}
       style={colorTransition()}
-      onPress={() => setSetting("sidebarVisible", !open())}
+      onPress={() => setSidebarVisible(!open())}
     >
       {/* Rex shows the session as a bare stack glyph; its name lives in the tooltip and the switcher. */}
       <Icon name="stack" size={16} tone={open() ? "foreground" : "toolbar-icon"} />
@@ -68,8 +70,18 @@ function TabIcon(props: { tab: TabInfo }) {
   );
 }
 
+/** Lit as a drop target for a dragged pane: the accent's ring and wash. */
+function dropLitStyle() {
+  return { borderColor: color("ring"), backgroundColor: translucent(color("ring"), 0.18) };
+}
+
 function TabPill(props: { tab: TabInfo; index: number }) {
   const hovered = signal(false);
+  // A pane dragged here moves into this tab.
+  let el: any;
+  const dropKey = `tab-${props.tab.id}`;
+  cleanup(registerTabTarget(dropKey, props.tab.id, () => el));
+  const dropLit = () => tabDropKey() === dropKey;
   const active = () => currentTab()?.id === props.tab.id;
   const fill = () => settings().tabsFill;
   const progress = () => tabProgress(props.tab);
@@ -95,6 +107,7 @@ function TabPill(props: { tab: TabInfo; index: number }) {
   return (
     <View
       testID={`tab-${props.index}`}
+      ref={(r: any) => (el = r)}
       role="tab"
       accessibilityLabel={title()}
       accessibilityState={{ selected: active() }}
@@ -105,7 +118,13 @@ function TabPill(props: { tab: TabInfo; index: number }) {
             : "bg-tab border-tab-border"
           : `border-transparent ${glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover"}`
       } ${fill() ? "flex-1 min-w-[120px] max-w-[320px]" : "w-[240px]"}`}
-      style={{ flexShrink: 1, minWidth: 44, ...colorTransition(), ...(active() && glassOn() ? { backgroundColor: translucent(color("tab"), glassAlpha.tab) } : {}) }}
+      style={{
+        flexShrink: 1,
+        minWidth: 44,
+        ...colorTransition(),
+        ...(active() && glassOn() ? { backgroundColor: translucent(color("tab"), glassAlpha.tab) } : {}),
+        ...(dropLit() ? dropLitStyle() : {}),
+      }}
       onMouseEnter={() => hovered.set(true)}
       onMouseLeave={() => hovered.set(false)}
       onPress={(e: any) => {
@@ -139,6 +158,8 @@ async function closeOthers(keep: number) {
 
 export function Toolbar() {
   const tabs = computed(() => currentSession()?.tabs ?? []);
+  let barEl: any;
+  cleanup(registerTabTarget("toolbar-bar", null, () => barEl));
   const mac = platform.os === "macos";
   const hidden = () => settings().toolbarBehavior === "hidden";
   return (
@@ -147,7 +168,12 @@ export function Toolbar() {
         <SessionPill />
         {/* Under glass, Rex holds every tab in one glass capsule; the selected
             tab is a lighter pill inside it rather than a glass of its own. */}
-        <View class="flex-1 flex-row items-center overflow-hidden px-1 -mx-1 py-1 -my-1">
+        {/* The bar's free space: a pane dragged here becomes a tab. */}
+        <View
+          ref={(r: any) => (barEl = r)}
+          class="flex-1 flex-row items-center overflow-hidden px-1 -mx-1 py-1 -my-1 rounded-full border border-transparent"
+          style={tabDropKey() === "toolbar-bar" ? { ...colorTransition(), ...dropLitStyle() } : colorTransition()}
+        >
           <View
             testID="tab-strip"
             class={`flex-row items-center gap-1.5 overflow-hidden ${glassOn() ? "rounded-full p-[3px]" : ""}`}

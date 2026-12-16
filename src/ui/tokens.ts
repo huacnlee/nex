@@ -7,6 +7,7 @@
 
 import { token, type Tokens } from "nsh";
 import { settings } from "../state/settings";
+import { appearance } from "../state/appearance";
 
 /** Every colour role the app draws with (theme.json). */
 export type ColorToken = keyof Tokens;
@@ -117,6 +118,29 @@ export function popTransition() {
 /** Shadows: soft, layered, never a dark halo. A tight contact shadow sets
  * the edge, a wide ambient one lifts the surface; under glass they are
  * lighter still, so the glass edge does the separating. */
+/** Rex's selected row (the sidebar's lit tab, Settings' page): a pill of
+ * glass over whatever is under it. A wash of light, lighter toward its foot;
+ * a fine rim, brightest along the bottom edge where the glass catches the
+ * light; a soft lift. White washes in the dark, so it suits a plain ground
+ * and the window's material alike; in the light, a white pill on a hairline. */
+export function selectedGlass() {
+  return appearance() === "dark"
+    ? {
+        backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.13) 75%, rgba(255,255,255,0.16) 100%)",
+        borderWidth: 1,
+        borderColor: "rgba(255,255,255,0.09)",
+        borderBottomColor: "rgba(255,255,255,0.24)",
+        boxShadow: "0 1px 2px rgba(0,0,0,0.22), 0 2px 8px rgba(0,0,0,0.12)",
+      }
+    : {
+        backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.78) 100%)",
+        borderWidth: 1,
+        borderColor: "rgba(0,0,0,0.07)",
+        borderTopColor: "rgba(255,255,255,0.9)",
+        boxShadow: "0 1px 2px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.05)",
+      };
+}
+
 export const shadow = {
   panel: "0 0 1px rgba(0,0,0,0.28), 0 4px 10px rgba(0,0,0,0.14), 0 14px 36px rgba(0,0,0,0.22)",
   /** Dialogs: lifted a little higher than popovers. */

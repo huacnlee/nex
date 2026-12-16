@@ -103,6 +103,20 @@ fn split_in(layout: &mut Layout, pane: PaneId, new: PaneId, axis: Axis, after: b
     }
 }
 
+/// Moves `pane` beside `target` on `direction`'s side (a dock: dragging a
+/// pane onto an edge of another), sharing `target`'s space half and half.
+/// Returns false when they are the same pane, either is missing, or
+/// `pane` is the layout's only pane.
+pub fn dock(layout: &mut Layout, pane: PaneId, target: PaneId, direction: SplitDirection, aspect: f32) -> bool {
+    if pane == target || !layout.contains(pane) || !layout.contains(target) {
+        return false;
+    }
+    if !remove(layout, pane) {
+        return false;
+    }
+    split(layout, target, pane, direction, 0.5, aspect)
+}
+
 /// Removes `pane`; its space goes to its siblings. Returns false when it
 /// was the last pane (the caller closes the tab).
 pub fn remove(layout: &mut Layout, pane: PaneId) -> bool {
@@ -286,6 +300,42 @@ fn overlaps(a: f32, al: f32, b: f32, bl: f32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dock_moves_a_pane_beside_another() {
+        // [1 | 2 | 3]: dock 3 below 1 → [(1 / 3) | 2].
+        let mut l = Layout::Pane(1);
+        split(&mut l, 1, 2, SplitDirection::Right, 0.5, 1.0);
+        split(&mut l, 2, 3, SplitDirection::Right, 0.5, 1.0);
+        assert!(dock(&mut l, 3, 1, SplitDirection::Down, 1.0));
+        assert_eq!(l.panes().len(), 3);
+        match &l {
+            Layout::Split { axis: Axis::Horizontal, children } => {
+                assert_eq!(children.len(), 2);
+                match &children[0].1 {
+                    Layout::Split { axis: Axis::Vertical, children: col } => {
+                        assert!(matches!(col[0].1, Layout::Pane(1)));
+                        assert!(matches!(col[1].1, Layout::Pane(3)));
+                    }
+                    other => panic!("{other:?}"),
+                }
+                assert!(matches!(children[1].1, Layout::Pane(2)));
+            }
+            other => panic!("{other:?}"),
+        }
+        // Onto itself, or the only pane: nothing moves.
+        assert!(!dock(&mut l, 2, 2, SplitDirection::Left, 1.0));
+        let mut one = Layout::Pane(9);
+        assert!(!dock(&mut one, 9, 9, SplitDirection::Left, 1.0));
+        // Docking to the left of a pane puts it first.
+        let mut l = Layout::Pane(1);
+        split(&mut l, 1, 2, SplitDirection::Right, 0.5, 1.0);
+        assert!(dock(&mut l, 2, 1, SplitDirection::Left, 1.0));
+        match &l {
+            Layout::Split { children, .. } => assert!(matches!(children[0].1, Layout::Pane(2))),
+            other => panic!("{other:?}"),
+        }
+    }
 
     #[test]
     fn split_close_and_flatten() {

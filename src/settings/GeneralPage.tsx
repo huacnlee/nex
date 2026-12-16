@@ -3,7 +3,7 @@
 // one action that fits: Check Now, Install, Restart to Update), and how
 // updates arrive.
 
-import { cleanup, signal, Text, View } from "nsh";
+import { cleanup, openUrl, signal, Text, View } from "nsh";
 import { Nex } from "nex-native";
 import { setSetting, settings } from "../state/settings";
 import {
@@ -14,7 +14,7 @@ import {
   updateState,
   type UpdateState,
 } from "../state/updates";
-import { AppMark, Button, Card, ProgressBar, Row, Section, Switch, type AppMarkBadge } from "../ui";
+import { AppMark, Button, Card, Icon, ProgressBar, Row, Section, Switch, type AppMarkBadge } from "../ui";
 
 function badgeOf(st: UpdateState): AppMarkBadge {
   switch (st.kind) {
@@ -144,6 +144,32 @@ export function GeneralPage() {
           />
         </Card>
       </Section>
+      {/* About Nex: where it lives, what it is built on, who makes it. */}
+      <Section title="About" footnote="Nex is open source, made by Jason Lee on NSH, with Ghostty's terminal engine inside.">
+        <Card>
+          <LinkRow first label="GitHub" value="huacnlee/nex" url="https://github.com/huacnlee/nex" testID="about-github" />
+          <LinkRow label="NSH" value="nsh.dev" url="https://nsh.dev" testID="about-nsh" />
+          <LinkRow label="Twitter" value="@huacnlee" url="https://x.com/huacnlee" testID="about-twitter" />
+        </Card>
+      </Section>
     </View>
+  );
+}
+
+/** A row that opens `url` in the browser: its label, then where it goes. */
+function LinkRow(props: { label: string; value: string; url: string; first?: boolean; testID?: string }) {
+  return (
+    <Row
+      testID={props.testID}
+      first={props.first}
+      label={props.label}
+      onPress={() => openUrl(props.url)}
+      control={
+        <View class="flex-row items-center gap-1.5">
+          <Text class="text-[13px] text-fg-muted">{props.value}</Text>
+          <Icon name="externalLink" size={12} tone="fg-placeholder" />
+        </View>
+      }
+    />
   );
 }

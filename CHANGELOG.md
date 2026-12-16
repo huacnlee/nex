@@ -41,6 +41,24 @@
   keeps its header when headers show on hover.
 - Settings opens at Rex's size, 740 × 570.
 - Fixed: a first launch could start two sessions.
+- Panes dock: drag one by its header (or anywhere with Super held) onto another pane's edge to put it beside it there,
+  or onto its middle to swap them; the drop zone slides between edges as the pointer moves.
+- Omarchy keys follow Omarchy: Super+F full screen, Super+Alt+F zoom, Super+T new tab, Super+N new session, Super+,
+  Settings, Super+A select all, Alt+Tab next pane; the Command Palette keeps its own key. Shortcut labels say Super.
+  Settings ▸ Shortcuts can make Super the Windows key, Alt or Ctrl+Alt.
+- Compact panes run to the window's edges with hairlines between them, as Rex's compact layout.
+- The sidebar slides open and closed, and its edge drags it wider or narrower (double-press: back to 260 pt).
+- The selected tab and Settings page are a pill of glass, as Rex's; fields, steppers and the back/forward pill share
+  the theme's cool greys, and steppers light on hover and press.
+- An inactive pane sits a small step lighter (darker in a light theme) in its own hue, not toward grey.
+- A pane's title lights on hover: it's what drags the pane. Super-dragging a terminal moves its pane too.
+- A pane dragged onto a tab moves into it; dropped on the tab bar's free space (or the sidebar's list), it becomes a
+  tab of its own.
+- Omarchy: Super+O pops the pane out (zoom) and back; splitting is Super+Enter alone; shortcuts show Super whatever
+  key stands in for it.
+- Fixed: Toggle Full Screen (F11, Super+F) did nothing.
+- The first-launch "Starting a shell…" sits in the window's middle.
+- Settings: one search field style; the back/forward pill without its divider; General ends with About.
 - Windows: choose the default shell (Settings ▸ Terminal, Choose Default Shell…) and open a tab with any installed
   shell (New Tab with Shell…, or the ⌄ beside + in the toolbar): PowerShell 7, Windows PowerShell, Nushell,
   Command Prompt. macOS and Linux start the login shell.

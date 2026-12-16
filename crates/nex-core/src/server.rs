@@ -666,6 +666,24 @@ impl State {
                 self.touch();
                 Reply::Ok
             }
+            Request::DockPane { pane, target, direction } => {
+                let (si, ti) = self.find_pane_tab(pane).ok_or("no such pane")?;
+                let aspect = self
+                    .panes
+                    .get(&target)
+                    .map(|p| (p.info.cols as f32 * 0.5) / (p.info.rows.max(1) as f32))
+                    .unwrap_or(1.0);
+                let tab = &mut self.sessions[si].tabs[ti];
+                if !tab.layout.contains(target) {
+                    return Err("panes are in different tabs".into());
+                }
+                if layout::dock(&mut tab.layout, pane, target, direction, aspect) {
+                    tab.focused = pane;
+                    tab.zoomed = None;
+                    self.touch();
+                }
+                Reply::Ok
+            }
             Request::SwapPanes { a, b } => {
                 let (si, ti) = self.find_pane_tab(a).ok_or("no such pane")?;
                 let tab = &mut self.sessions[si].tabs[ti];
