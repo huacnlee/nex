@@ -133,6 +133,9 @@ export interface Settings {
   /** What Omarchy's Super means: the Windows / Command key ("super"), or a
    * stand-in for it ("alt") where the system keeps Super. */
   superKey: SuperKey;
+  /** The app's icon (Settings ▸ General ▸ App Icon): one of
+   * src/state/appIcon.ts's. */
+  appIcon: string;
   // Updates (Settings ▸ General)
   /** Download a new version in the background as soon as it is found. */
   autoDownloadUpdates: boolean;
@@ -232,6 +235,7 @@ export const defaultSettings: Settings = {
   // Win+Tab for itself, so Super keys rarely reach an app there).
   keymap: platform.os === "linux" ? "omarchy" : "default",
   superKey: "super",
+  appIcon: "green-gray",
   autoDownloadUpdates: true,
   autoInstallUpdates: true,
   lastUpdateCheck: null,

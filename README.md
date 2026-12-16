@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icons/nex-icon-green-gray.svg" alt="Nex" width="128"></p>
+
 <h1 align="center">Nex</h1>
 
 <p align="center">

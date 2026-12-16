@@ -3,8 +3,9 @@
 // one action that fits: Check Now, Install, Restart to Update), and how
 // updates arrive.
 
-import { cleanup, openUrl, signal, Text, View } from "nsh";
+import { cleanup, Image, openUrl, signal, Text, View } from "nsh";
 import { Nex } from "nex-native";
+import { APP_ICONS, appIconDef } from "../state/appIcon";
 import { setSetting, settings } from "../state/settings";
 import {
   checkForUpdates,
@@ -144,6 +145,11 @@ export function GeneralPage() {
           />
         </Card>
       </Section>
+      <Section title="App Icon" footnote="The icon in the taskbar, the Dock and here.">
+        <Card>
+          <AppIconPicker />
+        </Card>
+      </Section>
       {/* About Nex: where it lives, what it is built on, who makes it. */}
       <Section title="About" footnote="Nex is open source, made by Jason Lee on NSH, with Ghostty's terminal engine inside.">
         <Card>
@@ -152,6 +158,29 @@ export function GeneralPage() {
           <LinkRow label="Twitter" value="@huacnlee" url="https://x.com/huacnlee" testID="about-twitter" />
         </Card>
       </Section>
+    </View>
+  );
+}
+
+/** The icons to pick from, in a grid: the chosen one ringed. */
+function AppIconPicker() {
+  return (
+    <View class="flex-row flex-wrap gap-2 py-3 justify-center" role="radiogroup" testID="app-icon-picker">
+      {APP_ICONS.map((def) => {
+        const chosen = () => appIconDef().id === def.id;
+        return (
+          <View
+            testID={`app-icon-${def.id}`}
+            role="radio"
+            accessibilityLabel={def.label}
+            accessibilityState={{ checked: chosen() }}
+            class={`p-[3px] rounded-[16px] border-2 ${chosen() ? "border-ring" : "border-transparent hover:bg-panel-hover"}`}
+            onPress={() => setSetting("appIcon", def.id)}
+          >
+            <Image src={def.image} accessibilityLabel={def.label} style={{ width: 64, height: 64 }} />
+          </View>
+        );
+      })}
     </View>
   );
 }

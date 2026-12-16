@@ -7,6 +7,7 @@
 //! The server, the protocol and the emulation are `nex-core`'s, shared
 //! with `nexd`.
 
+mod app_icon;
 mod children;
 mod draw;
 mod keys;
@@ -112,6 +113,13 @@ impl Nex {
         #[cfg(not(windows))]
         let _ = listener;
         Stop::new(|| superkeys::set_taken(&[]))
+    }
+
+    /// Makes `png` the app's icon while it runs: every open window's on
+    /// Windows (call again as a window opens), the Dock's on macOS; nothing
+    /// elsewhere. Rejects when it isn't a PNG or no window took it.
+    pub async fn set_app_icon(png: Vec<u8>) -> Result<(), String> {
+        run_on_main_thread(move || app_icon::set(&png)).await.map_err(|e| format!("{e:?}"))?
     }
 
     /// This build's version.
