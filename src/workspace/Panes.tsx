@@ -75,6 +75,9 @@ function PaneCard(props: {
   h: number;
   visible: boolean;
   windowControls?: boolean;
+  /** Points its header keeps clear at the start (macOS's traffic lights
+   * over the window's top left pane); it keeps its header then. */
+  leadingInset?: number;
   /** A press on the header that may become a drag (docking the pane). */
   onDragStart?: (pane: number, title: string, at: { x: number; y: number }) => void;
   /** The header's drag ended at `at` (page points): drop the pane there. */
@@ -91,7 +94,7 @@ function PaneCard(props: {
   const hovered = signal(false);
   const headerShown = () => {
     // The pane holding the window's buttons keeps its header.
-    if (props.windowControls) return true;
+    if (props.windowControls || (props.leadingInset ?? 0) > 0) return true;
     const b = settings().paneHeaderBehavior;
     if (b === "hidden") return false;
     // Rex: the focused pane keeps its header; the others show it on hover.
@@ -158,7 +161,11 @@ function PaneCard(props: {
       {headerShown() ? (
         <View
           class={`flex-row items-center pl-3 gap-1.5 ${props.windowControls ? "" : "pr-1.5"}`}
-          style={{ height: HEADER, opacity: !focused() && multi() && settings().fadeInactive.startsWith("surface") ? 0.75 : 1 }}
+          style={{
+            height: HEADER,
+            paddingLeft: 12 + (props.leadingInset ?? 0),
+            opacity: !focused() && multi() && settings().fadeInactive.startsWith("surface") ? 0.75 : 1,
+          }}
           testID="pane-header"
           onPress={() => A.focusPane(props.id)}
           onPressDown={(e: any) => {
@@ -303,7 +310,7 @@ function Divider(props: { d: DividerRect; onDragStart: (d: DividerRect, at: numb
   );
 }
 
-export function PaneArea(props: { windowControls: boolean }) {
+export function PaneArea(props: { windowControls: boolean; leadingInset?: number }) {
   const size = signal({ w: 0, h: 0 });
   const drag = signal<{ d: DividerRect; start: number; shares: number[] } | null>(null);
   // Docking: a pane dragged by its header onto another pane's edge (beside
@@ -448,6 +455,8 @@ export function PaneArea(props: { windowControls: boolean }) {
               // The pane at the top right holds the window's buttons in its
               // header (the sidebar layout, off macOS).
               windowControls={props.windowControls && (z() ? true : (r()?.y ?? 1) === 0 && (r()?.x ?? 0) + (r()?.w ?? 0) >= size().w - 1)}
+              // The pane at the top left keeps clear of macOS's traffic lights.
+              leadingInset={(props.leadingInset ?? 0) > 0 && (z() || ((r()?.y ?? 1) === 0 && (r()?.x ?? 1) === 0)) ? props.leadingInset : 0}
             />
           );
         }}

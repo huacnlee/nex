@@ -21,7 +21,7 @@ import { openPalette, overlay, ownWindowControls, windowMaximized } from "../sta
 import { color, colorTransition, glassAlpha, glassControl, glassOn, translucent, Icon, IconButton, ProgressBar, ShellTile, StatusDot, shortcutLabel, WindowControls } from "../ui";
 import { tabActivity, tabBell, tabProgress, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
-import { setSidebarVisible } from "./Sidebar";
+import { setSidebarVisible, sidebarOpen } from "./Sidebar";
 
 function hint(commandId: string): string {
   const c = commandsById.get(commandId);
@@ -33,7 +33,7 @@ function hint(commandId: string): string {
 /** The sessions' button: it shows and hides the session sidebar (the
  * Session Switcher stays on its key and in the palette). */
 function SessionPill() {
-  const open = computed(() => settings().sidebarVisible);
+  const open = sidebarOpen;
   return (
     <View
       testID="session-pill"
@@ -156,7 +156,10 @@ async function closeOthers(keep: number) {
   for (const t of s.tabs) if (t.id !== keep) await A.closeTab(t.id);
 }
 
-export function Toolbar() {
+/** The tab bar: above the panes, or below them (Toolbar layout ▸ Below),
+ * where the window's buttons and macOS's traffic lights are not its own. */
+export function Toolbar(props: { position?: "above" | "below" }) {
+  const below = () => props.position === "below";
   const tabs = computed(() => currentSession()?.tabs ?? []);
   let barEl: any;
   cleanup(registerTabTarget("toolbar-bar", null, () => barEl));
@@ -164,7 +167,7 @@ export function Toolbar() {
   const hidden = () => settings().toolbarBehavior === "hidden";
   return (
     <TitleBar class={`h-[46px] ${hidden() ? "hidden" : ""}`}>
-      <View class="flex-1 h-full flex-row items-center gap-2.5" style={{ paddingLeft: mac ? 6 : 10, paddingRight: ownWindowControls ? 0 : 8 }}>
+      <View class="flex-1 h-full flex-row items-center gap-2.5" style={{ paddingLeft: mac && !below() ? 6 : 10, paddingRight: ownWindowControls && !below() ? 0 : 8 }}>
         <SessionPill />
         {/* Under glass, Rex holds every tab in one glass capsule; the selected
             tab is a lighter pill inside it rather than a glass of its own. */}
@@ -211,7 +214,7 @@ export function Toolbar() {
           </View>
         </View>
         {/* Off macOS the window draws its own buttons, at the bar's end. */}
-        {ownWindowControls ? <WindowControls class="self-start" maximized={windowMaximized()} height={40} /> : null}
+        {ownWindowControls && !below() ? <WindowControls class="self-start" maximized={windowMaximized()} height={40} /> : null}
       </View>
     </TitleBar>
   );

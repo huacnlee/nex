@@ -14,7 +14,7 @@ import { showToast } from "./toasts";
 import { canInstallUpdate, checkForUpdates, installUpdate } from "./updates";
 import { requestClosePane, requestCloseSession, requestCloseTab } from "./closing";
 import { shellChoices } from "./shell";
-import { setSidebarVisible } from "../workspace/Sidebar";
+import { setSidebarVisible, sidebarOpen } from "../workspace/Sidebar";
 
 export type CommandGroup = "Window" | "App" | "Session" | "Tab" | "Pane" | "Find" | "View" | "Edit";
 
@@ -168,9 +168,9 @@ export const commands: Command[] = [
   { id: "view.fontBigger", title: "Increase Font Size", group: "View", mac: ["cmd+=", "cmd+shift+="], other: ["ctrl+=", "ctrl+shift+="], palette: true, run: () => fontSize(1) },
   { id: "view.fontSmaller", title: "Decrease Font Size", group: "View", mac: ["cmd+-"], other: ["ctrl+-"], palette: true, run: () => fontSize(-1) },
   { id: "view.fontReset", title: "Reset Font Size", group: "View", mac: ["cmd+0"], other: ["ctrl+0"], palette: true, run: () => fontSize(null) },
-  { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => setSidebarVisible(!settings().sidebarVisible) },
+  { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => setSidebarVisible(!sidebarOpen()) },
   { id: "view.toggleActivity", title: "Toggle Activity", group: "View", mac: ["cmd+."], other: ["ctrl+shift+."], palette: true, run: () => overlay.set(overlay()?.kind === "activity" ? null : { kind: "activity" }) },
-  { id: "view.toggleToolbarLayout", title: "Toggle Toolbar Layout", group: "View", mac: ["cmd+shift+s"], palette: true, run: () => setSetting("toolbarLayout", settings().toolbarLayout === "above" ? "leftSide" : "above") },
+  { id: "view.toggleToolbarLayout", title: "Toggle Toolbar Layout", group: "View", mac: ["cmd+shift+s"], palette: true, run: () => toggleToolbarLayout() },
   { id: "view.changeTheme", title: "Change Theme...", group: "View", palette: true, page: true, run: () => openPalette({ kind: "theme" }) },
   { id: "view.toggleInterfaceStyle", title: "Toggle Interface Style", group: "View", palette: true, keywords: "glass classic liquid", run: () => setSetting("interfaceStyle", settings().interfaceStyle === "glass" ? "classic" : "glass") },
   { id: "view.switchAppearance", title: "Switch Appearance Mode", group: "View", palette: true, run: () => setSetting("colorScheme", settings().colorScheme === "dark" ? "light" : settings().colorScheme === "light" ? "auto" : "dark") },
@@ -273,6 +273,13 @@ export function keysOf(c: Command): string[] {
  * Omarchy's keys for what it covers (windows → panes, workspaces → tabs)
  * in front of Default's, which keep working (a Super key the desktop keeps
  * for itself never reaches the app). */
+/** Between the tabs above the panes and the sidebar on its side (Left
+ * unless it was Right). */
+function toggleToolbarLayout() {
+  if (sidebarOpen()) setSetting("toolbarLayout", "above");
+  else setSidebarVisible(true);
+}
+
 /** Commands whose Omarchy keys replace the defaults rather than add to them. */
 const OMARCHY_ONLY = new Set(["pane.splitBestFit", "pane.splitLeft", "pane.splitRight", "pane.splitUp", "pane.splitDown"]);
 

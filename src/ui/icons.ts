@@ -4,6 +4,9 @@
 // "⌘") as icons.
 
 import {
+  PanelBottom,
+  PanelRight,
+  PanelTop,
   Activity,
   AppWindow,
   ExternalLink,
@@ -112,6 +115,11 @@ export const icons = {
   moon: Moon,
   window: AppWindow,
   sidebar: PanelLeft,
+  sidebarRight: PanelRight,
+  layoutAbove: PanelTop,
+  layoutLeft: PanelLeft,
+  layoutRight: PanelRight,
+  layoutBelow: PanelBottom,
   returnKey: CornerDownLeft,
   arrowUp: ArrowUp,
   arrowDown: ArrowDown,

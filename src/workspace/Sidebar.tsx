@@ -19,8 +19,8 @@ import { requestCloseSession, requestCloseTab } from "../state/closing";
 import { bindingsOf, commandsById, openSettings } from "../state/commands";
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
-import { openPalette, overlay } from "../state/ui";
-import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, translucent, shortcutLabel, ShellTile, StatusDot } from "../ui";
+import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
+import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, translucent, WindowControls, shortcutLabel, ShellTile, StatusDot } from "../ui";
 import { tabActivity, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 
@@ -34,13 +34,42 @@ const clampWidth = (w: number) => Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WI
 const liveWidth = signal<number | null>(null);
 let resizing: { x: number; width: number } | null = null;
 
+/** Which side the sidebar is on (Toolbar layout ▸ Left or Right). */
+export const sidebarSide = computed<"left" | "right">(() => (settings().toolbarLayout === "right" ? "right" : "left"));
+
+/** Whether the sidebar is shown: a sidebar layout, and not hidden. */
+export const sidebarOpen = computed(() => {
+  const l = settings().toolbarLayout;
+  return (l === "left" || l === "right") && settings().sidebarVisible;
+});
+
+/** How the pointer's travel widens the sidebar: rightward on the left,
+ * leftward on the right. */
+const widening = (dx: number) => (sidebarSide() === "right" ? -dx : dx);
+
 /** Whether the sidebar is drawn open: its width slides to and from 0 around
  * the setting's change (closing slides it out, then the layout switches;
  * opening switches the layout with it closed, then slides it in). */
 const expanded = signal(true);
 
-/** Shows or hides the sidebar, sliding. */
+/** Shows or hides the sidebar, sliding. Shown from a bar layout (Above or
+ * Below), it comes in on the left. */
 export function setSidebarVisible(visible: boolean): void {
+  if (visible && !sidebarOpen()) {
+    const l = settings().toolbarLayout;
+    if (l === "above" || l === "below") {
+      setSetting("toolbarLayout", "left");
+      if (settings().sidebarVisible) {
+        // Already marked visible: slide in from closed.
+        expanded.set(false);
+        setTimeout(() => {
+          LayoutAnimation.configureNext(LayoutAnimation.create(duration(motion.sheet), "easeInEaseOut", "opacity"));
+          expanded.set(true);
+        }, 16);
+        return;
+      }
+    }
+  }
   if (visible === settings().sidebarVisible) return;
   const ms = duration(motion.sheet);
   const slide = () => LayoutAnimation.configureNext(LayoutAnimation.create(ms, "easeInEaseOut", "opacity"));
@@ -77,7 +106,7 @@ export const sidebarWidth = computed(() => liveWidth() ?? clampWidth(settings().
 export function sidebarResizeMove(e: any): void {
   const x = e?.pagePosition?.x;
   if (!resizing || x == null) return;
-  liveWidth.set(clampWidth(resizing.width + x - resizing.x));
+  liveWidth.set(clampWidth(resizing.width + widening(x - resizing.x)));
 }
 
 /** The button was let go: the width is kept. */
@@ -89,12 +118,13 @@ export function sidebarResizeEnd(): void {
   if (w != null) setSetting("sidebarWidth", w);
 }
 
-/** The sidebar's right edge: drag to resize, double-press for the default. */
+/** The sidebar's inner edge (toward the panes): drag to resize,
+ * double-press for the default. */
 function ResizeEdge() {
   return (
     <View
       testID="sidebar-resize"
-      class="absolute top-0 bottom-0 right-0 w-[5px]"
+      class={`absolute top-0 bottom-0 w-[5px] ${sidebarSide() === "right" ? "left-0" : "right-0"}`}
       style={{ cursor: "col-resize" }}
       onPressDown={(e: any) => {
         const x = e?.pagePosition?.x;
@@ -105,7 +135,7 @@ function ResizeEdge() {
       }}
       onPanEnd={(e) => {
         // A drag made of pan events (no moves reach the window): its end.
-        if (resizing && !e.cancelled) liveWidth.set(clampWidth(resizing.width + e.translation.x));
+        if (resizing && !e.cancelled) liveWidth.set(clampWidth(resizing.width + widening(e.translation.x)));
         sidebarResizeEnd();
       }}
     />
@@ -213,6 +243,7 @@ function SessionGroup(props: { session: SessionInfo; index: number }) {
 }
 
 export function SessionSidebar() {
+  const right = () => sidebarSide() === "right";
   let listEl: any;
   cleanup(registerTabTarget("sidebar-bar", null, () => listEl));
   const shellMenu = () =>
@@ -220,25 +251,39 @@ export function SessionSidebar() {
   return (
     <View
       testID="session-sidebar"
-      // Compact panes start at a hairline; comfortable ones float apart.
-      class={`h-full overflow-hidden ${settings().paneStyle === "compact" ? "border-r border-pane-border" : ""}`}
+      // Compact panes start at a hairline (on the side toward them);
+      // comfortable ones float apart.
+      class={`h-full overflow-hidden ${settings().paneStyle === "compact" ? (right() ? "border-l border-pane-border" : "border-r border-pane-border") : ""}`}
       style={{ width: expanded() ? sidebarWidth() : 0 }}
     >
-      {/* Its content keeps its width against the right edge, so as the
-          sidebar narrows it slides out to the left rather than squeezing. */}
-      <View class="absolute top-0 bottom-0 right-0" style={{ width: sidebarWidth() }}>
+      {/* Its content keeps its width against the window's edge, so as the
+          sidebar narrows it slides out toward that edge rather than
+          squeezing. */}
+      <View class={`absolute top-0 bottom-0 ${right() ? "left-0" : "right-0"}`} style={{ width: sidebarWidth() }}>
+      {/* On the right off macOS, the window's own buttons sit above it, at
+          the window's top right corner. */}
+      {right() && ownWindowControls ? (
+        <TitleBar class="h-[32px]">
+          <View class="flex-1 h-full flex-row">
+            <View class="flex-1" />
+            <WindowControls class="self-start" maximized={windowMaximized()} height={32} />
+          </View>
+        </TitleBar>
+      ) : null}
       {/* Its title bar: it moves the window, and keeps clear of macOS's
-          traffic lights; the controls take their presses. */}
+          traffic lights; the controls take their presses. The sidebar
+          button sits at the window's edge, on either side. */}
       <TitleBar class="h-[40px]">
-        <View class="flex-1 h-full flex-row items-center gap-0.5 pl-2 pr-1">
+        <View class={`flex-1 h-full items-center gap-0.5 pl-2 pr-1 ${right() ? "flex-row-reverse" : "flex-row"}`}>
           <IconButton
             variant="toolbar"
-            icon="sidebar"
+            icon={right() ? "sidebarRight" : "sidebar"}
             testID="session-pill"
             label={hint("view.toggleSidebar")}
             onPress={() => setSidebarVisible(false)}
           />
           <View class="flex-1" />
+          <View class="flex-row items-center gap-0.5">
           <IconButton
             variant="toolbar"
             testID="toolbar-activity"
@@ -260,6 +305,7 @@ export function SessionSidebar() {
             {shellChoices().length > 1 ? (
               <IconButton variant="menu" testID="toolbar-new-tab-shell" icon="chevronDown" label="New Tab with Shell" onPress={shellMenu} />
             ) : null}
+          </View>
           </View>
         </View>
       </TitleBar>

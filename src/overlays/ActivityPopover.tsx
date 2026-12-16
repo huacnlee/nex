@@ -13,7 +13,19 @@ import { settings } from "../state/settings";
 import { closeOverlay } from "../state/ui";
 import { ACTIVITY_TONE, color, PanelFrame, PanelHeader, PanelSearch, ShellTile } from "../ui";
 import { age, paneTitle } from "../workspace/titles";
-import { sidebarWidth } from "../workspace/Sidebar";
+import { sidebarOpen, sidebarSide, sidebarWidth } from "../workspace/Sidebar";
+import { ownWindowControls } from "../state/ui";
+
+const POPOVER_WIDTH = 301;
+
+function anchor() {
+  if (sidebarOpen()) {
+    if (sidebarSide() === "left") return { left: sidebarWidth() - 124, top: 40 };
+    return { right: Math.max(8, sidebarWidth() - 8 - POPOVER_WIDTH), top: 40 + (ownWindowControls ? 32 : 0) };
+  }
+  if (settings().toolbarLayout === "below") return { right: 70, bottom: 43 };
+  return { right: platform.os === "macos" ? 70 : 210, top: 43 };
+}
 
 const ORDER: Activity[] = ["Blocked", "Error", "Working", "Done"];
 
@@ -51,11 +63,12 @@ export function ActivityPopover() {
 
   return (
     <View class="absolute inset-0" onPress={closeOverlay}>
-      {/* Under the eye that opened it: in the sidebar's title bar with the
-          sidebar open (its left edge under the button), else at the
-          toolbar's right end. */}
-      <View class="absolute" style={settings().sidebarVisible ? { left: sidebarWidth() - 124, top: 40 } : { right: platform.os === "macos" ? 70 : 210, top: 43 }}>
-        <PanelFrame width={301} testID="activity-popover">
+      {/* By the eye that opened it: in the sidebar's title bar (on the left,
+          its left edge under the button; on the right, the buttons are at
+          the sidebar's inner edge), else at the tab bar's right end, under
+          it above the panes or over it below them. */}
+      <View class="absolute" style={anchor()}>
+        <PanelFrame width={POPOVER_WIDTH} testID="activity-popover">
           <View onPress={() => {}}>
             {groups().length === 0 ? (
               <View class="justify-center px-3" style={{ height: 44 }}>

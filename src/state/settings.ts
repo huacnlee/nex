@@ -6,9 +6,11 @@ import { platform, signal, Storage } from "nsh";
 
 export type ColorScheme = "auto" | "light" | "dark";
 export type InterfaceStyle = "classic" | "glass";
-export type ToolbarLayout = "above" | "leftSide" | "rightSide";
 export type Visibility = "alwaysShow" | "showOnHover" | "hidden";
 export type PaneStyle = "comfortable" | "compact";
+/** Where the tabs live (Rex's Toolbar layout): a bar above or below the
+ * panes, or the sidebar on the left or the right. */
+export type ToolbarLayout = "above" | "left" | "right" | "below";
 export type AnimationStyle = "snappy" | "natural" | "off";
 export type TabIconColor = "always" | "forActivePanes" | "forActiveTabs" | "never";
 export type ShellIconTheme = "default" | "useTheme" | "useThemeAccent";
@@ -40,7 +42,6 @@ export interface Settings {
   interfaceStyle: InterfaceStyle;
   tintWithTheme: boolean;
   // Interface ▸ Toolbar
-  toolbarLayout: ToolbarLayout;
   toolbarBehavior: Visibility;
   // Interface ▸ Panes
   paneStyle: PaneStyle;
@@ -120,6 +121,10 @@ export interface Settings {
   onboarded: boolean;
   // Sidebar
   sidebarVisible: boolean;
+  /** Where the tabs live: a bar above or below the panes, or the sidebar on
+   * the left or right (shown and hidden with Toggle Sidebar; hidden, the
+   * tabs move to the bar above). */
+  toolbarLayout: ToolbarLayout;
   /** The sidebar's width, in points (its edge drags it). */
   sidebarWidth: number;
   /** The keymap: "default" (Rex's keys) or "omarchy" (Omarchy's Super keys
@@ -152,7 +157,6 @@ export const defaultSettings: Settings = {
   // Liquid Glass where the system draws it (macOS); Classic elsewhere.
   interfaceStyle: platform.os === "macos" ? "glass" : "classic",
   tintWithTheme: true,
-  toolbarLayout: "above",
   toolbarBehavior: "alwaysShow",
   paneStyle: "comfortable",
   paneHeaderBehavior: "alwaysShow",
@@ -221,6 +225,7 @@ export const defaultSettings: Settings = {
   shortcuts: {},
   onboarded: false,
   sidebarVisible: true,
+  toolbarLayout: "left",
   sidebarWidth: 260,
   // Linux (where Omarchy's Hyprland lives) starts on Omarchy's keys; macOS
   // and Windows on Rex's (Windows keeps Win+arrows, Win+1…9, Win+Space and
@@ -230,7 +235,7 @@ export const defaultSettings: Settings = {
   autoDownloadUpdates: true,
   autoInstallUpdates: true,
   lastUpdateCheck: null,
-  revision: 4,
+  revision: 5,
 };
 
 const KEY = "nex.settings.v1";
@@ -274,7 +279,17 @@ export async function loadSettings(): Promise<void> {
       // Before revision 4 the session sidebar did not exist: the saved
       // `sidebarVisible: false` was the old default, so it opens now.
       if ((stored.revision ?? 1) < 4) delete stored.sidebarVisible;
-      stored.revision = 4;
+      // Before revision 5 a hidden sidebar was how the tabs went above: that
+      // is the Above layout now.
+      // (Its earlier values, "leftSide" and "rightSide", laid nothing out.)
+      if ((stored.revision ?? 1) < 5) {
+        delete stored.toolbarLayout;
+        if (stored.sidebarVisible === false) {
+          stored.toolbarLayout = "above";
+          delete stored.sidebarVisible;
+        }
+      }
+      stored.revision = 5;
       settings.set(merge(defaultSettings, stored));
     }
   } catch {

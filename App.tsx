@@ -18,15 +18,22 @@ import { mainWindow, overlay, ownWindowControls, windowFocused } from "./src/sta
 import { color, glassGround, glassOn, windowMaterial } from "./src/ui";
 import { Toolbar } from "./src/workspace/Toolbar";
 import { EmptyState, PaneArea } from "./src/workspace/Panes";
-import { SessionSidebar, sidebarResizeEnd, sidebarResizeMove } from "./src/workspace/Sidebar";
+import { SessionSidebar, sidebarOpen, sidebarResizeEnd, sidebarResizeMove, sidebarSide } from "./src/workspace/Sidebar";
 import { paneDragEnd, paneDragMove } from "./src/state/paneDrag";
 
 
-/** Whether the sidebar layout is on. A boolean of its own: the layout
- * switch must not follow every setting (`settings()` is a new object each
- * time one changes), or any change would rebuild the workspace, its
- * terminals and the onboarding's step with it. */
-const sidebarOpen = computed(() => settings().sidebarVisible);
+/** Where the tabs are: the sidebar on the left or right, or the bar above
+ * or below the panes (a hidden sidebar's tabs go above). A value of its
+ * own: the layout must not follow every setting (`settings()` is a new
+ * object each time one changes), or any change would rebuild the
+ * workspace, its terminals and the onboarding's step with it. */
+const layoutMode = computed<"left" | "right" | "above" | "below">(() =>
+  sidebarOpen() ? sidebarSide() : settings().toolbarLayout === "below" ? "below" : "above",
+);
+
+/** macOS: how far the first pane's header keeps clear of the traffic
+ * lights when it is the window's top left corner (Right and Below). */
+const trafficLightsInset = platform.os === "macos" ? 76 : 0;
 
 /** Rex's Compact panes: edge to edge, hairlines between them. */
 const compactPanes = computed(() => settings().paneStyle === "compact");
@@ -128,17 +135,41 @@ function Workspace() {
       onMouseMove={paneDragMove}
       onMouseUp={paneDragEnd}
     >
-      {sidebarOpen() ? (
-        // Rex's sidebar layout: the sidebar the window's full height, the
-        // panes from the window's top beside it, no toolbar above them.
-        <View class="flex-1 flex-row" onMouseMove={sidebarResizeMove} onMouseUp={sidebarResizeEnd}>
+      {layoutMode() === "left" || layoutMode() === "right" ? (
+        // Rex's sidebar layout: the sidebar the window's full height on its
+        // side, the panes from the window's top beside it, no toolbar.
+        <View
+          class={`flex-1 ${layoutMode() === "right" ? "flex-row-reverse" : "flex-row"}`}
+          onMouseMove={sidebarResizeMove}
+          onMouseUp={sidebarResizeEnd}
+        >
           <SessionSidebar />
           {/* Compact: the panes run to the window's edges, hairlines between. */}
-          <View class="flex-1" style={compactPanes() ? undefined : { paddingTop: 8, paddingRight: 8, paddingBottom: 8 }}>
-            <PaneArea windowControls={ownWindowControls} />
+          <View
+            class="flex-1"
+            style={compactPanes() ? undefined : layoutMode() === "right" ? { paddingTop: 8, paddingLeft: 8, paddingBottom: 8 } : { paddingTop: 8, paddingRight: 8, paddingBottom: 8 }}
+          >
+            {/* On the right, the window's buttons are the sidebar's, and on
+                macOS the traffic lights sit over the first pane's header. */}
+            <PaneArea windowControls={layoutMode() === "left" && ownWindowControls} leadingInset={layoutMode() === "right" ? trafficLightsInset : 0} />
             <Onboarding />
           </View>
         </View>
+      ) : layoutMode() === "below" ? (
+        // The tab bar under the panes: the panes start at the window's top
+        // (its buttons in the top right pane's header), the bar at its foot.
+        <>
+          <View
+            class={`flex-1 flex-row ${compactPanes() ? "border-b border-pane-border" : ""}`}
+            style={compactPanes() ? undefined : { paddingLeft: 8, paddingRight: 8, paddingTop: 8 }}
+          >
+            <View class="flex-1">
+              <PaneArea windowControls={ownWindowControls} leadingInset={trafficLightsInset} />
+              <Onboarding />
+            </View>
+          </View>
+          <Toolbar position="below" />
+        </>
       ) : (
         <>
           <Toolbar />
@@ -210,7 +241,7 @@ function App() {
         // macOS keeps its traffic lights in a hidden title bar (with the
         // sidebar, the panes' headers are the top edge: 8 + 32 pt);
         // elsewhere the window is frameless and draws its own buttons.
-        titleBar={ownWindowControls ? undefined : { style: "hidden", height: sidebarOpen() ? 40 : 46 }}
+        titleBar={ownWindowControls ? undefined : { style: "hidden", height: layoutMode() === "above" ? 46 : 40 }}
         frame={ownWindowControls ? "none" : undefined}
         minSize={{ width: 520, height: 320 }}
         // Where the user left it: its place, size and mode, kept under its id.
