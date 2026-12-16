@@ -10,7 +10,7 @@
 Nex is an open-source clone of [Rex](https://www.superlogical.com/rex), the terminal from Superlogical. It brings Rex's
 design and the way it works to a terminal anyone can read, build and change: sessions, tabs and splits that keep running
 when the window closes, a keyboard-first command palette, and a calm, compact interface. It is built on
-[Native Shell](https://nsh.dev), with Ghostty's terminal engine (libghostty-vt) inside.
+[NSH](https://nsh.dev), with Ghostty's terminal engine (libghostty-vt) inside.
 
 - **Sessions, tabs and splits.** A session holds tabs; a tab holds panes split right, left, down, up or best fit. Drag
   to resize, balance, zoom a pane, swap panes, move a pane to another tab. Programs keep running when you close the
@@ -78,9 +78,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
+- [Native Shell](https://nsh.dev), the framework Nex is built with.
 - [Rex](https://www.superlogical.com/rex) by Superlogical, whose design Nex follows.
 - [Ghostty](https://ghostty.org)'s libghostty-vt, the terminal engine.
-- [Native Shell](https://nsh.dev), the framework Nex is built with.
 - [Lucide](https://lucide.dev), the icons.
 
 Nex is an independent project, not affiliated with, endorsed by or supported by Superlogical or the authors of Rex.

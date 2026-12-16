@@ -143,7 +143,16 @@ function WindowGlyph() {
  * colours with a glyph. */
 export function AppIcon(props: { icon: IconName; tone: AppIconTone }) {
   const fill = () => APP_ICON_FILL[props.tone];
-  const glyph = (): IconTone => (props.tone === "terminal" ? "icon-terminal-glyph" : props.tone === "shortcuts" || props.tone === "general" ? "icon-shortcuts-glyph" : "icon-glyph");
+  // On the silver tiles (General, Developer) a dark glyph: a light one was
+  // lost on them.
+  const glyph = (): IconTone =>
+    props.tone === "terminal"
+      ? "icon-terminal-glyph"
+      : props.tone === "general" || props.tone === "developer"
+        ? "icon-silver-glyph"
+        : props.tone === "shortcuts"
+          ? "icon-shortcuts-glyph"
+          : "icon-glyph";
   return (
     <View
       class={`w-5 h-5 rounded-[5px] items-center justify-center overflow-hidden ${fill() ? "" : APP_ICON_FLAT[props.tone]}`}

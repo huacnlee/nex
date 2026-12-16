@@ -14,7 +14,7 @@ import { showToast } from "./toasts";
 import { canInstallUpdate, checkForUpdates, installUpdate } from "./updates";
 import { requestClosePane, requestCloseSession, requestCloseTab } from "./closing";
 import { shellChoices } from "./shell";
-import { setSidebarVisible } from "../workspace/Sidebar";
+import { setSidebarVisible, sidebarOpen } from "../workspace/Sidebar";
 
 export type CommandGroup = "Window" | "App" | "Session" | "Tab" | "Pane" | "Find" | "View" | "Edit";
 
@@ -56,11 +56,15 @@ async function copySelection() {
   if (text) await Clipboard.writeText(text);
 }
 
+/** Paste (Nex's key for it): the clipboard's text; with none (an image),
+ * Ctrl+V for the program to read the clipboard itself, as Windows Terminal
+ * does: that is how Claude Code and the like paste images. */
 async function pasteClipboard() {
   const t = terminalRef(pane());
   if (!t) return;
   const text = await Clipboard.readText();
   if (text) t.paste(text);
+  else t.sendText("\x16");
 }
 
 function fontSize(delta: number | null) {
@@ -174,9 +178,9 @@ export const commands: Command[] = [
   { id: "view.fontBigger", title: "Increase Font Size", group: "View", mac: ["cmd+=", "cmd+shift+="], other: ["ctrl+=", "ctrl+shift+="], palette: true, run: () => fontSize(1) },
   { id: "view.fontSmaller", title: "Decrease Font Size", group: "View", mac: ["cmd+-"], other: ["ctrl+-"], palette: true, run: () => fontSize(-1) },
   { id: "view.fontReset", title: "Reset Font Size", group: "View", mac: ["cmd+0"], other: ["ctrl+0"], palette: true, run: () => fontSize(null) },
-  { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => setSidebarVisible(!settings().sidebarVisible) },
+  { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => setSidebarVisible(!sidebarOpen()) },
   { id: "view.toggleActivity", title: "Toggle Activity", group: "View", mac: ["cmd+."], other: ["ctrl+shift+."], palette: true, run: () => overlay.set(overlay()?.kind === "activity" ? null : { kind: "activity" }) },
-  { id: "view.toggleToolbarLayout", title: "Toggle Toolbar Layout", group: "View", mac: ["cmd+shift+s"], palette: true, run: () => setSetting("toolbarLayout", settings().toolbarLayout === "above" ? "leftSide" : "above") },
+  { id: "view.toggleToolbarLayout", title: "Toggle Toolbar Layout", group: "View", mac: ["cmd+shift+s"], palette: true, run: () => toggleToolbarLayout() },
   { id: "view.changeTheme", title: "Change Theme...", group: "View", palette: true, page: true, run: () => openPalette({ kind: "theme" }) },
   { id: "view.toggleInterfaceStyle", title: "Toggle Interface Style", group: "View", palette: true, keywords: "glass classic liquid", run: () => setSetting("interfaceStyle", settings().interfaceStyle === "glass" ? "classic" : "glass") },
   { id: "view.switchAppearance", title: "Switch Appearance Mode", group: "View", palette: true, run: () => setSetting("colorScheme", settings().colorScheme === "dark" ? "light" : settings().colorScheme === "light" ? "auto" : "dark") },
@@ -279,6 +283,13 @@ export function keysOf(c: Command): string[] {
  * Omarchy's keys for what it covers (windows → panes, workspaces → tabs)
  * in front of Default's, which keep working (a Super key the desktop keeps
  * for itself never reaches the app). */
+/** Between the tabs above the panes and the sidebar on its side (Left
+ * unless it was Right). */
+function toggleToolbarLayout() {
+  if (sidebarOpen()) setSetting("toolbarLayout", "above");
+  else setSidebarVisible(true);
+}
+
 /** Commands whose Omarchy keys replace the defaults rather than add to them. */
 const OMARCHY_ONLY = new Set(["pane.splitBestFit", "pane.splitLeft", "pane.splitRight", "pane.splitUp", "pane.splitDown"]);
 
@@ -297,15 +308,15 @@ export function keymapBindings(c: Command, keymap: Keymap, superKey: SuperKey = 
 }
 
 /** `keystroke` with Omarchy's Super as `superKey` says: the Super key itself,
- * or its stand-in's modifiers (each once, in keymap order). `null` when the
+ * or its stand-in (in keymap order). `null` when the
  * stand-in swallows a modifier the keystroke already has (Super+Alt+F with
  * Super as Alt would be Super+F's Alt+F): that key is left unbound. */
 export function withSuper(keystroke: string, superKey: SuperKey): string | null {
   if (superKey === "super" || !/(^|\+)super\+/.test(keystroke)) return keystroke;
   const parts = keystroke.split("+");
   const key = parts.pop()!;
-  if (superKey.split("+").some((m) => parts.includes(m))) return null;
-  const mods = new Set(parts.flatMap((m) => (m === "super" ? superKey.split("+") : [m])));
+  if (parts.includes(superKey)) return null;
+  const mods = new Set(parts.map((m) => (m === "super" ? superKey : m)));
   const order = ["ctrl", "alt", "shift", "super"];
   return [...order.filter((m) => mods.has(m)), key].join("+");
 }
@@ -315,6 +326,12 @@ export type Keymap = "default" | "omarchy";
 export const KEYMAPS: { id: Keymap; name: string }[] = [
   { id: "default", name: "Default" },
   { id: "omarchy", name: "Omarchy" },
+];
+
+/** What Omarchy's Super can be, as this platform names its keys. */
+export const SUPER_KEYS: { value: SuperKey; label: string }[] = [
+  { value: "super", label: isMac() ? "Command" : platform.os === "windows" ? "Windows key" : "Super" },
+  { value: "alt", label: isMac() ? "Option" : "Alt" },
 ];
 
 /** Omarchy's keys mapped to panes and tabs: a pane is a window, a tab a
