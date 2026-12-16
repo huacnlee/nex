@@ -3,12 +3,13 @@
 // false. Rex's steps are Welcome, Appearance, Integrations & Permissions,
 // Migration and Finish; this app has no system permissions to grant and no
 // agent config to migrate, so its steps are Welcome, Appearance (the
-// settings this app honours), Keyboard (the platform's real bindings) and
+// settings this app honours), Keyboard (the keymap, and the bindings it
+// gives on this platform) and
 // Finish. "Start Using Rex" and "Skip for now" set `onboarded`.
 
 import { batch, Scroll, signal, Storage, Text, View, type JSX } from "nsh";
 import { appearance } from "../state/appearance";
-import { bindingsOf, commandsById, openSettings } from "../state/commands";
+import { commandsById, KEYMAPS, keysOf, openSettings, SUPER_KEYS } from "../state/commands";
 import { setSetting, settings, type AnimationStyle, type ColorScheme, type PaneStyle } from "../state/settings";
 import { builtInThemes } from "../state/themes";
 import {
@@ -22,6 +23,8 @@ import {
   KeyCombo,
   motion,
   PaneStyleArt,
+  Row,
+  Segmented,
   SchemeArt,
   StepButton,
   StepCard,
@@ -167,11 +170,12 @@ function Appearance(props: { back: () => void; next: () => void }) {
 }
 
 /** One command and its first keystroke on this platform (with the
- * person's override), or "Not assigned". */
+ * person's override), or "Not assigned". The key as it is pressed: with
+ * Omarchy's Super set to Option, Option is what the keycap says. */
 function KeyRow(props: { id: string; label: string; first?: boolean; inset?: number }) {
   const keys = () => {
     const c = commandsById.get(props.id);
-    return c ? bindingsOf(c) : [];
+    return c ? keysOf(c) : [];
   };
   return (
     <View>
@@ -199,10 +203,33 @@ function KeyColumn(props: { title: string; icon: IconName; rows: { id: string; l
 }
 
 function Keyboard(props: { back: () => void; next: () => void }) {
+  const omarchy = () => settings().keymap === "omarchy";
   return (
     <View class="items-center">
-      <Hero icon="keyboard" tone="keyboard" title="Drive Nex from the keyboard" subtitle="Every command has a shortcut. These are the bindings on this computer." />
+      <Hero icon="keyboard" tone="keyboard" title="Drive Nex from the keyboard" subtitle="Choose a keymap. The shortcuts below follow it." />
       <StepCard width={520} class="mt-5 gap-4">
+        <View>
+          <Row
+            first
+            label="Keymap"
+            control={
+              <Segmented
+                testID="onboarding-keymap"
+                label="Keymap"
+                value={settings().keymap}
+                options={KEYMAPS.map((k) => ({ value: k.id, label: k.name }))}
+                onChange={(v) => setSetting("keymap", v)}
+              />
+            }
+          />
+          {omarchy() ? (
+            <Row
+              label="Super key"
+              control={<Segmented testID="onboarding-super-key" label="Super key" value={settings().superKey} options={SUPER_KEYS} onChange={(v) => setSetting("superKey", v)} />}
+            />
+          ) : null}
+        </View>
+        <CardRule />
         <View class="flex-row gap-5">
           <KeyColumn
             title="Sessions & tabs"
@@ -219,8 +246,16 @@ function Keyboard(props: { back: () => void; next: () => void }) {
             title="Panes"
             icon="splitRight"
             rows={[
-              { id: "pane.splitRight", label: "Split right" },
-              { id: "pane.splitDown", label: "Split down" },
+              // Omarchy has one split, where there is room, not one a side.
+              ...(omarchy()
+                ? [
+                    { id: "pane.splitBestFit", label: "Split pane" },
+                    { id: "pane.close", label: "Close pane" },
+                  ]
+                : [
+                    { id: "pane.splitRight", label: "Split right" },
+                    { id: "pane.splitDown", label: "Split down" },
+                  ]),
               { id: "pane.focusNext", label: "Next pane" },
               { id: "pane.zoom", label: "Zoom pane" },
             ]}
@@ -230,9 +265,9 @@ function Keyboard(props: { back: () => void; next: () => void }) {
         <View class="items-center gap-2">
           <View class="flex-row items-center gap-2">
             <Text class="text-[12px] text-fg-muted">Everything else is in the Command Palette</Text>
-            <KeyCombo keystroke={bindingsOf(commandsById.get("app.commandPalette")!)[0] ?? "mod+shift+p"} />
+            <KeyCombo keystroke={keysOf(commandsById.get("app.commandPalette")!)[0] ?? "mod+shift+p"} />
           </View>
-          <Button variant="tinted" label="Customize Shortcuts…" icon="keyboard" onPress={() => openSettings("shortcuts")} />
+          <Button variant="secondary" label="Customize Shortcuts…" icon="keyboard" onPress={() => openSettings("shortcuts")} />
         </View>
       </StepCard>
       <Nav onBack={props.back} onNext={props.next} />
@@ -324,7 +359,8 @@ function OnboardingPage() {
   return (
     <View
       testID="onboarding"
-      class="absolute inset-0 rounded-(--radius-pane) border border-pane-border bg-pane overflow-hidden"
+      // Shaped as the panes it covers, so picking a pane style shows at once.
+      class={`absolute inset-0 bg-pane overflow-hidden ${settings().paneStyle === "compact" ? "" : "rounded-(--radius-pane) border border-pane-border"}`}
       style={{
         opacity: leaving() ? 0 : 1,
         transitionProperty: "opacity",

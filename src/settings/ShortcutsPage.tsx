@@ -4,11 +4,11 @@
 // defaults, and Revert returns to them. The filter finds commands by name
 // or by key ("ctrl+shift+t").
 
-import { computed, platform, signal, Text, View, type KeyEvent } from "nsh";
+import { computed, signal, Text, View, type KeyEvent } from "nsh";
 import { Menu } from "nsh/desktop";
-import { bindingsOf, commands, KEYMAPS, type Command, type CommandGroup } from "../state/commands";
+import { bindingsOf, commands, KEYMAPS, SUPER_KEYS, type Command, type CommandGroup } from "../state/commands";
 import { fuzzy } from "../state/fuzzy";
-import { setSetting, settings, type SuperKey } from "../state/settings";
+import { setSetting, settings } from "../state/settings";
 import { Card, Footnote, IconButton, PopupSelect, Row, SearchField, Section, ShortcutChip, shortcutLabel } from "../ui";
 
 const GROUP_ORDER: CommandGroup[] = ["Window", "App", "Session", "Tab", "Pane", "Edit", "Find", "View"];
@@ -135,7 +135,7 @@ export function ShortcutsPage() {
         title="Keymap"
         footnote={
           settings().keymap === "omarchy"
-            ? "Omarchy's Super keys for panes (its windows) and tabs (its workspaces): Super+Enter splits, Super+W closes, Super+arrows move focus, Super+F is full screen, Super+T and Super+N open a tab and a session, Super+1–9 go to a tab. Everything else keeps its Default key. Super can be Alt or Ctrl+Alt instead of the Windows key; Alt then takes those Alt keys from the shell."
+            ? "Omarchy's Super keys for panes (its windows) and tabs (its workspaces): Super+Enter splits, Super+W closes, Super+arrows move focus, Super+F is full screen, Super+T and Super+N open a tab and a session, Super+1–9 go to a tab. Everything else keeps its Default key. Super can be Alt instead of the Windows key; Alt then takes those Alt keys from the shell."
             : "Omarchy uses Omarchy's Super keys for panes (its windows) and tabs (its workspaces). Everything else keeps its Default key."
         }
       >
@@ -161,12 +161,8 @@ export function ShortcutsPage() {
                   testID="super-key-select"
                   label="Super key"
                   value={settings().superKey}
-                  options={[
-                    { value: "super", label: platform.os === "macos" ? "Command" : "Windows key" },
-                    { value: "alt", label: platform.os === "macos" ? "Option" : "Alt" },
-                    { value: "ctrl+alt", label: platform.os === "macos" ? "Control+Option" : "Ctrl+Alt" },
-                  ]}
-                  onChange={(v) => setSetting("superKey", v as SuperKey)}
+                  options={SUPER_KEYS}
+                  onChange={(v) => setSetting("superKey", v)}
                 />
               }
             />

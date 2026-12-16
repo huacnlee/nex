@@ -23,7 +23,7 @@ export type StatusKind = "working" | "blocked" | "error" | "done";
 export type Sound = "attention" | "warning" | "error" | "success" | "ready" | "loading" | "tap";
 export type CloseConfirm = "always" | "ifRunning" | "never";
 export type FontStyle = "regular" | "italic" | "bold" | "boldItalic";
-export type SuperKey = "super" | "alt" | "ctrl+alt";
+export type SuperKey = "super" | "alt";
 export type RenderBoldItalic = "both" | "boldOnly" | "italicOnly" | "neither";
 
 export interface StatusSettings {
@@ -126,7 +126,7 @@ export interface Settings {
    * for panes and tabs, Default's for the rest). */
   keymap: "default" | "omarchy";
   /** What Omarchy's Super means: the Windows / Command key ("super"), or a
-   * stand-in for it ("alt", "ctrl+alt") where the system keeps Super. */
+   * stand-in for it ("alt") where the system keeps Super. */
   superKey: SuperKey;
   // Updates (Settings ▸ General)
   /** Download a new version in the background as soon as it is found. */
@@ -174,7 +174,7 @@ export const defaultSettings: Settings = {
   fadeForInactiveWindows: true,
   autobalance: true,
   focusFollowsMouse: false,
-  closeConfirm: "always",
+  closeConfirm: "ifRunning",
   lightTheme: "merino-light",
   darkTheme: "merino-dark",
   fontFamily: "",
@@ -230,7 +230,7 @@ export const defaultSettings: Settings = {
   autoDownloadUpdates: true,
   autoInstallUpdates: true,
   lastUpdateCheck: null,
-  revision: 4,
+  revision: 5,
 };
 
 const KEY = "nex.settings.v1";
@@ -261,6 +261,8 @@ export async function loadSettings(): Promise<void> {
       // Earlier versions had an on/off Omarchy switch.
       if (stored.keymap == null && stored.omarchyShortcuts === false) stored.keymap = "default";
       delete stored.omarchyShortcuts;
+      // Super could once be Ctrl+Alt as well: Alt is the stand-in left.
+      if (stored.superKey === "ctrl+alt") stored.superKey = "alt";
       // Before revision 2 the interface style was not offered: the saved
       // value is the old default, not a choice, so the new default wins.
       if ((stored.revision ?? 1) < 2) delete stored.interfaceStyle;
@@ -274,7 +276,10 @@ export async function loadSettings(): Promise<void> {
       // Before revision 4 the session sidebar did not exist: the saved
       // `sidebarVisible: false` was the old default, so it opens now.
       if ((stored.revision ?? 1) < 4) delete stored.sidebarVisible;
-      stored.revision = 4;
+      // Before revision 5 closing always asked by default; every setting is
+      // saved, so a saved "always" is that default.
+      if ((stored.revision ?? 1) < 5 && stored.closeConfirm === "always") delete stored.closeConfirm;
+      stored.revision = 5;
       settings.set(merge(defaultSettings, stored));
     }
   } catch {
