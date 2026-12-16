@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pasting an image works in programs that paste images themselves (Claude Code): with no text on the clipboard,
+  Paste sends them Ctrl+V to read it, as Windows Terminal does.
 - Shortcuts work on Windows: it starts on the Default keymap (Ctrl+Shift+…), as Windows keeps most Super keys for
   itself; Omarchy's keys now come on top of Default's instead of replacing them. The palette, switcher, activity,
   find bar and dialogs take their keys even while a terminal has the keyboard.
