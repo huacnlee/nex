@@ -137,8 +137,8 @@ body { position: relative; isolation: isolate; background: linear-gradient(var(-
 /* The app */
 .shots { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 20px; }
 .shots .segmented { background: linear-gradient(var(--track), var(--track)), var(--pane); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-/* The pictures are macOS's own, their corners included: the shadow follows those. */
-.shot img { display: block; filter: drop-shadow(0 20px 26px #00000073); }
+/* The pictures are macOS's own, shadow and all: the window in them takes the width, its shadow the margins. */
+.shot img { display: block; width: 109.34%; max-width: none; margin: -3.17% -4.67% -6.17%; }
 .keymaps p { margin-top: 14px; color: var(--ink-soft); }
 .features { padding-block: 88px 96px; }
 .features dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 48px; margin-top: 30px; }

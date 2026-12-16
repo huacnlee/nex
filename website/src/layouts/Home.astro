@@ -17,10 +17,10 @@ const panels = [
   { id: 'linux', label: 'Linux', command: `curl -fsSL ${site}/install.sh | sh`, script: 'install.sh', note: t.installNotes.linux },
 ];
 const looks = [
-  { id: 'sidebar', image: 'screenshot.webp' },
-  { id: 'toolbar', image: 'screenshot-toolbar.webp' },
-  { id: 'compact', image: 'screenshot-compact.webp' },
-  { id: 'palette', image: 'screenshot-palette.webp' },
+  { id: 'sidebar', image: 'window-sidebar.webp' },
+  { id: 'toolbar', image: 'window-toolbar.webp' },
+  { id: 'compact', image: 'window-compact.webp' },
+  { id: 'palette', image: 'window-palette.webp' },
 ].map(look => ({ ...look, label: t.looks[look.id as keyof typeof t.looks][0], alt: t.looks[look.id as keyof typeof t.looks][1] }));
 const related = [
   ['Noop', 'https://huacnlee.github.io/noop/', t.relatedItems.noop],
@@ -103,7 +103,7 @@ const related = [
             {looks.map(({ id, label }, i) => <button type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{label}</button>)}
           </div>
           {looks.map(({ id, image, alt }, i) => (
-            <div class="shot" id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={i !== 0}><img src={asset(image)} width="2400" height="1600" decoding="async" alt={alt} /></div>
+            <div class="shot" id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={i !== 0}><img src={asset(image)} width="2624" height="1824" decoding="async" alt={alt} /></div>
           ))}
         </section>
 
