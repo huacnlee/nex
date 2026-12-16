@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The first launch shows Nex's mark breathing over "Starting a shell…", with dots stepping in turn.
 - Shortcuts work on Windows: it starts on the Default keymap (Ctrl+Shift+…), as Windows keeps most Super keys for
   itself; Omarchy's keys now come on top of Default's instead of replacing them. The palette, switcher, activity,
   find bar and dialogs take their keys even while a terminal has the keyboard.
