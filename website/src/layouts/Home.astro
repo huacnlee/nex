@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Wordmark from '../components/Wordmark.astro';
 import { copy, type Language } from '../lib/copy';
 interface Props { language: Language }
 const { language } = Astro.props;
@@ -53,7 +54,7 @@ const related = [
 
         <canvas id="field" aria-hidden="true"></canvas>
     <header class="shell bar">
-          <a class="brand" href={asset(language === 'en' ? '' : 'zh-CN/')}><img src={asset('icon.png')} width="32" height="32" alt="" />Nex</a>
+          <a class="brand" href={asset(language === 'en' ? '' : 'zh-CN/')}><img src={asset('icon.png')} width="32" height="32" alt="" /><Wordmark /><span class="sr-only">Nex</span></a>
           <nav aria-label={t.nav}>
             <a class="pill rose" href={sponsorUrl} target="_blank" rel="noopener">{t.sponsor}</a>
             <a class="icon-control" href={repo} aria-label="GitHub" title="GitHub"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" /></svg></a>
@@ -69,7 +70,7 @@ const related = [
         <section class="hero" id="install" aria-labelledby="title">
           <div class="shell hero-text">
             <img src={asset('icon.png')} width="136" height="136" alt="" />
-            <h1 id="title">Nex</h1>
+            <h1 id="title"><Wordmark gap={0.14} /><span class="sr-only">Nex</span></h1>
             <p class="what">{t.what}</p>
             <p>{t.intro[0]}<a href="https://www.superlogical.com/rex">Rex</a>{t.intro[1]}<a href="https://nsh.dev">NSH</a>{t.intro[2]}</p>
           </div>
@@ -89,7 +90,7 @@ const related = [
             <p id="copy-status" class="sr-only" role="status"></p>
           </div>
         </section>
-        <figure class="shell shot"><img src={asset('screenshot.webp')} width="2560" height="1600" decoding="async" alt={t.screenshot} /></figure>
+        <figure class="shell shot"><img src={asset('screenshot.webp')} width="2428" height="1552" decoding="async" alt={t.screenshot} /></figure>
 
       <section class="shell features" aria-labelledby="features-title">
         <h2 id="features-title">{t.featuresTitle}</h2>
@@ -115,11 +116,11 @@ const related = [
     <footer class="shell"><p>{t.footer}</p><p>{t.built} <a href="https://nsh.dev">Native Shell</a> {t.and} <a href="https://ghostty.org">libghostty</a></p></footer>
 
     <script>
-      import { startPixels } from '../lib/pixels';
+      import { startSea } from '../lib/sea';
       const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
       const root = document.documentElement;
 
-      startPixels(byId<HTMLCanvasElement>('field'), document.querySelector('.hero-text')!, matchMedia('(prefers-reduced-motion: reduce)').matches);
+      startSea(byId<HTMLCanvasElement>('field'), document.querySelector('.hero-text')!, matchMedia('(prefers-reduced-motion: reduce)').matches);
 
       // Theme.
       const themeToggle = byId<HTMLButtonElement>('theme-toggle');
@@ -128,7 +129,7 @@ const related = [
       const applyTheme = (value: boolean) => {
         root.dataset.theme = value ? 'dark' : 'light';
         themeToggle.setAttribute('aria-pressed', String(value));
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value ? '#16181A' : '#FFFFFF');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value ? '#030404' : '#FFFFFF');
       };
       applyTheme(root.dataset.theme === 'dark');
       themeToggle.addEventListener('click', () => {

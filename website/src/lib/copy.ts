@@ -15,7 +15,7 @@ const en = {
     linux: 'x86_64. Installs to ~/.local/share without sudo and adds Nex to your applications, then updates itself.',
   },
   sponsorText: 'If Nex is useful to you, please sponsor me.', sponsorButton: 'Sponsor on GitHub',
-  screenshot: 'Nex with its sessions and tabs in the sidebar, and one tab split into panes: a coding agent at work beside the app it is building',
+  screenshot: 'Nex with its sessions and tabs in the sidebar, and one tab split into panes: a coding agent at work beside an introduction to NSH and an app that reloads as it is edited',
   featuresTitle: 'What it does',
   features: [
     ['Splits', 'Split right, left, down, up or best fit. Drag to resize, balance, zoom, swap panes, or move one to another tab.'],
@@ -67,7 +67,7 @@ const zh: typeof en = {
     linux: '适用于 x86_64。安装到 ~/.local/share，不需要 sudo，并加入应用菜单，之后会自行更新。',
   },
   sponsorText: '如果 Nex 对你有用，欢迎赞助我。', sponsorButton: '在 GitHub 上赞助',
-  screenshot: 'Nex 的侧栏列出会话与标签页，当前标签页分成几个面板：编码代理在工作，旁边是它正在构建的应用',
+  screenshot: 'Nex 的侧栏列出会话与标签页，当前标签页分成几个面板：编码代理在工作，旁边是 NSH 的介绍和一个随编辑刷新的应用',
   featuresTitle: '功能',
   features: [
     ['分屏', '向右、左、下、上或自动分屏。可以拖动调整大小、平均分配、放大、交换面板，或移到其他标签页。'],

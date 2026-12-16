@@ -1,0 +1,21 @@
+---
+// Nex in square pixels, as the prompt on the icon's screen.
+// `gap` is the space between two pixels, in pixels: small sizes want none.
+interface Props { gap?: number }
+const { gap = 0 } = Astro.props;
+const rows = [
+  '##....##..................',
+  '###...##..................',
+  '###...##..................',
+  '####..##...#####...##...##',
+  '##.##.##..##...##..###.###',
+  '##.##.##..##...##...#####.',
+  '##..####..#######....###..',
+  '##...###..##........#####.',
+  '##...###..##...##..###.###',
+  '##....##...#####...##...##',
+];
+const side = 1 - gap;
+const path = rows.flatMap((row, y) => [...row].flatMap((pixel, x) => pixel === '#' ? `M${x} ${y}h${side}v${side}h-${side}z` : [])).join('');
+---
+<svg class="wordmark" viewBox={`0 0 ${rows[0].length - gap} ${rows.length - gap}`} fill="currentColor" aria-hidden="true"><path d={path} /></svg>

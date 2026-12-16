@@ -6,6 +6,7 @@
 :root {
   color-scheme: light;
   --page: #FFFFFF;
+  --hero: #FFFFFF;
   --seam: #E2E4E6;
   --underline: #BEC2C6;
   --ink: #16191E;
@@ -22,12 +23,13 @@
   --rose-glass: #FDE7F1;
   --rose-hover: #FBD8E8;
   --glass-rim: inset 0 1px 0 #ffffff, inset 0 -1px 0 #ffffff, 0 0 0 1px #00000017, 0 1px 3px #0000001f;
-  --pane: #ffffff8c;
+  --pane: #ffffff80;
   --pane-edge: inset 0 1px 0 #ffffff, inset 0 -1px 0 #ffffffcc, inset 0 0 0 1px #ffffff66, 0 0 0 1px #0000001a, 0 14px 30px -14px #00000033;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --page: #16181A;
+  --page: #0D0F10;
+  --hero: #030404;
   --seam: #303337;
   --underline: #54595F;
   --ink: #F1F2F4;
@@ -42,7 +44,7 @@
   --rose-glass: #ff5fa838;
   --rose-hover: #ff5fa84d;
   --glass-rim: inset 0 1px 0 #ffffff3d, inset 0 -1px 0 #ffffff3d, inset 0 6px 5px -5px #ffffff1a, inset 0 -6px 5px -5px #ffffff1a, .5px 0 0 #00000073, -.5px 0 0 #00000073;
-  --pane: #1a1d1f99;
+  --pane: #1214168c;
   --pane-edge: inset 0 1px 0 #ffffff3d, inset 0 -1px 0 #ffffff30, inset 0 0 0 1px #ffffff12, inset 0 10px 10px -8px #ffffff1f, 0 0 0 1px #00000080, 0 18px 36px -16px #000000a6;
 }
 
@@ -95,30 +97,37 @@ img { display: block; max-width: 100%; height: auto; }
 .hero { display: flex; flex-direction: column; align-items: center; padding-block: 52px 64px; }
 .hero-text { text-align: center; max-width: 100%; }
 .hero-text img { margin-inline: auto; filter: drop-shadow(0 12px 16px #00000047); }
-h1 { margin-top: 18px; font-size: clamp(38px, 4.6vw, 56px); line-height: 1.14; letter-spacing: -0.06em; }
-:lang(zh-CN) :is(h1, h2) { letter-spacing: 0; }
+/* Whole pixels: 6 to a square of the hero's, 1.5 to one of the bar's. */
+.wordmark { display: block; width: 39px; height: 15px; }
+h1 { margin: 26px 0 24px; }
+h1 .wordmark { width: 155px; height: 59px; margin-inline: auto; }
+:lang(zh-CN) h2 { letter-spacing: 0; }
 .hero-text p { margin-top: 12px; font-size: 16px; color: var(--ink-soft); }
 .hero-text .what { margin-top: 14px; font-size: clamp(17px, 1.9vw, 22px); line-height: 1.45; font-weight: 700; color: var(--ink); text-wrap: balance; }
 .hero-text .what + p { margin-top: 8px; font-size: 15px; }
 .hero-text a { color: var(--ink); text-decoration-color: var(--phosphor); }
 
-/* The pixels, over the page's ground and under everything else. */
-body { position: relative; isolation: isolate; }
-#field { position: absolute; inset: 0 0 auto; z-index: -1; width: 100%; height: 480px; pointer-events: none; }
+/* The sea of characters, over the page's ground and under everything else. */
+body { position: relative; isolation: isolate; background: linear-gradient(var(--hero) 620px, var(--page) 1100px) no-repeat var(--page); }
+/* Clicks here are shots, not selections; the command can still be selected. */
+.bar, .hero { -webkit-user-select: none; user-select: none; }
+.pane pre { -webkit-user-select: text; user-select: text; }
+:is(.bar, .hero) img { -webkit-user-drag: none; }
+#field { position: absolute; inset: 0 0 auto; z-index: -1; width: 100%; height: 780px; pointer-events: none; }
 
 .pane {
   max-width: 720px;
   margin-top: 36px;
   border-radius: 18px;
   background: var(--pane);
-  -webkit-backdrop-filter: blur(14px) saturate(1.7);
-  backdrop-filter: blur(14px) saturate(1.7);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
   box-shadow: var(--pane-edge);
 }
 .pane-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 0; }
 .pane pre { padding: 20px 24px 6px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pane code::before { content: '> '; color: var(--phosphor); font-weight: 700; }
-.pane [role='tabpanel'] p { padding: 0 24px 20px; font-size: 13px; color: var(--ink-faint); }
+.pane [role='tabpanel'] p { padding: 0 24px 20px; font-size: 13px; color: color-mix(in srgb, var(--ink-soft) 80%, var(--ink-faint)); }
 .pane p a { white-space: nowrap; text-decoration-thickness: 1px; }
 .pane p a:hover { color: var(--ink); }
 #copy svg { width: 15px; height: 15px; }
@@ -161,6 +170,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10
   .bar nav { gap: 4px; }
   .hero { padding-block: 32px 36px; }
   .hero-text img { width: 104px; }
+  #field { height: 900px; }
   .pane pre { padding: 16px 18px 6px; font-size: 14px; }
   .pane [role='tabpanel'] p { padding-inline: 18px; }
   .features dl, .related ul { grid-template-columns: 1fr; gap: 22px; }
