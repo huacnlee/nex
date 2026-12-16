@@ -1,8 +1,7 @@
 export type Language = 'en' | 'zh-CN';
 
 const en = {
-  title: 'Close the window. Your programs keep running.',
-  heading: ['Close the window.', 'Your programs keep running.'],
+  title: 'An open-source clone of Rex',
   description: 'Nex is an open-source terminal for macOS and Windows: sessions, tabs and splits that outlive the window, a command palette, and Ghostty’s terminal engine inside.',
   intro: ['Nex is an open-source clone of Rex, built to try out what ', ' can do.'],
   skip: 'Skip to content', nav: 'Site', sponsor: 'Sponsor me', language: 'Language', theme: 'Dark mode',
@@ -15,9 +14,6 @@ const en = {
   },
   sponsorText: 'If Nex is useful to you, please sponsor me.', sponsorButton: 'Sponsor on GitHub',
   screenshot: 'Nex with its sessions and tabs in the sidebar, and one tab split into panes: a coding agent at work beside the app it is building',
-  paletteTitle: 'Every action is a few letters away',
-  paletteBody: 'The Command Palette finds an action by its name or an abbreviation, so splr is Split Pane Right, and shows its shortcut. Its pages rename a tab or a session, go to a directory, insert a path, change the theme and move a pane to another tab.',
-  paletteAlt: 'The Command Palette filtered to the split actions, each with its shortcut',
   featuresTitle: 'What it does',
   features: [
     ['Splits', 'Split right, left, down, up or best fit. Drag to resize, balance, zoom, swap panes, or move one to another tab.'],
@@ -55,8 +51,7 @@ const en = {
 };
 
 const zh: typeof en = {
-  title: '关掉窗口，程序照样在跑。',
-  heading: ['关掉窗口，', '程序照样在跑。'],
+  title: 'Rex 的开源克隆版本',
   description: 'Nex 是 macOS 与 Windows 上的开源终端：会话、标签页和分屏不随窗口关闭而结束，带命令面板，内置 Ghostty 的终端引擎。',
   intro: ['Nex 是一个 Rex 的开源克隆版本，用于实验 ', ' 的能力。'],
   skip: '跳到正文', nav: '站点', sponsor: '赞助我', language: '语言', theme: '深色模式',
@@ -69,9 +64,6 @@ const zh: typeof en = {
   },
   sponsorText: '如果 Nex 对你有用，欢迎赞助我。', sponsorButton: '在 GitHub 上赞助',
   screenshot: 'Nex 的侧栏列出会话与标签页，当前标签页分成几个面板：编码代理在工作，旁边是它正在构建的应用',
-  paletteTitle: '敲几个字母，就能找到任何操作',
-  paletteBody: '命令面板按名称或缩写查找操作，例如 splr 就是 Split Pane Right，并显示它的快捷键。子页面可以重命名标签页或会话、跳转目录、插入路径、切换主题，或者把面板移到其他标签页。',
-  paletteAlt: '命令面板筛选出分屏操作，并列出各自的快捷键',
   featuresTitle: '功能',
   features: [
     ['分屏', '向右、左、下、上或自动分屏。可以拖动调整大小、平均分配、放大、交换面板，或移到其他标签页。'],

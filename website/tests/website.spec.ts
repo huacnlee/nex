@@ -9,12 +9,12 @@ test('both languages load without errors, link to each other and name their own 
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
   await page.goto('./');
-  await expect(page.locator('h1')).toContainText('Your programs keep running.');
+  await expect(page.locator('.hero-text p')).toHaveText('Nex is an open-source clone of Rex, built to try out what NSH can do.');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${site}/`);
   expect((await page.request.get('/nex/og.png')).ok()).toBe(true);
   await page.getByRole('link', { name: '中文' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
-  await expect(page.locator('h1')).toContainText('程序照样在跑。');
+  await expect(page.locator('.hero-text p')).toHaveText('Nex 是一个 Rex 的开源克隆版本，用于实验 NSH 的能力。');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${site}/zh-CN/`);
   expect(errors).toEqual([]);
 });

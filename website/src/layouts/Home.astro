@@ -28,7 +28,7 @@ const related = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Nex: {t.title}</title>
     <meta name="description" content={t.description} />
-    <meta name="theme-color" content="#DDDFD9" />
+    <meta name="theme-color" content="#FFFFFF" />
     <link rel="canonical" href={absolute(language === 'en' ? '' : 'zh-CN/')} />
     <link rel="alternate" hreflang="en" href={absolute('')} />
     <link rel="alternate" hreflang="zh-CN" href={absolute('zh-CN/')} />
@@ -50,10 +50,8 @@ const related = [
   <body>
     <a class="skip" href="#main">{t.skip}</a>
 
-    <main id="main">
-      <div class="stage">
-        <canvas id="matrix" aria-hidden="true"></canvas>
-        <header class="bar">
+        <canvas id="field" aria-hidden="true"></canvas>
+    <header class="shell bar">
           <a class="brand" href={asset(language === 'en' ? '' : 'zh-CN/')}><img src={asset('icon.png')} width="32" height="32" alt="" />Nex</a>
           <nav aria-label={t.nav}>
             <a class="pill" href={sponsorUrl} target="_blank" rel="noopener">{t.sponsor}</a>
@@ -65,13 +63,15 @@ const related = [
             <button id="theme-toggle" class="icon-control" type="button" aria-label={t.theme} title={t.theme} aria-pressed="false"><svg class="moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg><svg class="sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg></button>
           </nav>
         </header>
+
+    <main id="main">
         <section class="hero" id="install" aria-labelledby="title">
-          <div class="hero-text">
+          <div class="shell hero-text">
             <img src={asset('icon.png')} width="136" height="136" alt="" />
-            <h1 id="title">{t.heading.map(line => <span>{line}</span>)}</h1>
+            <h1 id="title">Nex</h1>
             <p>{t.intro[0]}<a href="https://nsh.dev">NSH</a>{t.intro[1]}</p>
           </div>
-          <div class="pane">
+          <div class="shell pane">
             <div class="pane-bar">
               <div class="segmented" role="tablist" aria-label={t.install}>
                 {panels.map(({ id, label }, i) => <button type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{label}</button>)}
@@ -87,13 +87,7 @@ const related = [
             <p id="copy-status" class="sr-only" role="status"></p>
           </div>
         </section>
-        <figure class="shot"><img src={asset('screenshot.webp')} width="2560" height="1600" decoding="async" alt={t.screenshot} /></figure>
-      </div>
-
-      <section class="shell palette" aria-labelledby="palette-title">
-        <div><h2 id="palette-title">{t.paletteTitle}</h2><p>{t.paletteBody}</p></div>
-        <div class="shot"><img src={asset('screenshot-palette.webp')} width="1044" height="720" loading="lazy" decoding="async" alt={t.paletteAlt} /></div>
-      </section>
+        <figure class="shell shot"><img src={asset('screenshot.webp')} width="2560" height="1600" decoding="async" alt={t.screenshot} /></figure>
 
       <section class="shell features" aria-labelledby="features-title">
         <h2 id="features-title">{t.featuresTitle}</h2>
@@ -108,7 +102,7 @@ const related = [
         </table></div>
       </section>
 
-      <aside class="shell sponsor"><p>{t.sponsorText}</p><a class="pill solid" href={sponsorUrl} target="_blank" rel="noopener">{t.sponsorButton}</a></aside>
+      <aside class="shell sponsor"><p>{t.sponsorText}</p><a class="pill" href={sponsorUrl} target="_blank" rel="noopener">{t.sponsorButton}</a></aside>
 
       <section class="shell related" aria-labelledby="related-title">
         <h2 id="related-title">{t.related}</h2>
@@ -119,11 +113,11 @@ const related = [
     <footer class="shell"><p>{t.footer}</p><p>{t.built} <a href="https://nsh.dev">Native Shell</a> {t.and} <a href="https://ghostty.org">libghostty</a></p></footer>
 
     <script>
-      import { startMatrix } from '../lib/matrix';
+      import { startHalftone } from '../lib/halftone';
       const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
       const root = document.documentElement;
 
-      startMatrix(byId<HTMLCanvasElement>('matrix'), document.querySelector('.hero-text')!, matchMedia('(prefers-reduced-motion: reduce)').matches);
+      startHalftone(byId<HTMLCanvasElement>('field'), document.querySelector('.hero-text')!, matchMedia('(prefers-reduced-motion: reduce)').matches);
 
       // Theme.
       const themeToggle = byId<HTMLButtonElement>('theme-toggle');
@@ -132,7 +126,7 @@ const related = [
       const applyTheme = (value: boolean) => {
         root.dataset.theme = value ? 'dark' : 'light';
         themeToggle.setAttribute('aria-pressed', String(value));
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value ? '#252724' : '#DDDFD9');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value ? '#16181A' : '#FFFFFF');
       };
       applyTheme(root.dataset.theme === 'dark');
       themeToggle.addEventListener('click', () => {
