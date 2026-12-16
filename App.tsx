@@ -13,6 +13,7 @@ import { commands, keysOf, setFullScreenToggle, setNoticeDismiss } from "./src/s
 import { startNotifications } from "./src/state/notify";
 import { startUpdates } from "./src/state/updates";
 import { loadSettings, settings } from "./src/state/settings";
+import { demoMode, startDemo } from "./src/state/demo";
 import { toasts } from "./src/state/toasts";
 import { mainWindow, overlay, ownWindowControls, windowFocused } from "./src/state/ui";
 import { color, glassGround, glassOn, windowMaterial } from "./src/ui";
@@ -27,9 +28,13 @@ import { paneDragEnd, paneDragMove } from "./src/state/paneDrag";
  * own: the layout must not follow every setting (`settings()` is a new
  * object each time one changes), or any change would rebuild the
  * workspace, its terminals and the onboarding's step with it. */
-const layoutMode = computed<"left" | "right" | "above" | "below">(() =>
-  sidebarOpen() ? sidebarSide() : settings().toolbarLayout === "below" ? "below" : "above",
-);
+const layoutMode = computed<"left" | "right" | "above" | "below">(() => {
+  const l = settings().toolbarLayout;
+  // Compact keeps a hidden sidebar's layout: the panes take the window, no
+  // tab bar comes in its place (the keys switch tabs).
+  if (sidebarOpen() || ((l === "left" || l === "right") && settings().paneStyle === "compact")) return sidebarSide();
+  return l === "below" ? "below" : "above";
+});
 
 /** macOS: how far the first pane's header keeps clear of the traffic
  * lights when it is the window's top left corner (Right and Below). */
@@ -108,6 +113,8 @@ function Workspace() {
       // arrives the model is empty, and a new server starts one of its own.
       if (st.state !== "connected" || !received) return;
       if (all.length === 0) {
+        // Demo mode lays out sessions of its own.
+        if (demoMode) return;
         // One at a time: the request answers before the model shows the new
         // session, so `creating` holds until a session is there (or the
         // request failed), or a second one would start.
@@ -150,8 +157,12 @@ function Workspace() {
             style={compactPanes() ? undefined : layoutMode() === "right" ? { paddingTop: 8, paddingLeft: 8, paddingBottom: 8 } : { paddingTop: 8, paddingRight: 8, paddingBottom: 8 }}
           >
             {/* On the right, the window's buttons are the sidebar's, and on
-                macOS the traffic lights sit over the first pane's header. */}
-            <PaneArea windowControls={layoutMode() === "left" && ownWindowControls} leadingInset={layoutMode() === "right" ? trafficLightsInset : 0} />
+                macOS the traffic lights sit over the first pane's header;
+                with the sidebar hidden (Compact), both are the panes'. */}
+            <PaneArea
+              windowControls={(layoutMode() === "left" || !sidebarOpen()) && ownWindowControls}
+              leadingInset={layoutMode() === "right" || !sidebarOpen() ? trafficLightsInset : 0}
+            />
             <Onboarding />
           </View>
         </View>
@@ -208,6 +219,7 @@ function App() {
   bindShortcuts();
   startNotifications(showPane);
   startRex();
+  startDemo();
   startShellSync();
   startUpdates();
   // Full screen and back to the mode it had (maximized or not).
