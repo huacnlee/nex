@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Ctrl+Alt+I and Ctrl+Alt+M reach the program on macOS; before they sent nothing.
 - Nex has its own icon: a green pixel prompt and cursor on a dark screen in a gray case, in the taskbar, the Dock, Settings ▸
   General and the first launch. Settings ▸ General ▸ App Icon picks one of ten colorways.
 - A light theme tints the window in its own hue, a step darker than the panes, instead of a grey: an inactive

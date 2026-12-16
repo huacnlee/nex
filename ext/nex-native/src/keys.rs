@@ -146,6 +146,9 @@ pub fn encode(encoder: &mut key::Encoder, term: &Terminal, b: &Binding) -> Vec<u
         };
     }
     encoder.set_options_from_terminal(term);
+    // That turns Option back into a compose key on macOS, which sends nothing
+    // here: what is bound with Alt means Alt (composing strokes aren't bound).
+    encoder.set_macos_option_as_alt(key::OptionAsAlt::True);
     let Ok(mut ev) = key::Event::new() else { return Vec::new() };
     ev.set_action(Action::Press).set_key(b.key).set_mods(b.mods);
     if let Some(c) = b.codepoint {
