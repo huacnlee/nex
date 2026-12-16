@@ -17,7 +17,7 @@ import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
 import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalRef, unregisterTerminal, windowFocused, windowMaximized } from "../state/ui";
-import { ActivityWord, color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls } from "../ui";
+import { ActivityWord, AppMark, color, colorTransition, duration, motion, popTransition, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls, paneGlassEdge } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
 import { paneTitle, paneTitleParts } from "./titles";
@@ -75,6 +75,9 @@ function PaneCard(props: {
   h: number;
   visible: boolean;
   windowControls?: boolean;
+  /** Points its header keeps clear at the start (macOS's traffic lights
+   * over the window's top left pane); it keeps its header then. */
+  leadingInset?: number;
   /** A press on the header that may become a drag (docking the pane). */
   onDragStart?: (pane: number, title: string, at: { x: number; y: number }) => void;
   /** The header's drag ended at `at` (page points): drop the pane there. */
@@ -96,7 +99,7 @@ function PaneCard(props: {
   const hovered = () => overTerminal() || overPane();
   const headerShown = () => {
     // The pane holding the window's buttons keeps its header.
-    if (props.windowControls) return true;
+    if (props.windowControls || (props.leadingInset ?? 0) > 0) return true;
     const b = settings().paneHeaderBehavior;
     if (b === "hidden") return false;
     // Rex: the focused pane keeps its header; the others show it on hover.
@@ -131,14 +134,20 @@ function PaneCard(props: {
     return t;
   };
   const activity = () => info()?.activity ?? "Idle";
+  const paneGround = () => {
+    const bg = paneTheme().background;
+    return windowFocused() ? translucent(bg, darkGround(bg) ? glassAlpha.pane : glassAlpha.paneLight) : bg;
+  };
+  /** Ringed as the active pane (Settings ▸ Interface ▸ Panes). */
+  const lit = () => focused() && multi() && settings().highlightActiveEdges;
   const lineHeight = () => BASE_LINE * (1 + settings().lineHeight / 100);
 
   return (
     <View
       testID={`pane-${props.id}`}
-      class={`absolute overflow-hidden ${glassOn() ? "" : "bg-pane"} ${compact() ? "" : "rounded-(--radius-pane) border"} ${
-        focused() && multi() && settings().highlightActiveEdges ? "border-ring" : glassOn() ? "border-glass-rim" : "border-pane-border"
-      }`}
+      class={`absolute overflow-hidden ${glassOn() ? "" : "bg-pane"} ${
+        compact() ? "" : `rounded-(--radius-pane) ${glassOn() ? "p-px" : "border"}`
+      } ${lit() ? "border-ring" : "border-pane-border"}`}
       style={{
         left: props.x,
         top: props.y,
@@ -146,13 +155,12 @@ function PaneCard(props: {
         height: props.h,
         display: props.visible ? "flex" : "none",
         flexDirection: "column",
-        // Glass: the terminal's ground, see-through, over the window's
-        // material; the terminal itself draws no ground of its own.
-        backgroundColor: glassOn() ? translucent(paneTheme().background, glassAlpha.pane) : undefined,
-        // Rex: a pane is a slab under the glass, its top edge catching light.
+        // Glass: the terminal's ground, see-through over the window's
+        // material while the window is active; the terminal itself draws no ground of its own.
+        backgroundColor: glassOn() ? paneGround() : undefined,
+        // Its edge is light and shade, not a border (see `paneGlassEdge`).
         // (Compact: none; the hairlines between panes are the gaps.)
-        borderTopColor:
-          glassOn() && !compact() && !(focused() && multi() && settings().highlightActiveEdges) ? color("glass-highlight") : undefined,
+        boxShadow: glassOn() && !compact() ? (lit() ? `inset 0 0 0 1px ${color("ring")}` : paneGlassEdge()) : undefined,
       }}
       onMouseEnter={() => {
         overPane.set(true);
@@ -167,7 +175,11 @@ function PaneCard(props: {
       {headerShown() ? (
         <View
           class={`flex-row items-center pl-3 gap-1.5 ${props.windowControls ? "" : "pr-1.5"}`}
-          style={{ height: HEADER, opacity: !focused() && multi() && settings().fadeInactive.startsWith("surface") ? 0.75 : 1 }}
+          style={{
+            height: HEADER,
+            paddingLeft: 12 + (props.leadingInset ?? 0),
+            opacity: !focused() && multi() && settings().fadeInactive.startsWith("surface") ? 0.75 : 1,
+          }}
           testID="pane-header"
           onPress={() => A.focusPane(props.id)}
           onPressDown={(e: any) => {
@@ -313,7 +325,7 @@ function Divider(props: { d: DividerRect; onDragStart: (d: DividerRect, at: numb
   );
 }
 
-export function PaneArea(props: { windowControls: boolean }) {
+export function PaneArea(props: { windowControls: boolean; leadingInset?: number }) {
   const size = signal({ w: 0, h: 0 });
   const drag = signal<{ d: DividerRect; start: number; shares: number[] } | null>(null);
   // Docking: a pane dragged by its header onto another pane's edge (beside
@@ -458,6 +470,8 @@ export function PaneArea(props: { windowControls: boolean }) {
               // The pane at the top right holds the window's buttons in its
               // header (the sidebar layout, off macOS).
               windowControls={props.windowControls && (z() ? true : (r()?.y ?? 1) === 0 && (r()?.x ?? 0) + (r()?.w ?? 0) >= size().w - 1)}
+              // The pane at the top left keeps clear of macOS's traffic lights.
+              leadingInset={(props.leadingInset ?? 0) > 0 && (z() || ((r()?.y ?? 1) === 0 && (r()?.x ?? 1) === 0)) ? props.leadingInset : 0}
             />
           );
         }}
@@ -484,12 +498,34 @@ export function PaneArea(props: { windowControls: boolean }) {
   );
 }
 
-/** While the first session starts: over the whole window, in its middle. */
+/** While the first session starts: over the whole window, in its middle.
+ * Nex's mark breathing, its name, and three dots stepping in turn; it rises
+ * in as it comes. */
 export function EmptyState() {
+  const shown = signal(false);
+  setTimeout(() => shown.set(true), 16);
   return (
-    <View class="absolute inset-0 items-center justify-center gap-2" style={{ pointerEvents: "none" }}>
-      <Text class="text-[15px] font-bold text-foreground">Nex</Text>
-      <Text class="text-[13px] text-fg-muted">Starting a shell…</Text>
+    <View class="absolute inset-0 items-center justify-center" style={{ pointerEvents: "none" }}>
+      <View
+        class="items-center gap-3"
+        style={{ ...popTransition(), opacity: shown() ? 1 : 0, transform: shown() ? "scale(1)" : "scale(0.94)" }}
+      >
+        <View style={{ animationName: "pulse", animationDuration: "2.4s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite" }}>
+          <AppMark size={56} />
+        </View>
+        <View class="items-center gap-1">
+          <Text class="text-[15px] font-bold text-foreground">Nex</Text>
+          <Text class="text-[13px] text-fg-muted">Starting a shell…</Text>
+        </View>
+        <View class="flex-row gap-1.5 mt-1">
+          {[0, 1, 2].map((i) => (
+            <View
+              class="w-1.5 h-1.5 rounded-full bg-fg-muted"
+              style={{ animationName: "bounce", animationDuration: "1s", animationDelay: `${i * 160}ms`, animationIterationCount: "infinite" }}
+            />
+          ))}
+        </View>
+      </View>
     </View>
   );
 }

@@ -29,18 +29,23 @@ export const glassAlpha = {
    * glass, the panes told apart by the theme's step and their hairline. */
   ground: mac ? 0.8 : 0.84,
   /** A pane's terminal ground: the material glowing through, calm under
-   * the text. */
-  pane: mac ? 0.96 : 0.76,
+   * the text. It lies over the ground's wash, so the two multiply: at 0.96
+   * under 1% of what is behind came through and the pane read as opaque. */
+  pane: 0.76,
+  /** The same in a light theme on macOS: white covers more than black does,
+   * so at the dark's opacity the panes are sheets of paper, not glass. */
+  paneLight: mac ? 0.6 : 0.76,
   /** Popovers over glass. Off macOS there is no blur to lean on (see
-   * `frosted`), so they keep nearly all of their colour. */
-  panel: mac ? 0.72 : 1,
+   * `frosted`), so they keep nearly all of their colour. On macOS the wash
+   * lies over the glass's own, which is near white in a light theme: more
+   * than half and the panel reads as opaque, much less and what is behind
+   * drowns the shortcuts' grey. */
+  panel: mac ? 0.5 : 1,
   /** Popovers in Classic. */
   panelClassic: mac ? 0.97 : 1,
   /** Dialogs, over terminals that recede behind them. */
-  dialog: mac ? 0.72 : 0.92,
+  dialog: mac ? 0.5 : 0.92,
   dialogClassic: 0.92,
-  /** The selected tab: a lighter pill inside the tab strip's glass. */
-  tab: 0.55,
 } as const;
 
 /** `#rrggbb` (or `#rrggbbaa`) at opacity `a`; other forms come back as they are. */
@@ -61,8 +66,11 @@ export function windowMaterial(): { transparent: boolean; backdrop: "none" | "po
 }
 
 /** The style of the window's ground under Glass: Liquid Glass tinted with
- * the chrome on macOS, a wash of the chrome over Acrylic on Windows. */
-export function glassGround(chrome: string) {
+ * the chrome on macOS, a wash of the chrome over Acrylic on Windows. A
+ * window that is not `active` is opaque: the system drops most of the
+ * glass's tint then, which leaves a murky grey no text reads well on. */
+export function glassGround(chrome: string, active: boolean) {
+  if (!active) return { backgroundColor: chrome };
   if (mac) {
     return {
       glassEffect: "regular" as const,
@@ -114,8 +122,10 @@ export function secondaryWindowMaterial(): { transparent: boolean; backdrop: "no
 }
 
 /** The ground of a surface of a secondary window under Glass: the
- * material shows through a wash of `fill` (Liquid Glass on macOS). */
-export function glassSurface(fill: string, alpha: number) {
+ * material shows through a wash of `fill` (Liquid Glass on macOS); opaque
+ * while the window is not `active`, as `glassGround`. */
+export function glassSurface(fill: string, alpha: number, active: boolean) {
+  if (!active) return { backgroundColor: fill };
   if (mac) return { glassEffect: "regular" as const, glassTintColor: translucent(fill, alpha), backgroundColor: "transparent" };
   return { backgroundColor: translucent(fill, alpha) };
 }

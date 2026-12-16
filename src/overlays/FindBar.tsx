@@ -37,8 +37,8 @@ export function FindBar(props: { pane: number }) {
       style={{ top: 32 + 10, width: 300, height: 38, boxShadow: glassOn() ? shadow.glass : shadow.toast }}
     >
       <View
-        class={`flex-1 flex-row items-center rounded-full border pl-3 pr-1.5 gap-1 ${glassOn() ? "border-glass-rim" : "border-panel-border"}`}
-        style={{ ...frosted(color("panel")), borderTopColor: color(glassOn() ? "glass-highlight" : "panel-border") }}
+        class={`flex-1 flex-row items-center rounded-full pl-3 pr-1.5 gap-1 ${glassOn() ? "" : "border border-panel-border"}`}
+        style={frosted(color("panel"))}
       >
         <Input
           testID="find-input"

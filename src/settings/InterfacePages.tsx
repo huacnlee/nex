@@ -1,7 +1,7 @@
 // Settings ▸ Interface, and its Tabs and Panes pages.
 
 import { View } from "nsh";
-import { setSetting, settings, type CloseConfirm, type ColorScheme, type FadeInactive, type InterfaceStyle, type PaneStyle, type ToastPosition, type Visibility } from "../state/settings";
+import { setSetting, settings, type CloseConfirm, type ColorScheme, type FadeInactive, type InterfaceStyle, type PaneStyle, type ToastPosition, type ToolbarLayout, type Visibility } from "../state/settings";
 import { Caption, Card, DisclosureRow, InterfaceStyleArt, PopupSelect, Row, SchemeArt, Section, Segmented, ShellTile, Stepper, Switch, Tile, Value } from "../ui";
 import { goTo } from "./SettingsWindow";
 
@@ -64,7 +64,29 @@ export function InterfacePage() {
       </Section>
       <Section title="Toolbar">
         <Card>
-          <Row first label="Toolbar behavior" control={<PopupSelect label="Toolbar behavior" value={s().toolbarBehavior} options={VISIBILITY.filter((v) => v.value !== "showOnHover")} onChange={(v) => setSetting("toolbarBehavior", v)} />} />
+          <Row
+            first
+            label="Toolbar layout"
+            control={
+              <Segmented
+                label="Toolbar layout"
+                testID="toolbar-layout"
+                value={s().toolbarLayout}
+                options={[
+                  { value: "above" as ToolbarLayout, label: "Above", icon: "layoutAbove" },
+                  { value: "left" as ToolbarLayout, label: "Left", icon: "layoutLeft" },
+                  { value: "right" as ToolbarLayout, label: "Right", icon: "layoutRight" },
+                  { value: "below" as ToolbarLayout, label: "Below", icon: "layoutBelow" },
+                ]}
+                onChange={(v) => {
+                  setSetting("toolbarLayout", v);
+                  // A sidebar layout shows the sidebar.
+                  if (v === "left" || v === "right") setSetting("sidebarVisible", true);
+                }}
+              />
+            }
+          />
+          <Row label="Toolbar behavior" control={<PopupSelect label="Toolbar behavior" value={s().toolbarBehavior} options={VISIBILITY.filter((v) => v.value !== "showOnHover")} onChange={(v) => setSetting("toolbarBehavior", v)} />} />
           <DisclosureRow label="Customize tabs" onPress={() => goTo("tabs")} testID="customize-tabs" />
         </Card>
       </Section>
