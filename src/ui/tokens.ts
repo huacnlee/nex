@@ -118,27 +118,57 @@ export function popTransition() {
 /** Shadows: soft, layered, never a dark halo. A tight contact shadow sets
  * the edge, a wide ambient one lifts the surface; under glass they are
  * lighter still, so the glass edge does the separating. */
-/** Rex's selected row (the sidebar's lit tab, Settings' page): a pill of
- * glass over whatever is under it. A wash of light, lighter toward its foot;
- * a fine rim, brightest along the bottom edge where the glass catches the
- * light; a soft lift. White washes in the dark, so it suits a plain ground
- * and the window's material alike; in the light, a white pill on a hairline. */
+/** Rex's selected tab (the sidebar's and the toolbar's, Settings' page): a
+ * pill of glass over whatever is under it, as measured on Rex's own (dark:
+ * an 11% wash, a rim of light along the top and the bottom alike, next to
+ * none at the ends, where a fine dark line draws the edge; no lift). The rim
+ * is inner shadow, not border: it follows the curve and thins out towards
+ * the ends by itself, where two border colours would meet in a seam. */
 export function selectedGlass() {
   return appearance() === "dark"
     ? {
-        backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.13) 75%, rgba(255,255,255,0.16) 100%)",
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.09)",
-        borderBottomColor: "rgba(255,255,255,0.24)",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.22), 0 2px 8px rgba(0,0,0,0.12)",
+        backgroundColor: "rgba(255,255,255,0.11)",
+        boxShadow: [
+          "inset 0 1px 0 rgba(255,255,255,0.24)",
+          "inset 0 -1px 0 rgba(255,255,255,0.24)",
+          "inset 0 6px 5px -5px rgba(255,255,255,0.1)",
+          "inset 0 -6px 5px -5px rgba(255,255,255,0.1)",
+          "0.5px 0 0 rgba(0,0,0,0.45)",
+          "-0.5px 0 0 rgba(0,0,0,0.45)",
+        ].join(", "),
       }
     : {
-        backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.78) 100%)",
-        borderWidth: 1,
-        borderColor: "rgba(0,0,0,0.07)",
-        borderTopColor: "rgba(255,255,255,0.9)",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.05)",
+        backgroundColor: "rgba(255,255,255,0.42)",
+        boxShadow: [
+          "inset 0 1px 0 rgba(255,255,255,0.75)",
+          "inset 0 -1px 0 rgba(255,255,255,0.75)",
+          "inset 0 6px 5px -5px rgba(255,255,255,0.4)",
+          "inset 0 -6px 5px -5px rgba(255,255,255,0.4)",
+          "0.5px 0 0 rgba(0,0,0,0.16)",
+          "-0.5px 0 0 rgba(0,0,0,0.16)",
+        ].join(", "),
       };
+}
+
+/** A pane's edge under glass, as Rex's: a slab whose top and bottom catch
+ * the light, its sides hardly, set off from the window by a fine dark line. */
+export function paneGlassEdge(): string {
+  return (
+    appearance() === "dark"
+      ? [
+          "inset 0 1px 0 rgba(255,255,255,0.1)",
+          "inset 0 -1px 0 rgba(255,255,255,0.14)",
+          "inset 0 0 0 1px rgba(255,255,255,0.04)",
+          "inset 0 8px 8px -8px rgba(255,255,255,0.09)",
+          "inset 0 -8px 8px -8px rgba(255,255,255,0.12)",
+          "0 0 0 1px rgba(0,0,0,0.4)",
+        ]
+      : [
+          "inset 0 1px 0 rgba(255,255,255,0.45)",
+          "inset 0 -1px 0 rgba(255,255,255,0.45)",
+          "0 0 0 0.5px rgba(0,0,0,0.12)",
+        ]
+  ).join(", ");
 }
 
 export const shadow = {
@@ -146,7 +176,8 @@ export const shadow = {
   /** Dialogs: lifted a little higher than popovers. */
   dialog: "0 0 1px rgba(0,0,0,0.3), 0 6px 14px rgba(0,0,0,0.14), 0 22px 56px rgba(0,0,0,0.26)",
   toast: "0 0 1px rgba(0,0,0,0.24), 0 3px 8px rgba(0,0,0,0.12), 0 10px 28px rgba(0,0,0,0.18)",
-  /** Under glass: soft, so the glass edge does the separating. */
-  glass: "0 0 1px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.1), 0 16px 40px rgba(0,0,0,0.16)",
+  /** Under glass: the panel's one edge (a hairline, no border beside it) and
+   * one faint lift; more shows through the glass as dirt. */
+  glass: "0 0 0 0.5px rgba(0,0,0,0.16), 0 6px 20px rgba(0,0,0,0.1)",
   knob: "0 1px 2px rgba(0,0,0,0.3), 0 0 1px rgba(0,0,0,0.2)",
 } as const;

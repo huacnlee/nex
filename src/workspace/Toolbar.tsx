@@ -18,7 +18,7 @@ import { requestCloseTab } from "../state/closing";
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
-import { color, colorTransition, glassAlpha, glassControl, glassOn, translucent, Icon, IconButton, ProgressBar, ShellTile, StatusDot, shortcutLabel, WindowControls } from "../ui";
+import { color, colorTransition, glassOn, selectedGlass, translucent, Icon, IconButton, ProgressBar, ShellTile, StatusDot, shortcutLabel, WindowControls } from "../ui";
 import { tabActivity, tabBell, tabProgress, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 import { setSidebarVisible } from "./Sidebar";
@@ -114,7 +114,7 @@ function TabPill(props: { tab: TabInfo; index: number }) {
       class={`h-[30px] flex-row items-center overflow-hidden rounded-full pl-[6px] pr-[4px] gap-2.5 border ${
         active()
           ? glassOn()
-            ? "border-glass-rim"
+            ? ""
             : "bg-tab border-tab-border"
           : `border-transparent ${glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover"}`
       } ${fill() ? "flex-1 min-w-[120px] max-w-[320px]" : "w-[240px]"}`}
@@ -122,8 +122,8 @@ function TabPill(props: { tab: TabInfo; index: number }) {
         flexShrink: 1,
         minWidth: 44,
         ...colorTransition(),
-        ...(active() && glassOn() ? { backgroundColor: translucent(color("tab"), glassAlpha.tab) } : {}),
-        ...(dropLit() ? dropLitStyle() : {}),
+        // The glass draws its own edge: the border's point goes to the padding.
+        ...(dropLit() ? dropLitStyle() : active() && glassOn() ? { ...selectedGlass(), borderWidth: 0, paddingLeft: 7, paddingRight: 5 } : {}),
       }}
       onMouseEnter={() => hovered.set(true)}
       onMouseLeave={() => hovered.set(false)}
@@ -166,8 +166,8 @@ export function Toolbar() {
     <TitleBar class={`h-[46px] ${hidden() ? "hidden" : ""}`}>
       <View class="flex-1 h-full flex-row items-center gap-2.5" style={{ paddingLeft: mac ? 6 : 10, paddingRight: ownWindowControls ? 0 : 8 }}>
         <SessionPill />
-        {/* Under glass, Rex holds every tab in one glass capsule; the selected
-            tab is a lighter pill inside it rather than a glass of its own. */}
+        {/* Under glass the selected tab is the one pill of glass, as in the
+            sidebar; the strip has none of its own, or the two rims would nest. */}
         {/* The bar's free space: a pane dragged here becomes a tab. */}
         <View
           ref={(r: any) => (barEl = r)}
@@ -176,8 +176,8 @@ export function Toolbar() {
         >
           <View
             testID="tab-strip"
-            class={`flex-row items-center gap-1.5 overflow-hidden ${glassOn() ? "rounded-full p-[3px]" : ""}`}
-            style={{ flexShrink: 1, ...(glassOn() ? (mac ? glassControl(false) : { backgroundColor: translucent(color("tab"), 0.3) }) : {}) }}
+            class={`flex-row items-center gap-1.5 overflow-hidden ${glassOn() ? "p-[3px]" : ""}`}
+            style={{ flexShrink: 1 }}
           >
             <Each of={tabs()} key={(t) => t.id}>
               {(tab, i) => <TabPill tab={tab()} index={i()} />}
