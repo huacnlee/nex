@@ -187,3 +187,22 @@ fn the_chosen_shell_starts_new_panes() {
     let id = a.request(Request::NewTab { session: sid, cwd: None, after: None, command: None });
     let Reply::Tab(..) = reply(&rx, id) else { panic!() };
 }
+
+/// macOS starts a program from the Dock with 256 files at most, and a pane
+/// holds three.
+#[cfg(unix)]
+#[test]
+fn a_hundred_panes_fit_in_the_files_a_desktop_app_starts_with() {
+    let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) };
+    limit.rlim_cur = 256;
+    assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) }, 0);
+    let h = server();
+    let (a, rx) = connect(&h);
+    for n in 1..=100 {
+        let id = a.request(Request::CreateSession { name: None, cwd: None, command: None });
+        let r = reply(&rx, id);
+        assert!(matches!(r, Reply::Session(..)), "pane {n}: {r:?}");
+    }
+    h.shutdown();
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On macOS, more than about eighty panes can be open at once; new ones failed with "dup of fd 253 failed".
+
 ## 0.1.1
 
 - In-app notices are glass, as the panes are: what is behind shows through, and their edge catches the light.

@@ -1157,8 +1157,26 @@ impl ServerHandle {
     }
 }
 
+/// Each pane holds three files, and macOS allows a program started from the
+/// Dock 256: about eighty panes, then no shell starts. Raises what this
+/// process may open; programs in the panes start with the same.
+#[cfg(unix)]
+fn allow_many_files() {
+    const WANTED: libc::rlim_t = 10240;
+    let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) } != 0 || limit.rlim_cur >= WANTED {
+        return;
+    }
+    limit.rlim_cur = WANTED.min(limit.rlim_max);
+    if unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) } != 0 {
+        log::warn!("could not raise the limit of open files: {}", io::Error::last_os_error());
+    }
+}
+
 /// Starts a server on its own threads.
 pub fn start(config: ServerConfig) -> io::Result<ServerHandle> {
+    #[cfg(unix)]
+    allow_many_files();
     let listener = TcpListener::bind(&config.listen)?;
     let address = listener.local_addr()?.to_string();
     let token = config.token.clone().unwrap_or_else(random_token);
