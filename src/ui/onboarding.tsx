@@ -63,7 +63,8 @@ export function CardRule(props: { vertical?: boolean }) {
 }
 
 /** Rex's onboarding capsule: `md` is Continue (30 tall, 15 pt), `lg` the
- * hero action (35 tall, 17 pt). Accent fill with a dark label. */
+ * hero action (35 tall, 17 pt). Neutral, the foreground on the ground: the
+ * one strong shape on the page without competing with the hero's colour. */
 export function StepButton(props: { label: string; onPress: () => void; size?: "md" | "lg"; arrow?: boolean; testID?: string }) {
   const lg = () => props.size === "lg";
   return (
@@ -71,18 +72,18 @@ export function StepButton(props: { label: string; onPress: () => void; size?: "
       testID={props.testID}
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      class={`flex-row items-center justify-center gap-1.5 rounded-full bg-primary hover:opacity-90 active:opacity-80 focus-visible:outline-2 focus-visible:outline-ring ${
+      class={`flex-row items-center justify-center gap-1.5 rounded-full bg-foreground hover:opacity-90 active:opacity-80 focus-visible:outline-2 focus-visible:outline-ring ${
         lg() ? "h-[35px] px-4" : "h-[30px] px-3.5"
       }`}
       style={colorTransition()}
     >
-      <Text class={`${lg() ? "text-[17px]" : "text-[15px]"} font-semibold text-primary-foreground`}>{props.label}</Text>
-      {props.arrow ? <Icon name="arrowRight" size={lg() ? 17 : 15} strokeWidth={2.25} tone="primary-foreground" /> : null}
+      <Text class={`${lg() ? "text-[17px]" : "text-[15px]"} font-semibold text-background`}>{props.label}</Text>
+      {props.arrow ? <Icon name="arrowRight" size={lg() ? 17 : 15} strokeWidth={2.25} tone="background" /> : null}
     </BaseButton>
   );
 }
 
-/** The round Back button beside Continue: a 30 pt tinted circle, an accent arrow. */
+/** The round Back button beside Continue: a 30 pt circle, a neutral arrow. */
 export function BackButton(props: { onPress: () => void; label?: string }) {
   return (
     <BaseButton
@@ -92,7 +93,7 @@ export function BackButton(props: { onPress: () => void; label?: string }) {
       class="w-[30px] h-[30px] rounded-full items-center justify-center bg-toolbar-pressed hover:bg-tab-hover active:bg-segment-track focus-visible:outline-2 focus-visible:outline-ring"
       style={colorTransition()}
     >
-      <Icon name="arrowLeft" size={15} strokeWidth={2.25} tone="link" />
+      <Icon name="arrowLeft" size={15} strokeWidth={2.25} tone="foreground" />
     </BaseButton>
   );
 }

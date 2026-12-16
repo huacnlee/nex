@@ -23,7 +23,7 @@ export type StatusKind = "working" | "blocked" | "error" | "done";
 export type Sound = "attention" | "warning" | "error" | "success" | "ready" | "loading" | "tap";
 export type CloseConfirm = "always" | "ifRunning" | "never";
 export type FontStyle = "regular" | "italic" | "bold" | "boldItalic";
-export type SuperKey = "super" | "alt" | "ctrl+alt";
+export type SuperKey = "super" | "alt";
 export type RenderBoldItalic = "both" | "boldOnly" | "italicOnly" | "neither";
 
 export interface StatusSettings {
@@ -126,7 +126,7 @@ export interface Settings {
    * for panes and tabs, Default's for the rest). */
   keymap: "default" | "omarchy";
   /** What Omarchy's Super means: the Windows / Command key ("super"), or a
-   * stand-in for it ("alt", "ctrl+alt") where the system keeps Super. */
+   * stand-in for it ("alt") where the system keeps Super. */
   superKey: SuperKey;
   // Updates (Settings ▸ General)
   /** Download a new version in the background as soon as it is found. */
@@ -261,6 +261,8 @@ export async function loadSettings(): Promise<void> {
       // Earlier versions had an on/off Omarchy switch.
       if (stored.keymap == null && stored.omarchyShortcuts === false) stored.keymap = "default";
       delete stored.omarchyShortcuts;
+      // Super could once be Ctrl+Alt as well: Alt is the stand-in left.
+      if (stored.superKey === "ctrl+alt") stored.superKey = "alt";
       // Before revision 2 the interface style was not offered: the saved
       // value is the old default, not a choice, so the new default wins.
       if ((stored.revision ?? 1) < 2) delete stored.interfaceStyle;

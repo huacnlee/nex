@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Onboarding: choose the keymap (Default or Omarchy) and Omarchy's Super key, with the shortcuts shown following the
+  choice; the page takes the pane style as it is picked, and its buttons are neutral instead of blue.
 - Shortcuts work on Windows: it starts on the Default keymap (Ctrl+Shift+…), as Windows keeps most Super keys for
   itself; Omarchy's keys now come on top of Default's instead of replacing them. The palette, switcher, activity,
   find bar and dialogs take their keys even while a terminal has the keyboard.
@@ -45,7 +47,7 @@
   or onto its middle to swap them; the drop zone slides between edges as the pointer moves.
 - Omarchy keys follow Omarchy: Super+F full screen, Super+Alt+F zoom, Super+T new tab, Super+N new session, Super+,
   Settings, Super+A select all, Alt+Tab next pane; the Command Palette keeps its own key. Shortcut labels say Super.
-  Settings ▸ Shortcuts can make Super the Windows key, Alt or Ctrl+Alt.
+  Settings ▸ Shortcuts can make Super the Windows key or Alt.
 - Compact panes run to the window's edges with hairlines between them, as Rex's compact layout.
 - The sidebar slides open and closed, and its edge drags it wider or narrower (double-press: back to 260 pt).
 - The selected tab and Settings page are a pill of glass, as Rex's; fields, steppers and the back/forward pill share
