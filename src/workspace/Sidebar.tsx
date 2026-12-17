@@ -20,7 +20,7 @@ import { bindingsOf, commandsById, openSettings } from "../state/commands";
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
-import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, sidebarBevel, translucent, WindowControls, shortcutLabel, ShellTile, StatusDot } from "../ui";
+import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, sidebarBevel, translucent, WindowControls, shortcutLabel, StatusDot, TabIconStack } from "../ui";
 import { tabActivity, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 
@@ -192,10 +192,12 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       }}
       onContextMenu={() => void menu()}
     >
-      <ShellTile size={18} />
+      <TabIconStack tab={props.tab} active={lit()} size={22} />
       <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "font-medium text-foreground" : "text-tab-foreground-inactive"} />
-      {lit() || hovered() ? (
+      {hovered() ? (
         <IconButton testID={`sidebar-tab-close-${props.index}`} variant="pane" icon="close" label={hint("tab.close", "Close Tab")} onPress={() => requestCloseTab(props.tab.id)} />
+      ) : lit() ? (
+        <IconButton testID={`sidebar-tab-more-${props.index}`} variant="pane" icon="dots" label="Tab Menu" onPress={() => void menu()} />
       ) : settings().activityInTabs && activity() !== "Idle" ? (
         <View class="w-6 items-center">
           <StatusDot activity={activity()} />

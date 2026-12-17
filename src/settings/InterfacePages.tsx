@@ -1,8 +1,21 @@
 // Settings ▸ Interface, and its Tabs and Panes pages.
 
 import { View } from "nsh";
-import { setSetting, settings, type CloseConfirm, type ColorScheme, type FadeInactive, type InterfaceStyle, type PaneStyle, type ToastPosition, type ToolbarLayout, type Visibility } from "../state/settings";
-import { Caption, Card, DisclosureRow, InterfaceStyleArt, PopupSelect, Row, SchemeArt, Section, Segmented, ShellTile, Stepper, Switch, Tile, Value } from "../ui";
+import {
+  setSetting,
+  settings,
+  type CloseConfirm,
+  type ColorScheme,
+  type FadeInactive,
+  type InterfaceStyle,
+  type PaneStyle,
+  type ShellIconTheme,
+  type TabIconColor,
+  type ToastPosition,
+  type ToolbarLayout,
+  type Visibility,
+} from "../state/settings";
+import { Caption, Card, DisclosureRow, InterfaceStyleArt, PopupSelect, Row, SchemeArt, Section, Segmented, Stepper, Switch, TabIconStack, Tile, Value } from "../ui";
 import { goTo } from "./SettingsWindow";
 
 const VISIBILITY = [
@@ -169,14 +182,77 @@ export function TabsPage() {
         <Card class="py-2">
           <View class="h-[52px] rounded-[8px] border border-preview-border bg-preview-well flex-row items-center gap-2 px-2 my-1">
             <View class="h-[30px] w-[200px] rounded-full bg-tab border border-tab-border flex-row items-center gap-2 pl-1.5">
-              <ShellTile />
+              <TabIconStack
+                active
+                size={22}
+                panes={[
+                  { name: null, title: "Antigravity", program: "agy" },
+                  { name: null, title: "zsh", program: "zsh" },
+                  { name: null, title: "nvim", program: "nvim" },
+                ]}
+              />
               <Value text="Feature work" />
             </View>
             <View class="h-[30px] w-[200px] rounded-full flex-row items-center gap-2 pl-1.5">
-              <ShellTile />
+              <TabIconStack
+                active={false}
+                size={22}
+                panes={[
+                  { name: null, title: "zsh", program: "zsh" },
+                  { name: null, title: "git", program: "git" },
+                ]}
+              />
               <Value text="Code review" />
             </View>
           </View>
+          <Row
+            first
+            label="Stacked icons per tab"
+            description="How many split pane icons stack in a tab."
+            control={
+              <Segmented
+                label="Stacked icons per tab"
+                value={String(s().tabIconCount)}
+                options={[
+                  { value: "1", label: "1" },
+                  { value: "2", label: "2" },
+                  { value: "3", label: "3" },
+                ]}
+                onChange={(v) => setSetting("tabIconCount", Number(v))}
+              />
+            }
+          />
+          <Row
+            label="Icon color"
+            control={
+              <PopupSelect
+                label="Icon color"
+                value={s().tabIconColor}
+                options={[
+                  { value: "always" as TabIconColor, label: "Always" },
+                  { value: "forActiveTabs" as TabIconColor, label: "For active tabs" },
+                  { value: "forActivePanes" as TabIconColor, label: "For active panes" },
+                  { value: "never" as TabIconColor, label: "Never" },
+                ]}
+                onChange={(v) => setSetting("tabIconColor", v)}
+              />
+            }
+          />
+          <Row
+            label="Shell icon theme"
+            control={
+              <PopupSelect
+                label="Shell icon theme"
+                value={s().shellIconTheme}
+                options={[
+                  { value: "default" as ShellIconTheme, label: "Default" },
+                  { value: "useTheme" as ShellIconTheme, label: "Use theme" },
+                  { value: "useThemeAccent" as ShellIconTheme, label: "Use theme accent" },
+                ]}
+                onChange={(v) => setSetting("shellIconTheme", v)}
+              />
+            }
+          />
           <Row label="Show activity in the sidebar" control={<Switch label="Show activity in the sidebar" checked={s().activityInTabs} onChange={(v) => setSetting("activityInTabs", v)} />} />
         </Card>
       </Section>

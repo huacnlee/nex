@@ -180,6 +180,9 @@ struct Pane {
     /// Each client's declared size, so ownership can move back.
     sizes: HashMap<ClientId, (u16, u16)>,
     command: Vec<String>,
+    /// The initial executable name (shell) spawned for the pane; used as the
+    /// fallback when live foreground process inspection returns nothing.
+    start_program: String,
     start_cwd: String,
     /// When the running shell command started (OSC 133 B/C).
     command_started: Option<Instant>,
@@ -263,6 +266,29 @@ impl State {
         }
     }
 
+    /// Refreshes each pane's `info.program` from the PTY's current foreground
+    /// process group so commands that do not emit OSC titles (e.g. `nsh`,
+    /// `vim`, `cargo`) still surface their live executable name and icon.
+    fn refresh_foreground_programs(&mut self) {
+        let mut changed = false;
+        for p in self.panes.values_mut() {
+            if p.info.exited.is_some() {
+                continue;
+            }
+            let current = foreground_program(p.master.as_ref()).unwrap_or_else(|| p.start_program.clone());
+            if p.info.program != current {
+                p.info.program = current;
+                if p.program_title.is_none() {
+                    p.info.title = p.info.program.clone();
+                }
+                changed = true;
+            }
+        }
+        if changed {
+            self.dirty = true;
+        }
+    }
+
     fn flush_model(&mut self) {
         if !self.dirty {
             return;
@@ -339,7 +365,7 @@ impl State {
             name: None,
             title: program.clone(),
             cwd: cwd.clone(),
-            program,
+            program: program.clone(),
             pid,
             cols,
             rows,
@@ -365,6 +391,7 @@ impl State {
                 last_output: Instant::now(),
                 sizes: HashMap::new(),
                 command,
+                start_program: program,
                 start_cwd: cwd,
                 command_started: None,
             },
@@ -1099,11 +1126,29 @@ fn process_output(
                 broadcast.push(PaneEvent::Activity { activity, message });
             }
             // B ends the prompt: what the person typed runs from here.
-            Osc::CommandStart => p.command_started = Some(Instant::now()),
+            Osc::CommandStart => {
+                p.command_started = Some(Instant::now());
+                let current = foreground_program(p.master.as_ref()).unwrap_or_else(|| p.start_program.clone());
+                if p.info.program != current {
+                    p.info.program = current;
+                    if p.program_title.is_none() {
+                        p.info.title = p.info.program.clone();
+                    }
+                    st.dirty = true;
+                }
+            }
             Osc::CommandEnd(code) => {
                 if let Some(started) = p.command_started.take() {
                     let millis = started.elapsed().as_millis() as u64;
                     broadcast.push(PaneEvent::CommandFinished { code, millis });
+                }
+                let current = foreground_program(p.master.as_ref()).unwrap_or_else(|| p.start_program.clone());
+                if p.info.program != current {
+                    p.info.program = current;
+                    if p.program_title.is_none() {
+                        p.info.title = p.info.program.clone();
+                    }
+                    st.dirty = true;
                 }
             }
             _ => {}
@@ -1170,6 +1215,64 @@ impl ServerHandle {
         }
         self.shutdown();
     }
+}
+
+/// Returns the live executable name of the PTY's foreground process group
+/// (e.g. `nsh`, `nvim`, `claude`, `zsh`) when the platform supports it.
+#[cfg(target_os = "macos")]
+fn foreground_program(master: &(dyn MasterPty + Send)) -> Option<String> {
+    unsafe extern "C" {
+        fn proc_pidpath(pid: libc::c_int, buffer: *mut libc::c_void, buffersize: u32) -> libc::c_int;
+        fn proc_name(pid: libc::c_int, buffer: *mut libc::c_void, buffersize: u32) -> libc::c_int;
+    }
+    let pid = master.process_group_leader()?;
+    if pid <= 0 {
+        return None;
+    }
+    let mut path_buf = [0u8; 4096];
+    // SAFETY: `path_buf` is valid writable memory of `path_buf.len()` bytes; `proc_pidpath` writes a UTF-8 path.
+    let len = unsafe { proc_pidpath(pid, path_buf.as_mut_ptr().cast(), path_buf.len() as u32) };
+    if len > 0 {
+        let slice = &path_buf[..(len as usize).min(path_buf.len())];
+        if let Ok(path_str) = std::str::from_utf8(slice)
+            && let Some(name) = Path::new(path_str).file_name().and_then(|s| s.to_str())
+        {
+            let name = name.trim();
+            if !name.is_empty() {
+                return Some(name.to_owned());
+            }
+        }
+    }
+    let mut name_buf = [0u8; 256];
+    // SAFETY: `name_buf` is valid writable memory of `name_buf.len()` bytes; `proc_name` writes a NUL-terminated name.
+    let nlen = unsafe { proc_name(pid, name_buf.as_mut_ptr().cast(), name_buf.len() as u32) };
+    if nlen > 0 {
+        let slice = &name_buf[..(nlen as usize).min(name_buf.len())];
+        let end = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+        if let Ok(name) = std::str::from_utf8(&slice[..end]) {
+            let name = name.trim();
+            if !name.is_empty() {
+                return Some(name.to_owned());
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn foreground_program(master: &(dyn MasterPty + Send)) -> Option<String> {
+    let pid = master.process_group_leader()?;
+    if pid <= 0 {
+        return None;
+    }
+    let raw = std::fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
+    let name = raw.trim();
+    if name.is_empty() { None } else { Some(name.to_owned()) }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn foreground_program(_master: &(dyn MasterPty + Send)) -> Option<String> {
+    None
 }
 
 /// Each pane holds three files, and macOS allows a program started from the
@@ -1248,10 +1351,15 @@ pub fn start(config: ServerConfig) -> io::Result<ServerHandle> {
         let stop = stop.clone();
         thread::Builder::new().name("nex-model".into()).spawn(move || {
             let mut last_heartbeat = Instant::now();
+            let mut last_proc_poll = Instant::now();
             while !stop.load(Ordering::SeqCst) {
                 thread::sleep(Duration::from_millis(16));
                 let Some(state) = weak.upgrade() else { break };
                 let mut st = state.lock();
+                if last_proc_poll.elapsed() > Duration::from_millis(400) && !st.clients.is_empty() {
+                    st.refresh_foreground_programs();
+                    last_proc_poll = Instant::now();
+                }
                 // Refresh `last_output_ms` now and then for clients that show
                 // ages.
                 if last_heartbeat.elapsed() > Duration::from_secs(5) && !st.clients.is_empty() {

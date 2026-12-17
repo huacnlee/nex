@@ -17,7 +17,7 @@ import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
 import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
-import { color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls, AppMark, popTransition, paneGlassEdge } from "../ui";
+import { color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls, AppMark, popTransition, paneGlassEdge, ProgramGlyph } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
 import { paneTitle, paneTitleParts } from "./titles";
@@ -225,7 +225,7 @@ function PaneCard(props: {
               if (!e.cancelled) props.onDragEnd?.({ x: e.origin.x + e.translation.x, y: e.origin.y + e.translation.y });
             }}
           >
-            <Icon name="terminal" size={13} tone="foreground" />
+            <ProgramGlyph pane={info()} size={13} />
             <TitleLabel fit class="shrink" parts={paneTitleParts(info())} />
           </View>
           <View class="flex-1" />

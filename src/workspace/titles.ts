@@ -61,7 +61,11 @@ export interface TitleParts {
 export function paneTitleParts(p: PaneInfo | undefined): TitleParts {
   if (!p) return { main: "", detail: "" };
   if (p.name) return { main: p.name, detail: "" };
-  if (meaningful(p)) return { main: p.title, detail: "" };
+  if (meaningful(p)) {
+    const t = p.title.trim();
+    const hasPath = /[\\/~]/.test(t);
+    return { main: t, detail: !hasPath && p.cwd ? shortPath(p.cwd) : "" };
+  }
   return { main: p.program, detail: p.cwd ? shortPath(p.cwd) : "" };
 }
 

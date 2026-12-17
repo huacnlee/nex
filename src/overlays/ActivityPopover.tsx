@@ -11,7 +11,7 @@ import type { Activity, PaneInfo } from "../nex/types";
 import { fuzzyFilter } from "../state/fuzzy";
 import { settings } from "../state/settings";
 import { closeOverlay } from "../state/ui";
-import { ACTIVITY_TONE, color, PanelFrame, PanelHeader, PanelSearch, ShellTile } from "../ui";
+import { ACTIVITY_TONE, color, PanelFrame, PanelHeader, PanelSearch, ProgramTile } from "../ui";
 import { age, paneTitle } from "../workspace/titles";
 import { sidebarOpen, sidebarSide, sidebarWidth } from "../workspace/Sidebar";
 import { ownWindowControls } from "../state/ui";
@@ -106,7 +106,7 @@ function ActivityRow(props: { pane: PaneInfo; selected: boolean; onPress: () => 
       class={`h-[44px] flex-row items-center gap-2.5 px-2.5 rounded-[10px] ${props.selected ? "bg-selection-row" : "hover:bg-panel-field-alt"}`}
       onPress={props.onPress}
     >
-      <ShellTile size={22} />
+      <ProgramTile pane={props.pane} size={22} />
       <View class="flex-1 gap-0.5">
         <Text class={`line-clamp-1 text-[13px] font-semibold ${props.selected ? "text-selection-row-foreground" : "text-foreground"}`}>
           {paneTitle(props.pane)}

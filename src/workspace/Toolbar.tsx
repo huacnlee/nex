@@ -18,7 +18,7 @@ import { requestCloseTab } from "../state/closing";
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
-import { color, colorTransition, glassOn, selectedGlass, translucent, Icon, IconButton, ProgressBar, ShellTile, shortcutLabel, WindowControls } from "../ui";
+import { color, colorTransition, glassOn, selectedGlass, translucent, Icon, IconButton, ProgressBar, shortcutLabel, TabIconStack, WindowControls } from "../ui";
 import { tabProgress, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 import { setSidebarVisible, sidebarOpen } from "./Sidebar";
@@ -116,7 +116,7 @@ function TabPill(props: { tab: TabInfo; index: number }) {
       }}
       onContextMenu={() => menu()}
     >
-      <ShellTile />
+      <TabIconStack tab={props.tab} active={active()} size={22} />
       {settings().showTabNumbers ? <Text class="text-[11px] text-fg-muted">{props.index + 1}</Text> : null}
       <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={active() ? "text-tab-foreground" : "text-tab-foreground-inactive"} />
       {props.tab.muted ? <Icon name="bellOff" size={12} tone="fg-muted" /> : null}

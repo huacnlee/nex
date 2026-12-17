@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stacked tab icons (Rex's icon stack): split-pane tabs show up to 3 layered program/agent icons (Antigravity, Claude, Codex, Gemini, Cursor, Neovim/Vim, Git, Docker, SSH, Cargo/NSH, Node/Python, and shells) inside a 22 × 22 pt square frame with live foreground process detection in `nex-core`, matching monochrome pane header glyphs, pathless OSC title + `cwd` pairing, and live controls in Settings ▸ Interface ▸ Tabs (`tabIconCount`, `tabIconColor`, `shellIconTheme`).
 - Native support for Rex's `SuperDesignTokens` theme format (`--super-*` semantic tokens) across all 41 built-in Rex themes and Rex `themes.json` import, with third-party copyright notices in `THIRD_PARTY_NOTICES.md`.
 - Terminal panes stay opaque in their theme's exact `--super-term-bg` color under macOS Glass without muddying inactive light panes; window and Settings glass stays airy and translucent even when inactive.
 - Settings cards, sidebar, search field, and selection row follow Rex's grouped elevation hierarchy when "Tint with theme" is enabled, with a single-layer glass surface and two-line bevel divider.

@@ -11,6 +11,17 @@ export { Button, IconButton, Pressable, type ButtonVariant, type ButtonSize, typ
 export { Switch, PopupSelect, Segmented, Stepper, Slider, TextField, Tile, SearchField, type Option } from "./controls";
 export { Section, Card, Row, DisclosureRow, Footnote, Value, AppIcon, Caption, ControlStrip, StripCell } from "./form";
 export { Keycap, ShortcutChip, StatusDot, ProgressBar, ShellTile, Badge, ACTIVITY_TONE } from "./marks";
+export {
+  identifyProgram,
+  stackLayerGeometry,
+  tabStackPanes,
+  tileColored,
+  ProgramGlyph,
+  ProgramTile,
+  TabIconStack,
+  type ProgramKind,
+  type StackLayerGeom,
+} from "./program-icon";
 export { PanelFrame, PanelSearch, PanelRow, PanelSeparator, PanelHeader, Highlighted, EmptyRow, shortcutLabel } from "./panel";
 export { Dialog, type DialogAction } from "./dialog";
 export { HeroIcon, StepCard, TileCaption, CardRule, StepButton, BackButton, KeyCombo, keyParts, type HeroTone } from "./onboarding";
