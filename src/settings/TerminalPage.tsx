@@ -5,7 +5,8 @@
 // (Windows: the default one, and shells added by hand).
 // Only settings the terminal honors are shown.
 
-import { platform, Text, View } from "nsh";
+import { computed, platform, Text, View } from "nsh";
+import { Nex } from "nex-native";
 import { terminalTheme } from "../state/appearance";
 import { BASE_LINE, setSetting, settings, type CursorBlink, type CursorStyle, type LinkHandling } from "../state/settings";
 import { Button, Card, ControlStrip, DisclosureRow, FontPicker, IconButton, PopupSelect, Row, Section, Stepper, StripCell, Switch, TERMINAL_FONT, TextField, terminalFamilies } from "../ui";
@@ -25,6 +26,34 @@ const FAMILIES = (
       ? ["Cascadia Code", "Cascadia Mono", "Consolas", "Courier New", "Lucida Console", "JetBrains Mono", "Fira Code", "Hack", "IBM Plex Mono", "Iosevka", "Source Code Pro"]
       : ["DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", "Ubuntu Mono", "JetBrains Mono", "Fira Code", "Hack", "IBM Plex Mono", "Iosevka", "Source Code Pro"]
 ).sort((a, b) => a.localeCompare(b));
+
+/** Families that commonly hold what a monospaced font lacks (CJK, symbols,
+ * emoji), suggested first as fallbacks when installed. */
+const FALLBACK_SUGGESTIONS =
+  platform.os === "macos"
+    ? ["PingFang SC", "PingFang TC", "PingFang HK", "Hiragino Sans", "Apple SD Gothic Neo", "Apple Color Emoji", "Symbols Nerd Font"]
+    : platform.os === "windows"
+      ? ["Microsoft YaHei", "Microsoft JhengHei", "Yu Gothic", "Malgun Gothic", "SimSun", "Segoe UI Emoji", "Segoe UI Symbol", "Symbols Nerd Font"]
+      : ["Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR", "WenQuanYi Micro Hei", "Noto Color Emoji", "Symbols Nerd Font"];
+
+/** The families installed here, read once when first asked for. */
+const installedFamilies = computed<string[]>(() => {
+  try {
+    return Nex.fontFamilies();
+  } catch {
+    return [];
+  }
+});
+
+/** What the fallback picker offers: every installed family, the suggested
+ * ones that are installed first; the suggestions alone when the families
+ * cannot be read. */
+const fallbackChoices = computed(() => {
+  const all = installedFamilies();
+  if (all.length === 0) return { suggested: FALLBACK_SUGGESTIONS, families: [] as string[] };
+  const have = new Set(all.map((f) => f.toLowerCase()));
+  return { suggested: FALLBACK_SUGGESTIONS.filter((f) => have.has(f.toLowerCase())), families: all };
+});
 
 const family = () => terminalFamilies(settings().fontFamily, settings().fallbackFonts);
 
@@ -283,10 +312,12 @@ export function TerminalPage() {
 }
 
 /** Terminal ▸ Advanced Font Settings: the preview, character spacing and
- * the fallback fonts, tried in order for characters the font lacks. */
+ * the fallback fonts, tried in order for characters the font lacks (any
+ * installed family: CJK fonts are not monospaced). */
 export function AdvancedFontPage() {
   const s = settings;
   const fallbacks = () => s().fallbackFonts;
+  const offered = (f: string) => f !== (s().fontFamily || DEFAULT_FAMILY) && !fallbacks().includes(f);
   return (
     <View testID="page-terminal-font">
       <Section>
@@ -306,14 +337,16 @@ export function AdvancedFontPage() {
           <Row
             first
             label="Fallback fonts"
-            description="Used in order for characters the terminal font doesn't have."
+            description="Used in order for characters the terminal font doesn't have, such as Chinese, Japanese and Korean."
             control={
               <FontPicker
                 testID="fallback-font-add"
                 label="Add Fallback Font"
                 buttonLabel="Add…"
                 value=""
-                families={FAMILIES.filter((f) => f !== s().fontFamily && !fallbacks().includes(f))}
+                suggested={fallbackChoices().suggested.filter(offered)}
+                families={fallbackChoices().families.filter(offered)}
+                limit={150}
                 onChange={(v) => v && setSetting("fallbackFonts", [...fallbacks().filter((f) => f !== v), v])}
               />
             }

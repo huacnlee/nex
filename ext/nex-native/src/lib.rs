@@ -10,6 +10,7 @@
 mod app_icon;
 mod children;
 mod draw;
+mod fonts;
 mod keys;
 mod launch;
 mod omarchy;
@@ -232,6 +233,12 @@ impl Nex {
     /// double quotes group, as on Windows.
     pub fn split_command(line: String) -> String {
         serde_json::to_string(&nex_core::shells::split_command_line(&line)).unwrap_or_else(|_| "[]".into())
+    }
+
+    /// The font families installed here, sorted, without hidden ones;
+    /// empty when they cannot be read.
+    pub fn font_families() -> Vec<String> {
+        fonts::installed_families()
     }
 
     /// The machine's name.

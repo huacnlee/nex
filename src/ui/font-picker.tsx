@@ -1,11 +1,13 @@
 // Rex's font chooser (Settings ▸ Terminal ▸ Choose…): a capsule button
 // that opens a popover with a search field over a list of families, the
-// current one checked. A typed name the list doesn't have is offered as a
-// row of its own, so any installed family can be used.
+// current one checked. Suggested families can lead under a header of their
+// own; a long list shows its first rows until a search narrows it. A typed
+// name the list doesn't have is offered as a row of its own, so any
+// installed family can be used.
 
 import { computed, Scroll, signal, Text, View } from "nsh";
 import { Button as BaseButton, Popover } from "nsh/base";
-import { EmptyRow, PanelFrame, PanelRow, PanelSearch, PanelSeparator } from "./panel";
+import { EmptyRow, PanelFrame, PanelHeader, PanelRow, PanelSearch, PanelSeparator } from "./panel";
 import { colorTransition } from "./tokens";
 
 export function FontPicker(props: {
@@ -13,6 +15,10 @@ export function FontPicker(props: {
   value: string;
   onChange: (family: string) => void;
   families: string[];
+  /** Families listed first, under "Suggested" (omitted from the rest). */
+  suggested?: string[];
+  /** The most rows the list shows at once; a search reaches the others. */
+  limit?: number;
   /** The name the default row shows ("Default (Cascadia Mono)"); without it there is no default row. */
   defaultLabel?: string;
   label: string;
@@ -21,14 +27,28 @@ export function FontPicker(props: {
 }) {
   const open = signal(false);
   const query = signal("");
+  const suggested = () => props.suggested ?? [];
+  const all = computed(() => {
+    const lead = suggested();
+    return lead.length ? [...lead, ...props.families.filter((f) => !lead.includes(f))] : props.families;
+  });
   const matches = computed(() => {
     const q = query().trim().toLowerCase();
-    return q ? props.families.filter((f) => f.toLowerCase().includes(q)) : props.families;
+    return q ? all().filter((f) => f.toLowerCase().includes(q)) : all();
   });
+  /** Whether the suggested families lead under headers (no search). */
+  const grouped = () => suggested().length > 0 && !query().trim();
+  /** The rows the list shows: the matches up to the limit. */
+  const shown = () => {
+    const limit = props.limit ?? Infinity;
+    return matches().length > limit ? matches().slice(0, limit) : matches();
+  };
+  const more = () => matches().length - shown().length;
   const typed = () => {
     const q = query().trim();
-    return q && !props.families.some((f) => f.toLowerCase() === q.toLowerCase()) ? q : null;
+    return q && !all().some((f) => f.toLowerCase() === q.toLowerCase()) ? q : null;
   };
+  const row = (f: string) => <PanelRow label={f} checkColumn check={props.value === f} selected={props.value === f} onPress={() => choose(f)} />;
   const choose = (family: string) => {
     props.onChange(family);
     open.set(false);
@@ -60,9 +80,12 @@ export function FontPicker(props: {
             {props.defaultLabel && !query().trim() ? (
               <PanelRow label={props.defaultLabel} checkColumn check={!props.value} selected={!props.value} onPress={() => choose("")} />
             ) : null}
-            {matches().map((f) => (
-              <PanelRow label={f} checkColumn check={props.value === f} selected={props.value === f} onPress={() => choose(f)} />
-            ))}
+            {grouped() ? <PanelHeader title="Suggested" /> : null}
+            {(grouped() ? shown().slice(0, suggested().length) : []).map(row)}
+            {grouped() && shown().length > suggested().length ? <PanelSeparator /> : null}
+            {grouped() && shown().length > suggested().length ? <PanelHeader title="All Fonts" /> : null}
+            {(grouped() ? shown().slice(suggested().length) : shown()).map(row)}
+            {more() > 0 ? <EmptyRow text={`${more()} more — search to find them`} /> : null}
             {typed() ? <PanelRow label={`Use “${typed()}”`} checkColumn onPress={() => choose(typed()!)} /> : null}
             {matches().length === 0 && !typed() ? <EmptyRow text="No Fonts" /> : null}
           </View>
