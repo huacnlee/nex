@@ -310,15 +310,16 @@ export function keymapBindings(c: Command, keymap: Keymap, superKey: SuperKey = 
 }
 
 /** `keystroke` with Omarchy's Super as `superKey` says: the Super key itself,
- * or its stand-in (in keymap order). `null` when the
+ * or its stand-in, one modifier or two (in keymap order). `null` when the
  * stand-in swallows a modifier the keystroke already has (Super+Alt+F with
  * Super as Alt would be Super+F's Alt+F): that key is left unbound. */
 export function withSuper(keystroke: string, superKey: SuperKey): string | null {
   if (superKey === "super" || !/(^|\+)super\+/.test(keystroke)) return keystroke;
   const parts = keystroke.split("+");
   const key = parts.pop()!;
-  if (parts.includes(superKey)) return null;
-  const mods = new Set(parts.map((m) => (m === "super" ? superKey : m)));
+  const standIn = superKey.split("+");
+  if (parts.some((m) => standIn.includes(m))) return null;
+  const mods = new Set(parts.flatMap((m) => (m === "super" ? standIn : [m])));
   const order = ["ctrl", "alt", "shift", "super"];
   return [...order.filter((m) => mods.has(m)), key].join("+");
 }
@@ -334,6 +335,9 @@ export const KEYMAPS: { id: Keymap; name: string }[] = [
 export const SUPER_KEYS: { value: SuperKey; label: string }[] = [
   { value: "super", label: isMac() ? "Command" : platform.os === "windows" ? "Windows key" : "Super" },
   { value: "alt", label: isMac() ? "Option" : "Alt" },
+  { value: "ctrl", label: isMac() ? "Control" : "Ctrl" },
+  { value: "shift", label: "Shift" },
+  { value: "ctrl+shift", label: isMac() ? "Control+Shift" : "Ctrl+Shift" },
 ];
 
 /** Omarchy's keys mapped to panes and tabs: a pane is a window, a tab a

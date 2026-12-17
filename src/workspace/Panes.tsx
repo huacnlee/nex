@@ -270,7 +270,7 @@ function PaneCard(props: {
         copyOnSelect={settings().copyOnSelect}
         // Omarchy's Super-drag: anywhere on the terminal, Super (or its
         // stand-in) held, the pane moves as its header does.
-        paneDragModifier={multi() ? settings().superKey : null}
+        paneDragModifier={multi() && settings().superKey !== "shift" ? settings().superKey : null}
         onPaneDrag={(e: { phase: string; x: number; y: number }) => {
           const at = { x: e.x, y: e.y };
           if (e.phase === "start") props.onDragStart?.(props.id, paneTitle(info()), at);

@@ -271,3 +271,108 @@ mod tests {
         assert_eq!(parse("super+nosuchkey"), None);
     }
 }
+
+#[cfg(target_os = "linux")]
+pub use wayland::{apply_inhibited, want_inhibited};
+
+/// Super shortcuts on Linux (Omarchy's Hyprland and other Wayland
+/// compositors), while a window of ours has the keyboard.
+///
+/// The compositor keeps its Super bindings: on Omarchy, Super+W, Super+arrows,
+/// Super+1…9 and Super+Enter are its window and workspace keys, the very keys
+/// Omarchy's keymap gives the panes and tabs, so they never reach the app.
+/// GTK asks the compositor to pass its shortcuts on to a focused window
+/// (`gdk_toplevel_inhibit_system_shortcuts`, the Wayland protocol
+/// keyboard-shortcuts-inhibit, which Hyprland and Sway grant): every key
+/// then reaches Nex while one of its windows is focused, and the system has
+/// them back as soon as another window is. It is all or nothing: Omarchy's
+/// own Super keys (the launcher, workspaces) wait until focus leaves Nex.
+///
+/// GTK is the one NSH already runs; its C functions are called directly,
+/// on its main thread. A window that has no surface yet, or opens later, is
+/// caught by a check once a second.
+#[cfg(target_os = "linux")]
+mod wayland {
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[link(name = "gtk-4")]
+    unsafe extern "C" {
+        fn gtk_window_get_toplevels() -> *mut c_void;
+        fn gtk_native_get_surface(native: *mut c_void) -> *mut c_void;
+        fn gdk_toplevel_get_type() -> usize;
+        fn gdk_toplevel_inhibit_system_shortcuts(toplevel: *mut c_void, event: *mut c_void);
+        fn gdk_toplevel_restore_system_shortcuts(toplevel: *mut c_void);
+    }
+
+    #[link(name = "gio-2.0")]
+    unsafe extern "C" {
+        fn g_list_model_get_n_items(list: *mut c_void) -> u32;
+        fn g_list_model_get_item(list: *mut c_void, position: u32) -> *mut c_void;
+    }
+
+    #[link(name = "gobject-2.0")]
+    unsafe extern "C" {
+        fn g_object_unref(object: *mut c_void);
+        fn g_type_check_instance_is_a(instance: *mut c_void, iface_type: usize) -> i32;
+    }
+
+    #[link(name = "glib-2.0")]
+    unsafe extern "C" {
+        fn g_timeout_add_seconds(interval: u32, function: extern "C" fn(*mut c_void) -> i32, data: *mut c_void) -> u32;
+    }
+
+    /// Whether the app wants the shortcuts now.
+    static WANTED: AtomicBool = AtomicBool::new(false);
+    /// Whether the once-a-second check runs (it runs from the first want on).
+    static CHECKING: AtomicBool = AtomicBool::new(false);
+
+    /// Records whether the app wants the system shortcuts; any thread. The
+    /// last call wins, whatever order the main thread then applies them in.
+    pub fn want_inhibited(on: bool) {
+        WANTED.store(on, Ordering::SeqCst);
+    }
+
+    /// Asks for (or gives back) the system shortcuts on every window, as
+    /// last wanted. Call on GTK's main thread.
+    pub fn apply_inhibited() {
+        apply();
+        if WANTED.load(Ordering::SeqCst) && !CHECKING.swap(true, Ordering::SeqCst) {
+            // SAFETY: a plain GLib timeout on the main context; `tick` takes no data.
+            unsafe { g_timeout_add_seconds(1, tick, std::ptr::null_mut()) };
+        }
+    }
+
+    extern "C" fn tick(_: *mut c_void) -> i32 {
+        apply();
+        1 // G_SOURCE_CONTINUE
+    }
+
+    fn apply() {
+        let on = WANTED.load(Ordering::SeqCst);
+        // SAFETY: GTK calls on its main thread; the list and its items are
+        // GObjects owned by GTK (items come with a reference, dropped here).
+        // Inhibiting twice, or restoring what is not inhibited, does nothing.
+        unsafe {
+            let list = gtk_window_get_toplevels();
+            if list.is_null() {
+                return;
+            }
+            for i in 0..g_list_model_get_n_items(list) {
+                let window = g_list_model_get_item(list, i);
+                if window.is_null() {
+                    continue;
+                }
+                let surface = gtk_native_get_surface(window);
+                if !surface.is_null() && g_type_check_instance_is_a(surface, gdk_toplevel_get_type()) != 0 {
+                    if on {
+                        gdk_toplevel_inhibit_system_shortcuts(surface, std::ptr::null_mut());
+                    } else {
+                        gdk_toplevel_restore_system_shortcuts(surface);
+                    }
+                }
+                g_object_unref(window);
+            }
+        }
+    }
+}
