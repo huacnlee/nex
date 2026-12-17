@@ -12,7 +12,7 @@ import { Nex } from "nex-native";
 import * as A from "../nex/actions";
 import { currentSession, model, paneInfo, sessions } from "../nex/client";
 import type { DirEntry } from "../nex/types";
-import { activeTheme, appearance, customThemes, previewTheme } from "../state/appearance";
+import { activeTheme, appearance, extraThemes, previewTheme } from "../state/appearance";
 import { bindingsOf, openSettings, paletteCommands, type Command } from "../state/commands";
 import { fuzzyFilter } from "../state/fuzzy";
 import { setSetting, settings } from "../state/settings";
@@ -268,7 +268,7 @@ export function CommandPalette() {
 
   function themeRows(q: string): Row[] {
     const want = appearance();
-    const all = [...customThemes(), ...builtInThemes];
+    const all = [...extraThemes(), ...builtInThemes];
     const current = activeTheme();
     const ordered = [current, ...all.filter((t) => t.id !== current.id).sort((a, b) => a.name.localeCompare(b.name))];
     return fuzzyFilter(q, ordered, (t) => t.name).map(({ item, match }) => ({

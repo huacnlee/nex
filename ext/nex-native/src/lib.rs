@@ -11,6 +11,7 @@ mod app_icon;
 mod children;
 mod draw;
 mod keys;
+mod omarchy;
 mod paint;
 mod plugins;
 mod stats;
@@ -146,6 +147,28 @@ impl Nex {
             }
         });
         Stop::new(move || drop(task))
+    }
+
+    /// Calls `listener` with the Omarchy system theme (`{ name, appearance,
+    /// background, foreground, cursor, cursorText, selection, selectionText,
+    /// ansi }`, or null where there is none) now and each time `omarchy
+    /// theme set` changes it, until the returned function is called.
+    pub fn watch_omarchy_theme(#[args(theme)] listener: Callback<JsonValue>, _cx: &mut ModuleCx) -> Stop {
+        use futures_util::StreamExt;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let stop = Arc::new(AtomicBool::new(false));
+        let (tx, mut rx) = futures_channel::mpsc::unbounded::<JsonValue>();
+        omarchy::watch(stop.clone(), move |t| tx.unbounded_send(t).is_ok());
+        let task = spawn(async move {
+            while let Some(t) = rx.next().await {
+                listener.post(t);
+            }
+        });
+        Stop::new(move || {
+            stop.store(true, Ordering::Relaxed);
+            drop(task);
+        })
     }
 
     /// Loads the plugins again (after editing init.lua).

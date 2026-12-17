@@ -10,6 +10,15 @@ import { builtInThemes, chromeTokens, findTheme, terminalThemeJson, type Termina
 /** Themes the person made or imported. */
 export const customThemes = signal<TerminalTheme[]>([]);
 
+/** The Omarchy system theme while there is one (see omarchyTheme.ts). */
+export const omarchyTheme = signal<TerminalTheme | null>(null);
+
+/** Every theme beside the built-ins: the system's, then the person's. */
+export const extraThemes = computed<TerminalTheme[]>(() => {
+  const system = omarchyTheme();
+  return system ? [system, ...customThemes()] : customThemes();
+});
+
 /** A theme previewed by the theme picker while it moves over the list. */
 export const previewTheme = signal<string | null>(null);
 
@@ -23,7 +32,7 @@ export const activeTheme = computed<TerminalTheme>(() => {
   const preview = previewTheme();
   const id = preview ?? (appearance() === "dark" ? settings().darkTheme : settings().lightTheme);
   return (
-    findTheme(id, customThemes()) ??
+    findTheme(id, extraThemes()) ??
     builtInThemes.find((t) => t.id === (appearance() === "dark" ? "merino-dark" : "merino-light"))!
   );
 });

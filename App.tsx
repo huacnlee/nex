@@ -64,6 +64,7 @@ import { ConfirmClose, Toasts } from "./src/overlays/Notices";
 import { SettingsWindow } from "./src/settings/SettingsWindow";
 import { DiagnosticsWindow } from "./src/diagnostics/DiagnosticsWindow";
 import { loadCustomThemes } from "./src/state/customThemes";
+import { followOmarchyTheme } from "./src/state/omarchyTheme";
 import { tabTitle } from "./src/workspace/titles";
 import { Onboarding } from "./src/onboarding/Onboarding";
 
@@ -244,6 +245,7 @@ function App() {
   let win: WindowRef | undefined;
   const settingsLoaded = loadSettings();
   void loadCustomThemes();
+  followOmarchyTheme();
   applyAppearance();
   bindShortcuts();
   startNotifications(showPane);

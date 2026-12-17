@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On Omarchy, Settings ▸ Themes has a System theme: Omarchy's current one. Chosen for Light or Dark Mode, the terminal follows `omarchy theme set` as the desktop changes theme.
+
 ## 0.1.2
 
 - Nex counts anonymous usage: the screens opened and a few actions, never what is in a terminal. Settings ▸ General ▸ Share anonymous usage turns it off.
