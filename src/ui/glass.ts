@@ -4,6 +4,9 @@
 //
 // - macOS 26 and later: Liquid Glass (`glassEffect`) over a transparent
 //   window.
+// - Earlier macOS: no Liquid Glass (`glassEffect` and `glassTintColor` draw
+//   nothing), so the grounds lie on a blur of what is behind the window
+//   (`glassBackdrop`) under a wash of their own colour.
 // - Windows 11: Acrylic, the desktop behind blurred by the compositor, as
 //   an accent: the window and its panes keep nearly all of their colour,
 //   and what is behind only tints them.
@@ -11,7 +14,7 @@
 //
 // Colours stay theme tokens: glass only lowers their opacity.
 
-import { computed, platform } from "nsh";
+import { computed, platform, type MacOsBackdrop } from "nsh";
 import { settings } from "../state/settings";
 import { mix } from "../state/themes";
 
@@ -20,6 +23,10 @@ export const glassOn = computed(() => settings().interfaceStyle === "glass");
 
 const mac = platform.os === "macos";
 const windows = platform.os === "windows";
+/** A Mac before Liquid Glass (macOS 26): the window is transparent all the
+ * same, and a ground left to `glassTintColor` shows what is behind it
+ * unblurred. */
+const preLiquidMac = mac && parseInt(platform.version, 10) < 26;
 
 /** How much of each surface's own colour stays over the glass. */
 export const glassAlpha = {
@@ -92,6 +99,7 @@ export function windowMaterial(): { transparent: boolean; backdrop: "none" | "po
  * enabled when inactive (softening translucency slightly instead of snapping
  * to a darker opaque wall). */
 export function glassGround(chrome: string, active: boolean) {
+  if (preLiquidMac) return { backgroundColor: translucent(chrome, glassAlpha.ground) };
   if (mac) {
     const light = isLight(chrome);
     const dimWash = active ? 1 : 0.72;
@@ -171,6 +179,7 @@ export function secondaryWindowMaterial(): { transparent: boolean; backdrop: "no
  * material shows through a wash of `fill` (Liquid Glass on macOS, staying
  * translucent when inactive so the hue never turns darker). */
 export function glassSurface(fill: string, alpha: number, active: boolean) {
+  if (preLiquidMac) return { backgroundColor: translucent(fill, alpha) };
   if (mac) {
     const light = isLight(fill);
     const scale = active ? 1 : 0.85;
@@ -179,4 +188,13 @@ export function glassSurface(fill: string, alpha: number, active: boolean) {
     return { glassEffect: "regular" as const, glassTintColor: translucent(fill, +(tint * scale).toFixed(3)), backgroundColor: translucent(fill, +wash.toFixed(3)) };
   }
   return { backgroundColor: active ? translucent(fill, alpha) : fill };
+}
+
+/** The material under a glass ground before macOS 26: a blur of what is
+ * behind the window, which Liquid Glass would have drawn. `undefined`
+ * elsewhere: an explicit backdrop wins over `glassEffect`. Goes in the
+ * `macos={{ backdrop }}` of the views styled by `glassGround` /
+ * `glassSurface`. */
+export function glassBackdrop(): MacOsBackdrop | undefined {
+  return preLiquidMac ? { material: "underWindowBackground", blending: "behindWindow", state: "active" } : undefined;
 }

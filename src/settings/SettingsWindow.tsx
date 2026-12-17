@@ -7,7 +7,7 @@ import { cleanup, computed, effect, platform, Scroll, signal, Text, untracked, V
 import { TitleBar } from "nsh/base";
 import { Window, type WindowRef } from "nsh/desktop";
 import { settingsOpen, settingsPage } from "../state/ui";
-import { AppIcon, color, glassOn, sidebarBevel, glassSurface, IconButton, NavPill, SearchField, secondaryWindowMaterial, type IconName } from "../ui";
+import { AppIcon, color, glassBackdrop, glassOn, sidebarBevel, glassSurface, IconButton, NavPill, SearchField, secondaryWindowMaterial, type IconName } from "../ui";
 import { InterfacePage, PanesPage, TabsPage } from "./InterfacePages";
 import { ThemesPage } from "./ThemesPage";
 import { AdvancedFontPage, TerminalPage } from "./TerminalPage";
@@ -249,7 +249,7 @@ export function SettingsWindow() {
       backdrop={secondaryWindowMaterial().backdrop}
       closeOnEscape
     >
-      <View class="flex-1 flex-row" testID="settings-window">
+      <View class="flex-1 flex-row" macos={{ backdrop: glassOn() ? glassBackdrop() : undefined }} testID="settings-window">
         <Sidebar />
         <View
           class={`flex-1 ${glassOn() ? "" : "bg-settings-detail"}`}

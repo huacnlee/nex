@@ -21,7 +21,7 @@ import { startAppMenu } from "./src/state/appMenu";
 import { demoMode, startDemo } from "./src/state/demo";
 import { toasts } from "./src/state/toasts";
 import { mainWindow, overlay, ownWindowControls, windowFocused } from "./src/state/ui";
-import { color, glassGround, glassOn, windowMaterial } from "./src/ui";
+import { color, glassBackdrop, glassGround, glassOn, windowMaterial } from "./src/ui";
 import { Toolbar } from "./src/workspace/Toolbar";
 import { EmptyState, PaneArea } from "./src/workspace/Panes";
 import { SessionSidebar, sidebarOpen, sidebarResizeEnd, sidebarResizeMove, sidebarSide } from "./src/workspace/Sidebar";
@@ -203,6 +203,7 @@ function Workspace() {
       // Glass: the whole window is one sheet of glass (what is behind the
       // window shows through, blurred), lightly tinted with the chrome.
       style={glassOn() ? glassGround(color("chrome"), windowFocused()) : undefined}
+      macos={{ backdrop: glassOn() ? glassBackdrop() : undefined }}
       testID="workspace"
       // A pane dragged past the pane area: its moves and release.
       onMouseMove={paneDragMove}
