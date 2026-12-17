@@ -84,7 +84,7 @@ export function NotificationsPage() {
           <Row
             label="Volume"
             disabled={!s().playSounds}
-            control={<Slider label="Volume" min={0} max={1} step={0.05} width={160} value={s().soundVolume} onChange={(v) => setSetting("soundVolume", v)} />}
+            control={<Slider label="Volume" testID="sound-volume" min={0} max={1} step={0.05} width={160} value={s().soundVolume} onChange={(v) => setSetting("soundVolume", v)} />}
           />
         </Card>
       </Section>
