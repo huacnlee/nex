@@ -431,4 +431,11 @@ export function label(keystroke: string): string {
   }
 }
 
+/** A keystroke's identity, as the platform names it: Super+W and Cmd+W are
+ * one key on a Mac. The keymap binds a key once, and the menu shows it
+ * once, for the first command bound to it. */
+export function keyId(keystroke: string): string {
+  return label(keystroke);
+}
+
 export { paneInfo };
