@@ -30,6 +30,11 @@ export function DeveloperPage() {
             description="Shows the Diagnostics window in the Command Palette."
             control={<Switch label="Developer mode" checked={settings().developerMode} onChange={(v) => setSetting("developerMode", v)} />}
           />
+          <Row
+            label="Show FPS monitor"
+            description="Shows the performance and frame rate overlay."
+            control={<Switch testID="show-fps" label="Show FPS monitor" checked={settings().showFps} onChange={(v) => setSetting("showFps", v)} />}
+          />
         </Card>
       </Section>
     </View>

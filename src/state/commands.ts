@@ -190,6 +190,7 @@ export const commands: Command[] = [
   { id: "view.changeTheme", title: "Change Theme...", group: "View", palette: true, page: true, run: () => openPalette({ kind: "theme" }) },
   { id: "view.toggleInterfaceStyle", title: "Toggle Interface Style", group: "View", palette: true, keywords: "glass classic liquid", run: () => setSetting("interfaceStyle", settings().interfaceStyle === "glass" ? "classic" : "glass") },
   { id: "view.switchAppearance", title: "Switch Appearance Mode", group: "View", palette: true, run: () => setSetting("colorScheme", settings().colorScheme === "dark" ? "light" : settings().colorScheme === "light" ? "auto" : "dark") },
+  { id: "view.toggleFps", title: "Toggle FPS Monitor", group: "View", palette: true, keywords: "fps performance frame rate", run: () => setSetting("showFps", !settings().showFps) },
 ];
 
 export function openSettings(page?: string) {

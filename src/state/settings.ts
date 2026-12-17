@@ -138,6 +138,7 @@ export interface Settings {
   commandSound: Sound;
   // Developer
   developerMode: boolean;
+  showFps: boolean;
   terminalAnchoring: "top" | "bottom";
   // Shortcuts: overrides by command id (null unbinds).
   shortcuts: Record<string, string | null>;
@@ -260,6 +261,7 @@ export const defaultSettings: Settings = {
   commandMinSeconds: 10,
   commandSound: "ready",
   developerMode: false,
+  showFps: false,
   terminalAnchoring: "top",
   shortcuts: {},
   onboarded: false,

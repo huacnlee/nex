@@ -45,7 +45,7 @@ export const PAGES: PageDef[] = [
   { id: "status:error", title: "Error", icon: "bell", tone: "notifications", parent: "notifications" },
   { id: "status:done", title: "Done", icon: "bell", tone: "notifications", parent: "notifications" },
   { id: "plugins", title: "Plugins", icon: "plug", tone: "plugins", keywords: "rex lua plugin marketplace actions extensions install diffdeck linear jira homemade" },
-  { id: "developer", title: "Developer", icon: "hammer", tone: "developer", keywords: "diagnostics debug version" },
+  { id: "developer", title: "Developer", icon: "hammer", tone: "developer", keywords: "diagnostics debug version fps performance frame rate" },
 ];
 
 const GROUPS = [["general"], ["interface", "themes"], ["terminal", "shortcuts", "notifications"], ["plugins", "developer"]];
