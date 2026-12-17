@@ -459,10 +459,16 @@ impl View_ {
         let cols = self.term().emu.borrow().cols() as u32;
         GestureGeometry {
             columns: cols.max(1),
-            cell_width: (m.cell_w.round() as u32).max(1),
+            cell_width: keys::whole_cell(m.cell_w) as u32,
             padding_left: px_ as u32,
             screen_height: (h as u32).max(1),
         }
+    }
+
+    /// Where `pos` is for the selection gesture, in `gesture_geometry`'s cells.
+    fn gesture_position(&self, pos: Point<Points>) -> (f64, f64) {
+        let (px_, _) = self.pad.get_untracked();
+        (keys::in_whole_cells(pos.x.0, px_, self.metrics.get_untracked().cell_w) as f64, pos.y.0 as f64)
     }
 
     fn tracking(&self) -> bool {
@@ -536,7 +542,7 @@ impl View_ {
             self.emit_pane_drag("start", e.page_position);
             return;
         }
-        let (gx, gy) = (e.position.x.0 as f64, e.position.y.0 as f64);
+        let (gx, gy) = self.gesture_position(e.position);
         let t = self.term();
         {
             let emu = t.emu.borrow();
@@ -601,7 +607,7 @@ impl View_ {
                 } else if y > rows * m.line_h {
                     t.emu.borrow_mut().scroll(ScrollViewport::Delta(1));
                 }
-                let (gx, gy) = (e.position.x.0 as f64, e.position.y.0 as f64);
+                let (gx, gy) = self.gesture_position(e.position);
                 {
                     let emu = t.emu.borrow();
                     let term = emu.terminal();
@@ -1530,7 +1536,8 @@ fn row_view(paint: Signal<Rc<RowPaint>>, m: Memo<Metrics>, row: usize) -> impl I
 
 #[cfg(test)]
 mod tests {
-    use super::{family_list, find_url};
+    use super::*;
+    use nex_core::emu::Emulator;
 
     #[test]
     fn family_list_leads_with_the_first_monospaced_family() {
@@ -1554,6 +1561,34 @@ mod tests {
         // Nothing monospaced: the platform's family leads.
         assert_eq!(family_list("Helvetica, PingFang SC, sans-serif", mono, "Menlo"), r#"Menlo, Helvetica, "PingFang SC""#);
         assert_eq!(family_list("", mono, "monospace"), "monospace");
+    }
+
+    /// A drag past a word's last letter, far along a row of cells that are
+    /// not whole points wide, takes that letter in.
+    #[test]
+    fn a_drag_takes_in_the_letter_it_passed() {
+        let mut emu = Emulator::new(120, 5, 10);
+        let line = format!("{}https://a.b/70", "x".repeat(80));
+        emu.feed(line.as_bytes());
+        let term = emu.terminal();
+        let last = line.len() as u16 - 1;
+        for (cell, pad) in [(7.8f32, 12.0f32), (8.4, 12.0), (7.22, 0.0), (6.5, 7.5)] {
+            let geometry = GestureGeometry { columns: 120, cell_width: keys::whole_cell(cell) as u32, padding_left: pad as u32, screen_height: 100 };
+            let at = |col: f32| keys::in_whole_cells(pad + col * cell, pad, cell) as f64;
+            // Just into the blank cell after it, and most of the way over it.
+            for to in [last as f32 + 1.05, last as f32 + 0.9] {
+                let mut gesture = Gesture::new().unwrap();
+                let mut press = GPress::new().unwrap();
+                press.set_position(at(80.1), 5.0).unwrap();
+                press.apply(&mut gesture, term, term.grid_ref(viewport(80, 0)).unwrap()).unwrap();
+                let mut drag = DragEvent::new().unwrap();
+                drag.set_position(at(to), 5.0).unwrap();
+                let sel = drag.apply(&mut gesture, term, term.grid_ref(viewport(to as u16, 0)).unwrap(), geometry).unwrap();
+                term.set_selection(sel.as_ref()).unwrap();
+                let text = term.format_selection_alloc(FormatOptions::new());
+                assert_eq!(text.ok().flatten().map(|t| String::from_utf8_lossy(&t).into_owned()).as_deref(), Some("https://a.b/70"), "{cell} {to}");
+            }
+        }
     }
 
     #[test]

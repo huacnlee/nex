@@ -7,6 +7,7 @@
 - Files dropped on a terminal, or copied in Finder or Explorer and pasted, go in as their paths, so Claude Code and other agents can read them. An image dragged out of a web page is saved to a temporary file first.
 - A click opens a link in the terminal, whole where it wraps over several lines. Where the program takes the mouse, hold Cmd (Ctrl).
 - The update notice is a capsule, as Rex's: it says what the update is doing, stays until you close it, and offers Relaunch Now.
+- A selection takes in the last letter the pointer passed, however far along the row, and programs that take the mouse (Claude Code) get the cell under the pointer.
 - A window in the background is opaque under Glass.
 - A press on the Dock icon brings the main window back, minimized or closed.
 - Tab icons have no shadow, and one alone is landscape, as in Rex. A sidebar tab's close button is round when hovered.

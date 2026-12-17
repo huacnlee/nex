@@ -173,6 +173,20 @@ pub struct MouseGeometry {
     pub pad_y: f32,
 }
 
+/// libghostty measures in whole-point cells, and ours are as wide as the
+/// font's advance (7.8 pt, say): taken as they are, a point far along a row
+/// would fall a cell or two short. A cell's size as libghostty gets it.
+pub fn whole_cell(cell: f32) -> f32 {
+    cell.round().max(1.0)
+}
+
+/// A point along an axis, in `whole_cell`s: it stays in the cell it is over,
+/// and as far across it. The padding before the cells keeps its size.
+pub fn in_whole_cells(v: f32, pad: f32, cell: f32) -> f32 {
+    let along = v - pad;
+    if along <= 0.0 { v } else { pad.floor() + along * whole_cell(cell) / cell }
+}
+
 /// A mouse report for a program that tracks the mouse, `None` when it does
 /// not want this one.
 pub fn mouse_report(
@@ -190,16 +204,17 @@ pub fn mouse_report(
     }
     encoder.set_options_from_terminal(term);
     encoder.set_size(mouse::EncoderSize {
-        screen_width: geom.width.max(1.0) as u32,
-        screen_height: geom.height.max(1.0) as u32,
-        cell_width: geom.cell_w.max(1.0).round() as u32,
-        cell_height: geom.cell_h.max(1.0).round() as u32,
+        screen_width: in_whole_cells(geom.width, geom.pad_x, geom.cell_w).ceil().max(1.0) as u32,
+        screen_height: in_whole_cells(geom.height, geom.pad_y, geom.cell_h).ceil().max(1.0) as u32,
+        cell_width: whole_cell(geom.cell_w) as u32,
+        cell_height: whole_cell(geom.cell_h) as u32,
         padding_top: geom.pad_y as u32,
         padding_bottom: geom.pad_y as u32,
         padding_left: geom.pad_x as u32,
         padding_right: geom.pad_x as u32,
     });
     let mut ev = mouse::Event::new().ok()?;
+    let (x, y) = (in_whole_cells(x, geom.pad_x, geom.cell_w), in_whole_cells(y, geom.pad_y, geom.cell_h));
     ev.set_action(action).set_button(button).set_mods(mods).set_position(mouse::Position { x, y });
     let mut out = Vec::new();
     encoder.encode_to_vec(&ev, &mut out).ok()?;
@@ -261,5 +276,15 @@ mod tests {
         e.feed(b"\x1b[?1000h\x1b[?1006h");
         let r = mouse_report(&mut enc, e.terminal(), g, mouse::Action::Press, Some(mouse::Button::Left), Mods::empty(), 45.0, 25.0).unwrap();
         assert_eq!(r, b"\x1b[<0;5;2M");
+        // A cell is as wide as the font's advance, seldom whole: the last
+        // column is still the last, from its left edge to its right.
+        for (cell_w, pad_x) in [(7.8, 12.0), (8.4, 12.0), (7.22, 0.0), (6.5, 7.5)] {
+            let g = MouseGeometry { width: 80.0 * cell_w + 2.0 * pad_x, cell_w, pad_x, ..g };
+            for across in [0.1, 0.5, 0.9] {
+                let x = pad_x + (79.0 + across) * cell_w;
+                let r = mouse_report(&mut enc, e.terminal(), g, mouse::Action::Press, Some(mouse::Button::Left), Mods::empty(), x, 25.0).unwrap();
+                assert_eq!(r, b"\x1b[<0;80;2M", "{cell_w} {across}");
+            }
+        }
     }
 }
