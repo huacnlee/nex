@@ -42,6 +42,34 @@ app="$destination/$top"
 command="$HOME/.local/bin/nex"
 entry="$data/applications/com.huacnlee.nex.desktop"
 icon="$data/icons/hicolor/512x512/apps/com.huacnlee.nex.png"
+# Omarchy's menu: Setup > Defaults > Terminal lists Nex from this block.
+omarchy_menu="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/extensions/omarchy-menu.jsonc"
+omarchy_begin='  // >>> nex managed block, do not edit by hand'
+omarchy_end='  // <<< nex managed block'
+
+# Drops the block from the Omarchy menu file, leaving the rest as it was.
+omarchy_menu_drop() {
+  [ -f "$omarchy_menu" ] || return 0
+  NEX_B="$omarchy_begin" NEX_E="$omarchy_end" awk '$0 == ENVIRON["NEX_B"] { skip = 1 } !skip { print } $0 == ENVIRON["NEX_E"] { skip = 0 }' \
+    "$omarchy_menu" > "$omarchy_menu.nex" && mv "$omarchy_menu.nex" "$omarchy_menu"
+}
+
+# Adds Nex to Omarchy's Default Terminal choices. Picking it writes
+# xdg-terminals.list, as Omarchy does for its own terminals.
+omarchy_menu_add() {
+  command -v omarchy-default-terminal >/dev/null || return 0
+  mkdir -p "${omarchy_menu%/*}"
+  [ -s "$omarchy_menu" ] || printf '{\n}\n' > "$omarchy_menu"
+  omarchy_menu_drop
+  # shellcheck disable=SC2016
+  row='  "setup.default.terminal.nex": {"icon":"","label":"Nex","checked":"[[ \"$(omarchy-default-terminal)\" == com.huacnlee.nex.desktop ]]","action":"printf %s\\\\n \"# Terminal emulator preference order for xdg-terminal-exec\" com.huacnlee.nex.desktop > ~/.config/xdg-terminals.list && omarchy-notification-send -g  \"$(omarchy-i18n default.terminalSet Nex)\""},'
+  # Before the file's last closing brace; the menu reads trailing commas.
+  # ENVIRON, not -v: awk would read the row's backslashes as escapes.
+  NEX_B="$omarchy_begin" NEX_R="$row" NEX_E="$omarchy_end" awk '
+    { lines[NR] = $0 } /^[[:space:]]*}[[:space:]]*$/ { last = NR }
+    END { for (i = 1; i <= NR; i++) { if (i == last) { print ENVIRON["NEX_B"]; print ENVIRON["NEX_R"]; print ENVIRON["NEX_E"] } print lines[i] } }' \
+    "$omarchy_menu" > "$omarchy_menu.nex" && mv "$omarchy_menu.nex" "$omarchy_menu"
+}
 
 if [ "$uninstall" = 1 ]; then
   [ -d "$app" ] || die "Nex is not installed in $destination."
@@ -53,6 +81,7 @@ if [ "$uninstall" = 1 ]; then
   if [ "$system" = Linux ]; then
     if [ "$(readlink "$command" 2>/dev/null)" = "$app/Nex" ]; then rm -f "$command"; fi
     rm -f "$entry" "$icon"
+    omarchy_menu_drop
   fi
   rm -rf "$app"
   printf 'Removed %s. Settings were kept.\n' "$app"
@@ -121,7 +150,14 @@ cp "$app/com.huacnlee.nex.png" "$icon"
 # Quoted, so a home directory with spaces works.
 # shellcheck disable=SC2016
 escaped="$(printf '%s' "$app/Nex" | sed 's/\\/\\\\/g; s/"/\\"/g; s/`/\\`/g; s/\$/\\$/g; s/[&|\\]/\\&/g')"
-sed "s|^Exec=.*|Exec=\"$escaped\"|" "$app/com.huacnlee.nex.desktop" > "$entry"
+# A terminal emulator, with the arguments xdg-terminal-exec passes it, so
+# the desktop (Omarchy's Super+Return, its TUIs) can open Nex as its terminal.
+sed -e "s|^Exec=.*|Exec=\"$escaped\"|" -e 's|^Categories=.*|Categories=System;TerminalEmulator;|' \
+  "$app/com.huacnlee.nex.desktop" > "$entry"
+printf '%s\n' 'X-TerminalArgExec=-e' 'X-TerminalArgDir=--working-directory=' 'X-TerminalArgTitle=--title=' \
+  'X-TerminalArgAppId=--app-id=' >> "$entry"
+grep -q '^Categories=' "$entry" || printf '%s\n' 'Categories=System;TerminalEmulator;' >> "$entry"
+omarchy_menu_add
 printf 'Installed %s\nOpen it from your applications, or run nex. Nex updates itself from then on.\n' "$app"
 # Missing libraries stop the app before it can say so itself.
 if command -v ldd >/dev/null; then

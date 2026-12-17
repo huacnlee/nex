@@ -1,5 +1,6 @@
-// Settings ▸ Themes: a row of tiles per appearance (the default, the
-// person's own, then the built-ins), each drawn in the theme's own colours
+// Settings ▸ Themes: a row of tiles per appearance (the default, on
+// Omarchy the system's theme, which follows `omarchy theme set` and so sits
+// in both rows, then the person's own and the built-ins), each drawn in the theme's own colours
 // with Rex's accent ring on the one in use; "⊕ New" in each header opens
 // the theme editor, a right click on a tile edits, duplicates or deletes
 // it, and "Import Theme" reads a Ghostty or iTerm theme file.
@@ -7,7 +8,7 @@
 import { Picker, Scroll, Text, View } from "nsh";
 import { AlertDialog } from "nsh/base";
 import { Menu } from "nsh/desktop";
-import { appearance } from "../state/appearance";
+import { appearance, omarchyTheme } from "../state/appearance";
 import { addImportedTheme, deleteCustomTheme, duplicateTheme, editTheme, newTheme, savedThemes } from "../state/customThemes";
 import { setSetting, settings } from "../state/settings";
 import { builtInThemes, type TerminalTheme } from "../state/themes";
@@ -85,6 +86,12 @@ function ThemeRow(props: { mode: "light" | "dark" }) {
   return (
     <Scroll horizontal class="pt-2.5 pb-2" testID={`theme-row-${props.mode}`}>
       <View class="flex-row gap-2.5">
+        {omarchyTheme() ? (
+          <>
+            <TileGroup caption="System" themes={[omarchyTheme()!]} mode={props.mode} />
+            <CardRule vertical />
+          </>
+        ) : null}
         <TileGroup caption="Default" themes={defaults()} mode={props.mode} />
         <CardRule vertical />
         {custom().length > 0 ? (

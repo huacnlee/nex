@@ -11,6 +11,8 @@ mod app_icon;
 mod children;
 mod draw;
 mod keys;
+mod launch;
+mod omarchy;
 mod paint;
 mod plugins;
 mod stats;
@@ -95,8 +97,11 @@ impl Nex {
     /// (`["super+enter", "super+shift+left"]`) on Windows while a window of
     /// the app is in front, before the shell does, and calls `listener` with
     /// the keystroke as given at each press. Later calls replace the list;
-    /// the returned function stops it. Elsewhere it takes nothing (the
-    /// keymap's bindings reach the app there).
+    /// the returned function stops it. On Linux a non-empty list asks the
+    /// Wayland compositor (Omarchy's Hyprland) to pass all its shortcuts to
+    /// a focused window of the app, where the keymap's bindings take them,
+    /// and an empty one gives them back; `listener` is not called and the
+    /// returned function does nothing there. Elsewhere it takes nothing.
     pub fn capture_super_keys(keystrokes: JsonValue, #[args(keystroke)] listener: Callback<String>, _cx: &mut ModuleCx) -> Stop {
         let keys: Vec<String> = serde_json::from_value(keystrokes).unwrap_or_default();
         superkeys::set_taken(&keys);
@@ -111,6 +116,15 @@ impl Nex {
                 }
             });
         }
+        // The JS stop runs as soon as the call's owner goes, which can be
+        // at once: Linux follows the last list instead, an empty one gives
+        // the shortcuts back.
+        #[cfg(target_os = "linux")]
+        superkeys::want_inhibited(!keys.is_empty());
+        #[cfg(target_os = "linux")]
+        spawn(async move {
+            let _ = run_on_main_thread(superkeys::apply_inhibited).await;
+        });
         #[cfg(not(windows))]
         let _ = listener;
         Stop::new(|| superkeys::set_taken(&[]))
@@ -148,6 +162,28 @@ impl Nex {
         Stop::new(move || drop(task))
     }
 
+    /// Calls `listener` with the Omarchy system theme (`{ name, appearance,
+    /// background, foreground, cursor, cursorText, selection, selectionText,
+    /// ansi }`, or null where there is none) now and each time `omarchy
+    /// theme set` changes it, until the returned function is called.
+    pub fn watch_omarchy_theme(#[args(theme)] listener: Callback<JsonValue>, _cx: &mut ModuleCx) -> Stop {
+        use futures_util::StreamExt;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let stop = Arc::new(AtomicBool::new(false));
+        let (tx, mut rx) = futures_channel::mpsc::unbounded::<JsonValue>();
+        omarchy::watch(stop.clone(), move |t| tx.unbounded_send(t).is_ok());
+        let task = spawn(async move {
+            while let Some(t) = rx.next().await {
+                listener.post(t);
+            }
+        });
+        Stop::new(move || {
+            stop.store(true, Ordering::Relaxed);
+            drop(task);
+        })
+    }
+
     /// Loads the plugins again (after editing init.lua).
     pub fn reload_plugins() {
         plugins::reload();
@@ -163,6 +199,18 @@ impl Nex {
     /// when the person backed out).
     pub fn plugin_reply(id: f64, answer: JsonValue) {
         plugins::reply(id as u64, answer);
+    }
+
+    /// What the command line asks this window to open (see `launch`):
+    /// `{ command, cwd, title }`, or null for the usual window.
+    pub fn launch() -> Option<JsonValue> {
+        let l = launch::parse(std::env::args().skip(1));
+        if l.is_empty() { None } else { serde_json::to_value(&l).ok() }
+    }
+
+    /// Ends the app: a window opened to run one program closes with it.
+    pub fn quit() {
+        std::process::exit(0);
     }
 
     /// This build's version.

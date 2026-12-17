@@ -16,9 +16,9 @@ async function send<T = unknown>(request: Record<string, unknown> | string, quie
   }
 }
 
-export async function newSession(name?: string, cwd?: string | null): Promise<number | null> {
+export async function newSession(name?: string, cwd?: string | null, command?: string[] | null): Promise<number | null> {
   const reply = await send<{ Session: [number, number, number] }>({
-    CreateSession: { name: name ?? null, cwd: cwd ?? null, command: null },
+    CreateSession: { name: name ?? null, cwd: cwd ?? null, command: command ?? null },
   });
   if (reply && "Session" in reply) {
     currentSessionId.set(reply.Session[0]);

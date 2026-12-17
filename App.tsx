@@ -64,6 +64,7 @@ import { ConfirmClose, Toasts } from "./src/overlays/Notices";
 import { SettingsWindow } from "./src/settings/SettingsWindow";
 import { DiagnosticsWindow } from "./src/diagnostics/DiagnosticsWindow";
 import { loadCustomThemes } from "./src/state/customThemes";
+import { followOmarchyTheme } from "./src/state/omarchyTheme";
 import { tabTitle } from "./src/workspace/titles";
 import { Onboarding } from "./src/onboarding/Onboarding";
 
@@ -115,11 +116,17 @@ function bindShortcuts() {
       // Windows' shell takes most Win+key combinations before the window
       // sees them: the app takes its Super shortcuts (Omarchy's) with a
       // keyboard hook while one of its windows is in front. Win+Space stays
-      // the system's: it switches the input method.
-      if (platform.os === "windows") {
+      // the system's: it switches the input method. On Linux, Omarchy's
+      // Hyprland keeps the same Super keys for its windows and workspaces:
+      // while the keymap binds Super, the compositor is asked to pass its
+      // shortcuts to Nex whenever a Nex window is focused.
+      if (platform.os === "windows" || platform.os === "linux") {
         const isSuper = (k: string) => /(^|\+)(super|win|cmd)\+/i.test(k);
         const superKeys = Object.keys(table).filter((k) => isSuper(k) && !/\+space$/i.test(k));
-        if (superKeys.length > 0) {
+        if (platform.os === "linux") {
+          // Follows the keymap: none bound to Super, the system has them.
+          Nex.captureSuperKeys(superKeys, () => {});
+        } else if (superKeys.length > 0) {
           const stop = Nex.captureSuperKeys(superKeys, (k: string) => table[k]?.({ keystroke: k }));
           cleanup(() => void stop.then((s) => s()));
         }
@@ -128,10 +135,17 @@ function bindShortcuts() {
   });
 }
 
+// Run as the system's terminal (`nex -e btop`, `--working-directory=DIR`):
+// the window opens a session of its own for that, and when the session
+// ends (the program exited) a window opened for a program closes with it.
+const launch = Nex.launch() as { command: string[] | null; cwd: string | null; title: string | null } | null;
+
 function Workspace() {
   // The window shows a session: the most recently active, or a new one
   // once connected to a server that has none.
   let creating = false;
+  let launchState: "pending" | "starting" | number | "done" = launch ? "pending" : "done";
+  let launchSeen = false;
   effect(() => {
     const st = status();
     const all = sessions();
@@ -140,6 +154,30 @@ function Workspace() {
       // Only a model the server sent says it has no session: before it
       // arrives the model is empty, and a new server starts one of its own.
       if (st.state !== "connected" || !received) return;
+      if (launch && launchState === "pending") {
+        launchState = "starting";
+        A.newSession(launch.title ?? undefined, launch.cwd, launch.command).then(
+          (id) => (launchState = id ?? "done"),
+          () => (launchState = "done"),
+        );
+        return;
+      }
+      if (launchState === "starting") return;
+      if (typeof launchState === "number") {
+        // The reply comes before the model shows the session: wait for it,
+        // then close the window once it is gone (only for a program).
+        const id = launchState;
+        if (all.some((s) => s.id === id)) launchSeen = true;
+        // Not shown yet: keep it chosen rather than pick another.
+        else if (!launchSeen) return;
+        else {
+          launchState = "done";
+          if (launch?.command) {
+            Nex.quit();
+            return;
+          }
+        }
+      }
       if (all.length === 0) {
         // Demo mode lays out sessions of its own.
         if (demoMode) return;
@@ -244,6 +282,7 @@ function App() {
   let win: WindowRef | undefined;
   const settingsLoaded = loadSettings();
   void loadCustomThemes();
+  followOmarchyTheme();
   applyAppearance();
   bindShortcuts();
   startNotifications(showPane);
