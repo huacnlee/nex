@@ -1,14 +1,16 @@
 // Settings ▸ Terminal, laid out as Rex's: Typography (the font, chosen
 // from a list, then one strip of captioned controls and a live preview in
 // the terminal theme), Advanced font settings (character spacing and
-// fallback fonts), colours, the cursor, selection, links and the shell.
+// fallback fonts), colours, the cursor, selection, links and the shell
+// (Windows: the default one, and shells added by hand).
 // Only settings the terminal honors are shown.
 
 import { platform, Text, View } from "nsh";
 import { terminalTheme } from "../state/appearance";
 import { BASE_LINE, setSetting, settings, type CursorBlink, type CursorStyle, type LinkHandling } from "../state/settings";
-import { Card, ControlStrip, DisclosureRow, FontPicker, IconButton, PopupSelect, Row, Section, Stepper, StripCell, Switch, TERMINAL_FONT, terminalFamilies } from "../ui";
-import { shellChoices } from "../state/shell";
+import { Button, Card, ControlStrip, DisclosureRow, FontPicker, IconButton, PopupSelect, Row, Section, Stepper, StripCell, Switch, TERMINAL_FONT, TextField, terminalFamilies } from "../ui";
+import { addCustomShell, removeCustomShell, shellChoices, shellsChoosable, updateCustomShell } from "../state/shell";
+import type { CustomShell } from "../state/settings";
 import { goTo } from "./SettingsWindow";
 
 /** The family the terminal draws with when none is set: the bundled one. */
@@ -105,12 +107,40 @@ function SelectionPreview() {
   );
 }
 
+/** A shell added by hand: its name, its command line and a remove button. */
+function CustomShellRow(props: { shell: CustomShell }) {
+  return (
+    <View>
+      <View class="h-px bg-separator" />
+      <View class="flex-row items-center gap-2 py-2" style={{ minHeight: 39 }}>
+        <TextField
+          label="Shell name"
+          placeholder="Name"
+          width={128}
+          value={props.shell.name}
+          onChange={(v) => updateCustomShell(props.shell.id, { name: v })}
+        />
+        <View class="flex-1">
+          <TextField
+            label="Shell command line"
+            placeholder={'"C:\\Program Files\\Git\\bin\\bash.exe" --login -i'}
+            mono
+            value={props.shell.command}
+            onChange={(v) => updateCustomShell(props.shell.id, { command: v })}
+          />
+        </View>
+        <IconButton icon="close" label={`Remove ${props.shell.name.trim() || "shell"}`} onPress={() => removeCustomShell(props.shell.id)} />
+      </View>
+    </View>
+  );
+}
+
 export function TerminalPage() {
   const s = settings;
   return (
     <View testID="page-terminal">
       {/* Windows only: macOS and Linux start the login shell. */}
-      {shellChoices().length > 0 ? (
+      <If when={shellsChoosable}>
         <Section footnote="New tabs and panes start this shell. Open a tab with another one from the ⌄ beside + in the toolbar, or New Tab with Shell… in the Command Palette.">
           <Card>
             <Row
@@ -121,14 +151,22 @@ export function TerminalPage() {
                   label="Default shell"
                   testID="terminal-shell"
                   value={s().shell}
-                  options={[{ value: "auto", label: `Automatic (${shellChoices()[0].name})` }, ...shellChoices().map((c) => ({ value: c.id, label: c.name }))]}
+                  options={[{ value: "auto", label: `Automatic (${shellChoices()[0]?.name ?? "PowerShell"})` }, ...shellChoices().map((c) => ({ value: c.id, label: c.name }))]}
                   onChange={(v) => setSetting("shell", v)}
                 />
               }
             />
+            <Row
+              label="Custom shells"
+              description="Offered beside the shells found here: a name and the command line that starts it."
+              control={<Button testID="custom-shell-add" label="Add" icon="plus" onPress={() => addCustomShell()} />}
+            />
+            <Each of={s().customShells} key={(c) => c.id}>
+              {(c) => <CustomShellRow shell={c()} />}
+            </Each>
           </Card>
         </Section>
-      ) : null}
+      </If>
       <Section title="Typography">
         <Card class="pb-1">
           <Row

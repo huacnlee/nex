@@ -87,7 +87,7 @@ export const commands: Command[] = [
   { id: "app.checkForUpdates", title: "Check for Updates...", group: "App", palette: true, keywords: "update upgrade version", run: () => void checkForUpdates() },
   { id: "app.installUpdate", title: "Install Update and Relaunch", group: "App", mac: ["cmd+shift+u"], palette: true, enabled: () => canInstallUpdate(), run: () => void installUpdate() },
   { id: "app.dismissNotice", title: "Dismiss Notice", group: "App", mac: ["cmd+shift+."], palette: false, run: () => dismissNotices() },
-  { id: "app.defaultShell", title: "Choose Default Shell...", group: "App", palette: true, page: true, keywords: "powershell pwsh nushell nu cmd", enabled: () => shellChoices().length > 0, run: () => openPalette({ kind: "defaultShell" }) },
+  { id: "app.defaultShell", title: "Choose Default Shell...", group: "App", palette: true, page: true, keywords: "powershell pwsh nushell nu cmd wsl linux", enabled: () => shellChoices().length > 0, run: () => openPalette({ kind: "defaultShell" }) },
   { id: "app.changeShortcut", title: "Change Shortcut...", group: "App", palette: true, run: () => openSettings("shortcuts") },
   { id: "app.reloadPlugins", title: "Reload Plugins", group: "App", palette: true, keywords: "rex lua init.lua", run: () => reloadPlugins() },
   // Session
@@ -100,7 +100,7 @@ export const commands: Command[] = [
   // Tab
   { id: "tab.new", title: "New Tab", group: "Tab", mac: ["cmd+t"], other: ["ctrl+shift+t"], palette: true, run: () => A.newTab() },
   { id: "tab.close", title: "Close Tab", group: "Tab", mac: ["cmd+alt+w"], other: ["ctrl+alt+shift+w"], palette: true, enabled: () => !!currentTab(), run: () => requestCloseTab(currentTab()!.id) },
-  { id: "tab.newWithShell", title: "New Tab with Shell...", group: "Tab", palette: true, page: true, keywords: "powershell pwsh nushell nu cmd profile", enabled: () => shellChoices().length > 0, run: () => openPalette({ kind: "newTabShell" }) },
+  { id: "tab.newWithShell", title: "New Tab with Shell...", group: "Tab", palette: true, page: true, keywords: "powershell pwsh nushell nu cmd wsl linux profile", enabled: () => shellChoices().length > 0, run: () => openPalette({ kind: "newTabShell" }) },
   { id: "tab.closeOthers", title: "Close Other Tabs", group: "Tab", palette: true, enabled: () => (currentSession()?.tabs.length ?? 0) > 1, run: () => closeOtherTabs() },
   { id: "tab.rename", title: "Rename Tab", group: "Tab", palette: true, page: true, enabled: () => !!currentTab(), run: () => openPalette({ kind: "renameTab", tab: currentTab()!.id }) },
   { id: "tab.next", title: "Show Next Tab", group: "Tab", mac: ["cmd+shift+]", "ctrl+tab"], other: ["ctrl+tab", "ctrl+shift+]"], palette: true, run: () => A.adjacentTab(1) },

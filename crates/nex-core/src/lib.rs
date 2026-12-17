@@ -7,6 +7,8 @@
 //!   progress and activity reports;
 //! - [`layout`]: split layouts;
 //! - [`server`]: sessions, tabs, panes and their programs;
+//! - [`shells`]: WSL distributions as shells, and splitting a typed
+//!   command line;
 //! - [`client`]: a connection to a server, and finding or starting one.
 
 pub mod client;
@@ -16,3 +18,4 @@ pub mod osc;
 pub mod paths;
 pub mod proto;
 pub mod server;
+pub mod shells;

@@ -28,6 +28,15 @@ export type FontStyle = "regular" | "italic" | "bold" | "boldItalic";
 export type SuperKey = "super" | "alt" | "ctrl" | "shift" | "ctrl+shift";
 export type RenderBoldItalic = "both" | "boldOnly" | "italicOnly" | "neither";
 
+/** A shell added by hand (Settings ▸ Terminal ▸ Custom shells): its name
+ * and the command line that starts it, split as Windows splits one. */
+export interface CustomShell {
+  /** Stable while it exists: `custom:` and a random suffix. */
+  id: string;
+  name: string;
+  command: string;
+}
+
 export interface StatusSettings {
   enabled: boolean;
   showInTabs: boolean;
@@ -54,8 +63,11 @@ export interface Settings {
   tabIconCount: number;
   tabIconColor: TabIconColor;
   shellIconTheme: ShellIconTheme;
-  /** The shell new panes start: "auto" or a shell's id ("nu", "pwsh", …). */
+  /** The shell new panes start: "auto" or a shell's id ("nu", "pwsh",
+   * "wsl:Ubuntu", "custom:…"). */
   shell: string;
+  /** Shells added by hand, offered beside those found (Windows). */
+  customShells: CustomShell[];
   showTabNumbers: boolean;
   // Interface ▸ Panes (customize)
   paddingX: number;
@@ -179,6 +191,7 @@ export const defaultSettings: Settings = {
   tabIconColor: "always",
   shellIconTheme: "default",
   shell: "auto",
+  customShells: [],
   showTabNumbers: false,
   paddingX: 10,
   paddingY: 6,

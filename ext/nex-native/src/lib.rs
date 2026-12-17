@@ -228,6 +228,12 @@ impl Nex {
         serde_json::to_string(&nex_core::server::available_shells()).unwrap_or_else(|_| "[]".into())
     }
 
+    /// A typed command line's arguments, as JSON (`["bash", "--login"]`):
+    /// double quotes group, as on Windows.
+    pub fn split_command(line: String) -> String {
+        serde_json::to_string(&nex_core::shells::split_command_line(&line)).unwrap_or_else(|_| "[]".into())
+    }
+
     /// The machine's name.
     pub fn host_name() -> String {
         std::env::var("COMPUTERNAME")

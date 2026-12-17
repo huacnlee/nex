@@ -92,7 +92,8 @@ pub struct ShellChoice {
     pub command: Vec<String>,
 }
 
-/// The shells installed here, in the order the app lists them.
+/// The shells installed here, in the order the app lists them; on Windows
+/// the WSL distributions follow, the default one first.
 pub fn available_shells() -> Vec<ShellChoice> {
     let mut out = Vec::new();
     let mut add = |id: &str, name: &str, exe: &str, args: &[&str]| {
@@ -108,6 +109,7 @@ pub fn available_shells() -> Vec<ShellChoice> {
         add("powershell", "Windows PowerShell", "powershell.exe", &["-NoLogo"]);
         add("nu", "Nushell", "nu.exe", &[]);
         add("cmd", "Command Prompt", "cmd.exe", &[]);
+        out.extend(crate::shells::wsl_shells());
     }
     #[cfg(not(windows))]
     {
