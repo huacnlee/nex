@@ -873,7 +873,7 @@ fn find_url(text: &str, at: usize) -> Option<String> {
 
 /// `list` resolved for the canvas's CSS font string: the first family that
 /// is installed and monospaced leads, as the cell metrics are measured in
-/// it, and the named families after it follow, for the canvas to draw the
+/// it, and the other named families follow, for the canvas to draw the
 /// characters it lacks (CJK, symbols, emoji) from them, glyph by glyph. A
 /// missing family measures as the system's proportional font, whose `i`
 /// and `M` differ in width, so the probe tells both kinds apart.
@@ -902,10 +902,11 @@ fn quote_family(f: &str) -> String {
 }
 
 /// The CSS family list [`css_family`] gives for `list`: its first named
-/// family that is `monospaced` (else `fallback`), then the named families
-/// after that one, deduplicated. Generic keywords are dropped, and so are
-/// the families before the chosen one, which failed the check: missing,
-/// or proportional and so not wanted for any glyph.
+/// family that is `monospaced` (else `fallback`), then the other named
+/// families in their order, deduplicated, generic keywords dropped. The
+/// ones before the chosen family stay too: a proportional fallback font
+/// (PingFang SC) comes before the defaults in the list and is wanted for
+/// the glyphs the chosen family lacks; a missing one is passed over.
 fn family_list(list: &str, mut monospaced: impl FnMut(&str) -> bool, fallback: &str) -> String {
     const GENERIC: [&str; 5] = ["monospace", "ui-monospace", "system-ui", "sans-serif", "serif"];
     let named: Vec<&str> = list
@@ -913,13 +914,10 @@ fn family_list(list: &str, mut monospaced: impl FnMut(&str) -> bool, fallback: &
         .map(|f| f.trim().trim_matches('"').trim_matches('\'').trim())
         .filter(|f| !f.is_empty() && !GENERIC.iter().any(|g| f.eq_ignore_ascii_case(g)))
         .collect();
-    let (first, rest) = match named.iter().position(|f| monospaced(f)) {
-        Some(i) => (named[i], &named[i + 1..]),
-        None => (fallback, &[][..]),
-    };
+    let first = named.iter().copied().find(|f| monospaced(f)).unwrap_or(fallback);
     let mut seen = vec![first.to_lowercase()];
     let mut out = vec![quote_family(first)];
-    for f in rest {
+    for f in named {
         if !seen.contains(&f.to_lowercase()) {
             seen.push(f.to_lowercase());
             out.push(quote_family(f));
@@ -1439,14 +1437,19 @@ mod tests {
             family_list("SF Mono, PingFang SC, Apple Color Emoji, Meslo LG S, Menlo", mono, "Menlo"),
             r#""SF Mono", "PingFang SC", "Apple Color Emoji", "Meslo LG S", Menlo"#
         );
-        // A missing or proportional family before the chosen one is
-        // dropped; generic keywords and repeats too.
+        // No font set: the proportional fallbacks before the first
+        // monospaced default still come ahead of the other defaults.
         assert_eq!(
-            family_list(r#"Missing Mono, Helvetica, "Menlo", monospace, pingfang sc, Menlo, PingFang SC"#, mono, "Menlo"),
-            r#"Menlo, "pingfang sc""#
+            family_list("PingFang SC, Apple Color Emoji, Meslo LG S, Menlo", mono, "Menlo"),
+            r#""Meslo LG S", "PingFang SC", "Apple Color Emoji", Menlo"#
         );
-        // Nothing monospaced: the platform's family alone.
-        assert_eq!(family_list("Helvetica, PingFang SC, sans-serif", mono, "Menlo"), "Menlo");
+        // Generic keywords and repeats are dropped.
+        assert_eq!(
+            family_list(r#"Missing Mono, "Menlo", monospace, pingfang sc, Menlo, PingFang SC"#, mono, "Menlo"),
+            r#"Menlo, "Missing Mono", "pingfang sc""#
+        );
+        // Nothing monospaced: the platform's family leads.
+        assert_eq!(family_list("Helvetica, PingFang SC, sans-serif", mono, "Menlo"), r#"Menlo, Helvetica, "PingFang SC""#);
         assert_eq!(family_list("", mono, "monospace"), "monospace");
     }
 
