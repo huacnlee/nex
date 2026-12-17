@@ -86,14 +86,14 @@ function ThemeRow(props: { mode: "light" | "dark" }) {
   return (
     <Scroll horizontal class="pt-2.5 pb-2" testID={`theme-row-${props.mode}`}>
       <View class="flex-row gap-2.5">
-        <TileGroup caption="Default" themes={defaults()} mode={props.mode} />
-        <CardRule vertical />
         {omarchyTheme() ? (
           <>
             <TileGroup caption="System" themes={[omarchyTheme()!]} mode={props.mode} />
             <CardRule vertical />
           </>
         ) : null}
+        <TileGroup caption="Default" themes={defaults()} mode={props.mode} />
+        <CardRule vertical />
         {custom().length > 0 ? (
           <>
             <TileGroup caption="Custom" themes={custom()} mode={props.mode} />

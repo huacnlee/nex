@@ -135,10 +135,17 @@ function bindShortcuts() {
   });
 }
 
+// Run as the system's terminal (`nex -e btop`, `--working-directory=DIR`):
+// the window opens a session of its own for that, and when the session
+// ends (the program exited) a window opened for a program closes with it.
+const launch = Nex.launch() as { command: string[] | null; cwd: string | null; title: string | null } | null;
+
 function Workspace() {
   // The window shows a session: the most recently active, or a new one
   // once connected to a server that has none.
   let creating = false;
+  let launchState: "pending" | "starting" | number | "done" = launch ? "pending" : "done";
+  let launchSeen = false;
   effect(() => {
     const st = status();
     const all = sessions();
@@ -147,6 +154,30 @@ function Workspace() {
       // Only a model the server sent says it has no session: before it
       // arrives the model is empty, and a new server starts one of its own.
       if (st.state !== "connected" || !received) return;
+      if (launch && launchState === "pending") {
+        launchState = "starting";
+        A.newSession(launch.title ?? undefined, launch.cwd, launch.command).then(
+          (id) => (launchState = id ?? "done"),
+          () => (launchState = "done"),
+        );
+        return;
+      }
+      if (launchState === "starting") return;
+      if (typeof launchState === "number") {
+        // The reply comes before the model shows the session: wait for it,
+        // then close the window once it is gone (only for a program).
+        const id = launchState;
+        if (all.some((s) => s.id === id)) launchSeen = true;
+        // Not shown yet: keep it chosen rather than pick another.
+        else if (!launchSeen) return;
+        else {
+          launchState = "done";
+          if (launch?.command) {
+            Nex.quit();
+            return;
+          }
+        }
+      }
       if (all.length === 0) {
         // Demo mode lays out sessions of its own.
         if (demoMode) return;
