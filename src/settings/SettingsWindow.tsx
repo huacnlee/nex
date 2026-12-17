@@ -3,7 +3,7 @@
 // detail area (back/forward, the page title, 560 pt of grouped cards).
 // Only settings this app honors are shown.
 
-import { cleanup, computed, effect, platform, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, effect, platform, Scroll, signal, Text, untracked, View, type ScrollRef } from "nsh";
 import { TitleBar } from "nsh/base";
 import { Window, type WindowRef } from "nsh/desktop";
 import { settingsOpen, settingsPage } from "../state/ui";
@@ -207,6 +207,13 @@ function fitOnScreen(w: WindowRef) {
 
 export function SettingsWindow() {
   let win: WindowRef | undefined;
+  // Each page opens at its top: the detail is one scroll view for every
+  // page, which would otherwise keep the last page's offset.
+  let scroll: ScrollRef | undefined;
+  effect(() => {
+    settingsPage();
+    untracked(() => scroll?.scrollTo({ y: 0, animated: false }));
+  });
   // Once it has opened (and the platform has placed it), keep it on screen.
   effect(() => {
     if (!settingsOpen()) return;
@@ -243,7 +250,7 @@ export function SettingsWindow() {
         <Sidebar />
         <View class="flex-1">
           <DetailTitleBar title={title()} />
-          <Scroll class="flex-1" testID="settings-scroll">
+          <Scroll class="flex-1" testID="settings-scroll" ref={(r) => (scroll = r)}>
             <View class="self-center w-full max-w-[600px] px-5 pt-3 pb-8">
               <Page />
             </View>

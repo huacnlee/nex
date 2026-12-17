@@ -366,6 +366,11 @@ export function CommandPalette() {
     return PAGE_TITLE[p.kind] ?? "";
   };
 
+  // Whether there are no rows, apart from the rows themselves: the list is
+  // made again only when this flips, not each time the rows are rebuilt
+  // (a new list would start back at its top).
+  const empty = computed(() => rows().length === 0);
+
   // Up to 15 rows, never past the window: 75 above, the field, the footer
   // and a margin below.
   const room = signal(15 * 28);
@@ -401,11 +406,17 @@ export function CommandPalette() {
                 ) : null
               }
             />
-            <View class="mt-1.5" style={{ height: rows().length === 0 ? 28 : listHeight(), overflow: "hidden" }}>
-              {rows().length === 0 ? (
+            <View class="mt-1.5" style={{ height: empty() ? 28 : listHeight(), overflow: "hidden" }}>
+              {empty() ? (
                 <EmptyRow text={page().kind === "renameSession" ? "Type a new name" : "No matches"} />
               ) : (
-                <ScrollList rows={rows()} selected={selected()} onSelect={(i) => selected.set(i)} onRun={(i) => rows()[i]?.run()} />
+                <ScrollList
+                  rows={rows()}
+                  selected={selected()}
+                  search={`${page().kind}\n${query()}`}
+                  onSelect={(i) => selected.set(i)}
+                  onRun={(i) => rows()[i]?.run()}
+                />
               )}
             </View>
             {page().kind === "commands" ? (
@@ -425,16 +436,33 @@ export function CommandPalette() {
 
 import { Scroll } from "nsh";
 
-function ScrollList(props: { rows: Row[]; selected: number; onSelect: (i: number) => void; onRun: (i: number) => void }) {
+function ScrollList(props: {
+  rows: Row[];
+  selected: number;
+  /** The page and query the rows answer; a new search reveals the selection. */
+  search: string;
+  onSelect: (i: number) => void;
+  onRun: (i: number) => void;
+}) {
   // Each row's view, by its key, to reveal the selected one.
   const views = new Map<string, any>();
+  // What was last revealed. The rows are rebuilt whenever the model behind
+  // them changes (a pane's title or directory, a session's activity), with
+  // the same selection; revealing it again then would pull a list scrolled
+  // away with the wheel back to the selected row, seconds later.
+  let shown = "";
   effect(() => {
     const i = props.selected;
+    const key = props.rows[i]?.key;
+    const now = `${props.search}\n${i}\n${key}`;
+    if (key == null || now === shown) return;
     // Scroll only when the selection leaves the list, and only as far as it
     // must: moving down past the last visible row pages the list on one row
     // at a time, as lists do (the row's group header shows with the first).
-    const key = props.rows[i]?.key;
-    untracked(() => (key != null ? views.get(key) : null)?.reveal?.({ vertical: "nearest", animated: false }));
+    const view = views.get(key);
+    if (!view?.reveal) return;
+    shown = now;
+    untracked(() => view.reveal({ vertical: "nearest", animated: false }));
   });
   return (
     <Scroll class="flex-1">
