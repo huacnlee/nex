@@ -226,6 +226,10 @@ pub fn mouse_report(
 
 /// Whether the current macOS keyboard layout is a U.S. / ASCII layout
 /// (where Option is not needed to type `@`, `{`, `}`, `|`, etc.).
+///
+/// Reads `com.apple.HIToolbox`'s `AppleCurrentKeyboardLayoutInputSourceID`
+/// through `CFPreferences` (thread-safe) rather than Carbon's `TIS*` APIs,
+/// which assert the macOS main queue (`SIGTRAP` on `nsh-engine`).
 #[cfg(target_os = "macos")]
 pub fn macos_us_keyboard_layout() -> bool {
     use std::ffi::{c_char, c_void};
@@ -233,27 +237,48 @@ pub fn macos_us_keyboard_layout() -> bool {
     const UTF8: u32 = 0x0800_0100;
     #[link(name = "CoreFoundation", kind = "framework")]
     unsafe extern "C" {
+        fn CFStringCreateWithBytes(
+            alloc: *const c_void,
+            bytes: *const u8,
+            num_bytes: CFIndex,
+            encoding: u32,
+            is_external: u8,
+        ) -> *const c_void;
+        fn CFPreferencesCopyAppValue(key: *const c_void, app_id: *const c_void) -> *const c_void;
+        fn CFGetTypeID(cf: *const c_void) -> usize;
+        fn CFStringGetTypeID() -> usize;
         fn CFStringGetLength(string: *const c_void) -> CFIndex;
         fn CFStringGetMaximumSizeForEncoding(length: CFIndex, encoding: u32) -> CFIndex;
         fn CFStringGetCString(string: *const c_void, buffer: *mut c_char, size: CFIndex, encoding: u32) -> u8;
         fn CFRelease(cf: *const c_void);
     }
-    #[link(name = "Carbon", kind = "framework")]
-    unsafe extern "C" {
-        static kTISPropertyInputSourceID: *const c_void;
-        fn TISCopyCurrentKeyboardLayoutInputSource() -> *const c_void;
-        fn TISGetInputSourceProperty(source: *const c_void, key: *const c_void) -> *const c_void;
-    }
+    const KEY: &[u8] = b"AppleCurrentKeyboardLayoutInputSourceID";
+    const APP: &[u8] = b"com.apple.HIToolbox";
+    // SAFETY: CoreFoundation strings and preference values created/copied here
+    // are checked for null and released before returning; `CFPreferences` is
+    // safe to call from any thread.
     unsafe {
-        let src = TISCopyCurrentKeyboardLayoutInputSource();
-        if src.is_null() {
+        let key = CFStringCreateWithBytes(std::ptr::null(), KEY.as_ptr(), KEY.len() as CFIndex, UTF8, 0);
+        let app = CFStringCreateWithBytes(std::ptr::null(), APP.as_ptr(), APP.len() as CFIndex, UTF8, 0);
+        if key.is_null() || app.is_null() {
+            if !key.is_null() {
+                CFRelease(key);
+            }
+            if !app.is_null() {
+                CFRelease(app);
+            }
             return true;
         }
-        let id = TISGetInputSourceProperty(src, kTISPropertyInputSourceID);
-        let is_us = if !id.is_null() {
-            let size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(id), UTF8) + 1;
+        let val = CFPreferencesCopyAppValue(key, app);
+        CFRelease(key);
+        CFRelease(app);
+        if val.is_null() {
+            return true;
+        }
+        let is_us = if CFGetTypeID(val) == CFStringGetTypeID() {
+            let size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(val), UTF8) + 1;
             let mut buf = vec![0u8; size.max(1) as usize];
-            if CFStringGetCString(id, buf.as_mut_ptr().cast(), size, UTF8) != 0 {
+            if CFStringGetCString(val, buf.as_mut_ptr().cast(), size, UTF8) != 0 {
                 let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
                 let name = String::from_utf8_lossy(&buf[..end]);
                 is_us_layout_id(&name)
@@ -263,7 +288,7 @@ pub fn macos_us_keyboard_layout() -> bool {
         } else {
             true
         };
-        CFRelease(src);
+        CFRelease(val);
         is_us
     }
 }
@@ -282,6 +307,7 @@ fn is_us_layout_id(id: &str) -> bool {
             | "com.apple.keylayout.USExtended"
             | "com.apple.keylayout.Dvorak"
             | "com.apple.keylayout.Colemak"
+            | "com.apple.keylayout.PinyinKeyboard"
     )
 }
 
@@ -339,7 +365,10 @@ mod tests {
     fn us_layout_detection() {
         assert!(is_us_layout_id("com.apple.keylayout.US"));
         assert!(is_us_layout_id("com.apple.keylayout.ABC"));
+        assert!(is_us_layout_id("com.apple.keylayout.PinyinKeyboard"));
         assert!(!is_us_layout_id("com.apple.keylayout.German"));
+        // Must be safe off the macOS main thread (nsh-engine runs on a worker thread).
+        let _ = std::thread::spawn(macos_us_keyboard_layout).join().unwrap();
     }
 
     #[test]
