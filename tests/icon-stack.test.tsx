@@ -137,6 +137,10 @@ test("stackLayerGeometry fits stacked layers inside a square bounding box with a
   expect(g3[0].width > g3[1].width).toBe(true);
   expect(g3[1].width > g3[2].width).toBe(true);
 
+  // One alone is landscape too, in the middle.
+  const [g1] = stackLayerGeometry(22, 1);
+  expect([g1.width, g1.height, g1.left, g1.top]).toEqual([20, 16, 1, 3]);
+
   const g2 = stackLayerGeometry(22, 2);
   expect(g2[1].top).toBe(0);
   expect(g2[0].top + g2[0].height).toBe(22);

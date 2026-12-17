@@ -195,9 +195,9 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       <TabIconStack tab={props.tab} active={lit()} size={22} />
       <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "font-medium text-foreground" : "text-tab-foreground-inactive"} />
       {hovered() ? (
-        <IconButton testID={`sidebar-tab-close-${props.index}`} variant="pane" icon="close" label={hint("tab.close", "Close Tab")} onPress={() => requestCloseTab(props.tab.id)} />
+        <IconButton testID={`sidebar-tab-close-${props.index}`} variant="tab" icon="close" label={hint("tab.close", "Close Tab")} onPress={() => requestCloseTab(props.tab.id)} />
       ) : lit() ? (
-        <IconButton testID={`sidebar-tab-more-${props.index}`} variant="pane" icon="dots" label="Tab Menu" onPress={() => void menu()} />
+        <IconButton testID={`sidebar-tab-more-${props.index}`} variant="tab" icon="dots" label="Tab Menu" onPress={() => void menu()} />
       ) : settings().activityInTabs && activity() !== "Idle" ? (
         <View class="w-6 items-center">
           <StatusDot activity={activity()} />

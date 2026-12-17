@@ -1370,6 +1370,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tar",
+ "url",
  "windows-sys 0.61.2",
 ]
 

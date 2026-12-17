@@ -31,6 +31,7 @@ export { SectionHeader } from "./section-header";
 export { KeyValue, StatusCard, Metric, LegendItem, JsonBlock, TextArea, CheckboxField, NavItem, ToolbarPill, PillDivider, CardHeader, EmptyState, InspectorCard, InspectorSection, middleTruncate } from "./data";
 export { DataGrid, SkeletonRows, type GridColumn } from "./table";
 export { SeriesChart, type ChartSeries } from "./chart";
+export { Marquee } from "./marquee";
 export { NavPill } from "./nav-pill";
 export { FontPicker } from "./font-picker";
 export { glassOn, glassAlpha, translucent, glassControl, glassGround, glassBackdrop, glassPill, frosted, windowMaterial, secondaryWindowMaterial, glassSurface } from "./glass";

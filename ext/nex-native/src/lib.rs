@@ -10,6 +10,7 @@
 mod app_icon;
 mod children;
 mod draw;
+mod files;
 mod fonts;
 mod keys;
 mod launch;

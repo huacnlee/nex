@@ -98,6 +98,7 @@ function PaneCard(props: {
   // native view is the view's, and its parent may hear a leave as the
   // pointer goes into it), or over the rest of the pane.
   const overTerminal = signal(false);
+  const filesOver = signal(false);
   const overPane = signal(false);
   const hovered = () => overTerminal() || overPane();
   effect(() => {
@@ -297,9 +298,13 @@ function PaneCard(props: {
         onCopy={(e) => {
           if (settings().copyOnSelect) Clipboard.writeText(e.text);
         }}
+        openLinks={settings().linkHandling !== "neverOpen"}
         onOpenLink={(e) => openLink(e.url)}
+        onFileDrag={(e: { over: boolean }) => filesOver.set(e.over)}
         onSearchResults={(e) => find.update((f) => (f && f.pane === props.id ? { ...f, count: e.count, current: e.current } : f))}
       />
+      {/* Where files dragged in will go. */}
+      {filesOver() ? <View testID="pane-file-drop" class="pointer-events-none absolute inset-0 rounded-(--radius-pane) border-2 border-ring" /> : null}
       <If when={find()?.pane === props.id}>
         <FindBar pane={props.id} />
       </If>

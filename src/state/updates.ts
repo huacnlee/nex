@@ -4,7 +4,7 @@
 // the app quits or on "Install Update and Relaunch". Sessions run in the
 // server, so a relaunch keeps them going.
 
-import { signal } from "nsh";
+import { computed, signal } from "nsh";
 import { checkForUpdate, downloadUpdate, installAndRestart, installOnQuit, shellInfo, type AppUpdate } from "nsh/updater";
 import { setSetting, settings } from "./settings";
 import { showToast } from "./toasts";
@@ -23,6 +23,36 @@ export type UpdateState =
   | { kind: "error"; message: string };
 
 export const updateState = signal<UpdateState>({ kind: "idle" });
+
+/** Whether the person is to be told: they asked, or an update is ready. */
+const telling = signal(false);
+
+export interface UpdateNotice {
+  text: string;
+  /** Under way: a spinner, nothing to press. */
+  busy: boolean;
+  /** Downloaded: only the relaunch is left. */
+  ready: boolean;
+  action?: string;
+}
+
+/** What the update notice says now; null: none. */
+export const updateNotice = computed((): UpdateNotice | null => {
+  const s = updateState();
+  if (!telling()) return null;
+  switch (s.kind) {
+    case "available":
+      return { text: `Nex ${s.update.version} is available`, busy: false, ready: false, action: s.update.canInstall ? "Update Now" : undefined };
+    case "downloading":
+      return { text: s.progress ? `Downloading update… ${Math.round(s.progress * 100)}%` : "Downloading update…", busy: true, ready: false };
+    case "ready":
+      return { text: "Update ready. Your terminal tabs won't be lost", busy: false, ready: true, action: "Relaunch Now" };
+    default:
+      return null;
+  }
+});
+
+export const dismissUpdateNotice = () => telling.set(false);
 
 /** The installed version ("0.1.0 (1)"), or null in a development run. */
 export function installedVersion(): string | null {
@@ -66,7 +96,7 @@ export async function checkForUpdates(opts: { quiet?: boolean } = {}): Promise<v
   const st = updateState();
   // A downloaded update stays ready; checking again would only find it again.
   if (st.kind === "ready" || st.kind === "downloading") {
-    if (!opts.quiet) showToast({ kind: "info", title: `Nex ${st.update.version} is ${st.kind === "ready" ? "ready to install" : "downloading"}` }, 3000);
+    if (!opts.quiet) telling.set(true);
     return;
   }
   if (!updatesAvailableHere()) {
@@ -90,7 +120,7 @@ export async function checkForUpdates(opts: { quiet?: boolean } = {}): Promise<v
       return;
     }
     updateState.set({ kind: "available", update: found });
-    if (!opts.quiet) showToast({ kind: "info", title: `Nex ${found.version} is available` }, 4000);
+    if (!opts.quiet) telling.set(true);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     updateState.set({ kind: "error", message });
@@ -103,6 +133,7 @@ export async function checkForUpdates(opts: { quiet?: boolean } = {}): Promise<v
 async function download(update: AppUpdate, quiet: boolean): Promise<boolean> {
   if (busy) return false;
   busy = true;
+  if (!quiet) telling.set(true);
   updateState.set({ kind: "downloading", update, progress: 0 });
   try {
     await downloadUpdate(({ received, total }) => {
@@ -114,15 +145,7 @@ async function download(update: AppUpdate, quiet: boolean): Promise<boolean> {
       onQuit = true;
     }
     updateState.set({ kind: "ready", update, onQuit });
-    showToast(
-      {
-        kind: "success",
-        title: `Nex ${update.version} is ready`,
-        body: onQuit ? "It installs when Nex quits. Sessions keep running." : "Restart to install it. Sessions keep running.",
-        action: { label: "Restart", run: () => void installUpdate() },
-      },
-      quiet ? 8000 : 6000,
-    );
+    telling.set(true);
     return true;
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);

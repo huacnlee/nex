@@ -3,9 +3,9 @@
 // runs). Closing the window detaches; programs keep running in `nexd`.
 
 import { startShellSync } from "./src/state/shell";
-import { cleanup, computed, effect, keymap, mount, platform, untracked, View } from "nsh";
+import { cleanup, computed, effect, keymap, mount, platform, signal, untracked, View } from "nsh";
 import { Nex } from "nex-native";
-import { Window, type WindowRef } from "nsh/desktop";
+import { Application, Window, type WindowRef } from "nsh/desktop";
 import { currentSession, currentSessionId, modelReceived, reconcileSession, sessions, startRex, status, tabOfPane } from "./src/nex/client";
 import * as A from "./src/nex/actions";
 import { applyAppearance } from "./src/state/appearance";
@@ -281,6 +281,14 @@ function Workspace() {
 
 function App() {
   let win: WindowRef | undefined;
+  // Closed on macOS, the app stays in the Dock. A press on its icon (or a
+  // second launch elsewhere) brings the window back: opened again, out of
+  // the Dock if minimized, and in front of the app's other windows.
+  const open = signal(true);
+  Application.on("reopen", () => {
+    if (untracked(open)) win?.focus();
+    else open.set(true);
+  });
   const settingsLoaded = loadSettings();
   void loadCustomThemes();
   followOmarchyTheme();
@@ -323,6 +331,8 @@ function App() {
     <>
       <Window
         id="main"
+        open={open()}
+        onOpenChange={(e) => open.set(e.open)}
         ref={(r) => {
           win = r;
           mainWindow.set(r);

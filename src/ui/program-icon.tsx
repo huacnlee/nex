@@ -4,9 +4,9 @@
 // - `ProgramTile` draws one framed rectangular/squircle tile (colourful or
 //   monochrome, respecting `tabIconColor` and `shellIconTheme`).
 // - `ProgramGlyph` draws the matching monochrome glyph for pane headers.
-// - `TabIconStack` fits 1–3 stacked pane tiles inside a balanced square
-//   bounding box (e.g. 22 × 22 pt): when stacked, the front tile is a wider
-//   landscape card (~22 × 16 pt) and background tiles step progressively
+// - `TabIconStack` fits 1–3 pane tiles inside a balanced square bounding
+//   box (e.g. 22 × 22 pt): the front tile is always a landscape card
+//   (20 × 16 pt alone, ~22 × 16 pt on a stack) and background tiles step progressively
 //   upward and narrower with beveled rims and depth sheen.
 
 import { Image, View } from "nsh";
@@ -279,7 +279,7 @@ export function ProgramTile(props: {
   const kind = () => props.kind ?? identifyProgram(props.pane);
   const dark = () => appearance() === "dark";
   const r = () => props.radius ?? Math.max(4, Math.round(Math.min(w(), h()) * 0.34));
-  const glyphSize = () => Math.max(9, Math.round(Math.min(w(), h()) * 0.68));
+  const glyphSize = () => Math.max(9, Math.round(Math.min(w(), h()) * 0.74));
 
   const boxStyle = () => {
     const k = kind();
@@ -293,18 +293,6 @@ export function ProgramTile(props: {
           ? { backgroundImage: VISUALS[k].bg }
           : { backgroundColor: color("tab-icon") };
 
-    const shadow = dark()
-      ? d === 0
-        ? "0 0 0 0.75px rgba(0,0,0,0.65), 0 1.5px 3px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.2)"
-        : "0 0 0 0.75px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.16)"
-      : d === 0
-        ? isLight
-          ? "0 0 0 0.75px rgba(0,0,0,0.2), 0 1.5px 3px rgba(0,0,0,0.12), inset 0 0 0 0.75px rgba(0,0,0,0.1)"
-          : "0 0 0 0.75px rgba(0,0,0,0.2), 0 1.5px 3px rgba(0,0,0,0.14), inset 0 1px 0 rgba(255,255,255,0.28)"
-        : d === 1
-          ? "0 0 0 0.75px rgba(0,0,0,0.17), 0 1px 2px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.35)"
-          : "0 0 0 0.75px rgba(0,0,0,0.14), inset 0 1px 0 rgba(255,255,255,0.3)";
-
     return {
       width: w(),
       height: h(),
@@ -317,7 +305,9 @@ export function ProgramTile(props: {
             ? "rgba(255,255,255,0.18)"
             : "rgba(255,255,255,0.12)"
         : "#ffffff",
-      boxShadow: shadow,
+      // No shadow, as in Rex: a hairline sets the rim off its ground, and a
+      // light tile off its rim.
+      boxShadow: dark() ? "0 0 0 0.5px rgba(0,0,0,0.5)" : `0 0 0 0.5px rgba(0,0,0,0.16)${isLight ? ", inset 0 0 0 0.5px rgba(0,0,0,0.14)" : ""}`,
       backgroundImage: fill.backgroundImage,
       backgroundColor: fill.backgroundColor,
     };
@@ -365,7 +355,10 @@ export interface StackLayerGeom {
 
 export function stackLayerGeometry(size: number, count: number): StackLayerGeom[] {
   if (count <= 1) {
-    return [{ depth: 0, width: size, height: size, top: 0, left: 0, radius: Math.round(size * 0.28), opacity: 1 }];
+    // Rex's: a landscape card too, 20 × 16 pt at 22, in the middle.
+    const width = Math.round(size * 0.9);
+    const height = Math.round(size * 0.73);
+    return [{ depth: 0, width, height, top: (size - height) / 2, left: (size - width) / 2, radius: Math.round(height * 0.36), opacity: 1 }];
   }
   if (count === 2) {
     const step = Math.round(size * 0.16); // ~3.5 pt at 22

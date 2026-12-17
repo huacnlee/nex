@@ -57,12 +57,15 @@ async function copySelection() {
   if (text) await Clipboard.writeText(text);
 }
 
-/** Paste (Nex's key for it): the clipboard's text; with none (an image),
+/** Paste (Nex's key for it): the paths of files copied in Finder or
+ * Explorer, else the clipboard's text; with neither (an image),
  * Ctrl+V for the program to read the clipboard itself, as Windows Terminal
  * does: that is how Claude Code and the like paste images. */
 async function pasteClipboard() {
   const t = terminalRef(pane());
   if (!t) return;
+  const files = await Clipboard.readFiles();
+  if (files.length) return t.pasteFiles(files);
   const text = await Clipboard.readText();
   if (text) t.paste(text);
   else t.sendText("\x16");

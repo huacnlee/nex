@@ -14,7 +14,8 @@
 //! selection gestures (word on a double press, line on a triple, a rectangle
 //! with Alt), extends with Shift, reports to programs that track the mouse
 //! (Shift overrides), scrolls the scrollback (or sends arrows on the
-//! alternate screen) and opens links with Ctrl (Cmd).
+//! alternate screen) and opens links: with a click, or with Ctrl (Cmd)
+//! held where the program takes the mouse.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -36,6 +37,7 @@ use nex_core::emu::ghostty_vt::{focus, paste};
 use nex_core::proto::PaneId;
 
 use crate::draw::{self, Metrics};
+use crate::files;
 use crate::keys::{self, Binding, MouseGeometry};
 use crate::paint::{Highlights, RowPaint, Theme};
 use crate::store::{PaneTerm, invalidate, store};
@@ -99,6 +101,9 @@ pub struct NexTerminalProps {
     /// Send focus in/out reports to programs that ask (default on).
     #[prop(default = true)]
     pub report_focus: Prop<bool>,
+    /// Whether a press on a link reports it (`onOpenLink`; default on).
+    #[prop(default = true)]
+    pub open_links: Prop<bool>,
     /// What screen readers call it.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -123,7 +128,7 @@ pub enum NexTerminalEvent {
     /// A selection ended: its text (the app copies it when it wants to).
     #[args(text)]
     Copy(SharedString),
-    /// A link was opened (Ctrl/Cmd-press): its target.
+    /// A link was opened (a click, or Ctrl/Cmd-press): its target.
     #[args(url)]
     OpenLink(SharedString),
     /// The terminal's size in cells, as laid out here.
@@ -140,6 +145,9 @@ pub enum NexTerminalEvent {
     /// "start", "move" or "end", at a point of the page.
     #[args(phase, x, y)]
     PaneDrag(SharedString, f64, f64),
+    /// Files are dragged over the terminal (`over`), or no longer.
+    #[args(over)]
+    FileDrag(bool),
 }
 
 /// The methods of a [`NexTerminal`]'s ref.
@@ -190,6 +198,12 @@ impl NexTerminalApi {
     /// control characters that could end the bracket made harmless).
     pub fn paste(&self, text: String) {
         self.t.paste(&text);
+    }
+
+    /// Pastes the paths of the files at `uris` (`file:` URLs), as a drop of
+    /// them does.
+    pub fn paste_files(&self, uris: Vec<String>) {
+        self.t.paste(&files::text_of(&uris));
     }
 
     /// Sends `text` to the program as typed.
@@ -273,6 +287,9 @@ struct View_ {
     last_cell: Rc<Cell<(u16, u16)>>,
     report_focus: Memo<bool>,
     pane_drag_modifier: Memo<Option<SharedString>>,
+    open_links: Memo<bool>,
+    /// The link under the press, opened if it ends as a click.
+    pressed_link: Rc<RefCell<Option<String>>>,
     key_encoder: Rc<RefCell<gkey::Encoder>>,
     mouse_encoder: Rc<RefCell<mouse::Encoder>>,
     gesture: Rc<RefCell<Gesture>>,
@@ -337,15 +354,40 @@ impl View_ {
         }
     }
 
-    /// Pastes `text`; with none (an image, files), sends Ctrl+V instead, as
+    /// Pastes the paths of files copied in a file manager, else the text;
+    /// with neither (an image), sends Ctrl+V instead, as
     /// Windows Terminal does, so a program that pastes images itself (Claude
     /// Code, for one) reads the clipboard on its own.
-    fn paste_or_key(&self, text: &str) {
-        if text.is_empty() {
+    fn paste_or_key(&self, text: &str, uris: &[String]) {
+        let files = files::text_of(uris);
+        if !files.is_empty() {
+            // The text beside them is only their names.
+            self.paste(&files);
+        } else if text.is_empty() {
             self.send(&[0x16]);
         } else {
             self.paste(text);
         }
+    }
+
+    /// Files, or a page's image or link, dropped here: their paths go in as
+    /// a paste, with a space for what follows.
+    fn dropped(&self, e: &FileDropEvent) {
+        self.cx.emit(NexTerminalEvent::FileDrag(false));
+        let mut uris = e.uris.clone();
+        match files::keep(&e.files) {
+            Ok(kept) => uris.extend(kept),
+            Err(err) => log::warn!("could not keep a dropped file: {err}"),
+        }
+        let mut words = vec![files::text_of(&uris)];
+        words.extend(e.links.iter().cloned());
+        words.retain(|w| !w.is_empty());
+        if words.is_empty() {
+            return;
+        }
+        self.sink.focus();
+        self.cx.emit(NexTerminalEvent::Press);
+        self.paste(&format!("{} ", words.join(" ")));
     }
 
     fn paste(&self, text: &str) {
@@ -466,19 +508,26 @@ impl View_ {
         self.sink.focus();
         self.cx.emit(NexTerminalEvent::Press);
         let mods = e.modifiers;
+        let (col, row) = self.cell_at(e.position);
+        // Ctrl/Cmd-press opens a link, also where the program has the mouse.
+        self.pressed_link.take();
+        if e.clicks <= 1 && self.open_links.get_untracked() {
+            let link = self.link_at(col, row);
+            if mods.ctrl || mods.cmd {
+                if let Some(url) = link {
+                    self.cx.emit(NexTerminalEvent::OpenLink(url.into()));
+                    return;
+                }
+            } else if !mods.shift && !mods.alt {
+                // A click does too, once let go without selecting.
+                *self.pressed_link.borrow_mut() = link;
+            }
+        }
         if self.tracking() && !mods.shift {
             self.drag.set(Some(DragKind::Report(mouse::Button::Left)));
             self.last_cell.set(self.cell_at(e.position));
             self.report(mouse::Action::Press, Some(mouse::Button::Left), &mods, e.position);
             return;
-        }
-        let (col, row) = self.cell_at(e.position);
-        // Ctrl/Cmd-press opens a link.
-        if (mods.ctrl || mods.cmd) && e.clicks <= 1 {
-            if let Some(url) = self.link_at(col, row) {
-                self.cx.emit(NexTerminalEvent::OpenLink(url.into()));
-                return;
-            }
         }
         // The pane-drag modifier held: the pane moves, nothing is selected.
         if self.pane_drag_held(&mods) {
@@ -527,11 +576,18 @@ impl View_ {
         }
         // The modifier held over the terminal: the pane can be grabbed.
         let grab = e.pressed_button.is_none() && self.pane_drag_held(&e.modifiers);
-        let want = if grab { Cursor::Default } else { Cursor::Text };
+        let (col, row) = self.cell_at(e.position);
+        let held = e.modifiers.ctrl || e.modifiers.cmd;
+        let want = if grab {
+            Cursor::Default
+        } else if e.pressed_button.is_none() && self.open_links.get_untracked() && (held || !self.tracking()) && self.link_at(col, row).is_some() {
+            Cursor::Pointer
+        } else {
+            Cursor::Text
+        };
         if self.pane_cursor.get_untracked() != want {
             self.pane_cursor.set(want);
         }
-        let (col, row) = self.cell_at(e.position);
         match self.drag.get() {
             Some(DragKind::Select) if e.pressed_button.is_some() => {
                 let t = self.term();
@@ -597,8 +653,13 @@ impl View_ {
                 }
                 self.selection_changed();
                 let text = self.selection_text();
+                let pressed = self.pressed_link.take();
                 if !text.is_empty() {
                     self.cx.emit(NexTerminalEvent::Copy(text.into()));
+                } else if let Some(url) = pressed
+                    && self.link_at(col, row).as_ref() == Some(&url)
+                {
+                    self.cx.emit(NexTerminalEvent::OpenLink(url.into()));
                 }
             }
             // Ended above.
@@ -661,8 +722,33 @@ impl View_ {
                 }
             }
         }
-        // A URL in the row's text around the point.
-        let paint = t.row(row as usize).get_untracked();
+        // A URL in the text around the point: the row's, with the rows it
+        // wraps from and to.
+        let wraps = |y: u16| t.emu.borrow().terminal().grid_ref(viewport(0, y)).and_then(|g| g.row()).and_then(|r| r.is_wrapped()).unwrap_or(false);
+        let rows = t.emu.borrow().rows();
+        let mut first = row;
+        while first > 0 && wraps(first - 1) {
+            first -= 1;
+        }
+        let mut last = row;
+        while last + 1 < rows && wraps(last) {
+            last += 1;
+        }
+        let mut text = String::new();
+        let mut at = 0;
+        for y in first..=last {
+            let line = self.row_text(y);
+            if y == row {
+                at = text.len() + line.char_indices().nth(col as usize).map(|(i, _)| i).unwrap_or(0);
+            }
+            text.push_str(&line);
+        }
+        find_url(&text, at)
+    }
+
+    /// The text of a row on screen, one character per column.
+    fn row_text(&self, row: u16) -> String {
+        let paint = self.term().row(row as usize).get_untracked();
         let mut chars: Vec<char> = vec![' '; paint.cols as usize];
         for r in &paint.texts {
             if r.centred {
@@ -677,9 +763,7 @@ impl View_ {
                 }
             }
         }
-        let text: String = chars.iter().collect();
-        let at = text.char_indices().nth(col as usize).map(|(i, _)| i).unwrap_or(0);
-        find_url(&text, at)
+        chars.iter().collect()
     }
 
     /// Recomputes the search's matches and the highlights on screen.
@@ -840,6 +924,12 @@ impl View_ {
     }
 }
 
+/// Chinese or Japanese text and its punctuation, which follows a URL with
+/// no space between.
+fn is_cjk(c: char) -> bool {
+    matches!(c, '\u{3000}'..='\u{9fff}' | '\u{ff00}'..='\u{ffef}')
+}
+
 /// A URL in `text` covering byte `at`.
 fn find_url(text: &str, at: usize) -> Option<String> {
     const SCHEMES: [&str; 5] = ["https://", "http://", "ftp://", "mailto:", "file://"];
@@ -849,7 +939,7 @@ fn find_url(text: &str, at: usize) -> Option<String> {
         while let Some(i) = text[from..].find(scheme) {
             let start = from + i;
             let end = text[start..]
-                .find(|c: char| c.is_whitespace() || "<>\"'`|".contains(c))
+                .find(|c: char| c.is_whitespace() || "<>\"'`|“”‘’".contains(c) || is_cjk(c))
                 .map(|e| start + e)
                 .unwrap_or(text.len());
             let mut url = &text[start..end];
@@ -980,6 +1070,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
     });
     let report_focus = computed(move || props.report_focus.get());
     let pane_drag_modifier = computed(move || props.pane_drag_modifier.get());
+    let open_links = computed(move || props.open_links.get());
 
     let v = View_ {
         pane: Rc::new(Cell::new(props.pane.get_untracked() as PaneId)),
@@ -1001,6 +1092,8 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         last_cell: Rc::new(Cell::new((u16::MAX, u16::MAX))),
         report_focus,
         pane_drag_modifier,
+        open_links,
+        pressed_link: Rc::new(RefCell::new(None)),
         key_encoder: Rc::new(RefCell::new(gkey::Encoder::new().expect("key encoder"))),
         mouse_encoder: Rc::new(RefCell::new(mouse::Encoder::new().expect("mouse encoder"))),
         gesture: Rc::new(RefCell::new(Gesture::new().expect("selection gesture"))),
@@ -1368,13 +1461,14 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             .label(move || props.accessibility_label.get().unwrap_or_else(|| "Terminal".into()))
             .on_change(move |text: &str| change.sink_changed(text))
             .on_composition_change(move |c: &Composition| compose.sink_composed(c))
-            .on_paste(move |p: &PasteEvent| paste_v.paste_or_key(&p.text))
+            .on_paste(move |p: &PasteEvent| paste_v.paste_or_key(&p.text, &p.uris))
             .on_focus(move || focus_v.focused.set(true))
             .on_blur(move || blur.focused.set(false))
     };
 
     let (down, mv, up, wh, ctx) = (v.clone(), v.clone(), v.clone(), v.clone(), v.clone());
     let hover_cx = v.cx.clone();
+    let drop_v = v.clone();
     view()
         .overflow_hidden()
         .cursor({
@@ -1396,6 +1490,15 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         })
         .on_mouse_up(move |e: &MouseEvent| up.mouse_up(e))
         .on_wheel(move |e: &WheelEvent| wh.wheel(e))
+        .on_file_drag_enter({
+            let cx = hover_cx.clone();
+            move |_: &FileDragEvent| cx.emit(NexTerminalEvent::FileDrag(true))
+        })
+        .on_file_drag_leave({
+            let cx = hover_cx.clone();
+            move || cx.emit(NexTerminalEvent::FileDrag(false))
+        })
+        .on_file_drop(move |e: &FileDropEvent| drop_v.dropped(e))
         .on_context_menu(move |e: &ContextMenuEvent| {
             ctx.cx.emit(NexTerminalEvent::ContextMenu(e.position.x.0 as f64, e.position.y.0 as f64))
         })
@@ -1460,5 +1563,6 @@ mod tests {
         assert_eq!(find_url(line, 40).as_deref(), Some("http://x.io"));
         assert_eq!(find_url(line, 1), None);
         assert_eq!(find_url("(https://a.b/c_(d))", 3).as_deref(), Some("https://a.b/c_(d)"));
+        assert_eq!(find_url("见：https://a.b/pull/69。接着", "见：https".len()).as_deref(), Some("https://a.b/pull/69"));
     }
 }

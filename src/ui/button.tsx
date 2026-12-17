@@ -33,7 +33,9 @@ export type ButtonVariant =
   /** A quiet neutral button: a faint fill and a hairline (Cancel in dialogs). */
   | "quiet"
   /** Solid red, white label: the action that ends something, in dialogs. */
-  | "danger";
+  | "danger"
+  /** Green on a green tint: the update notice's Relaunch Now. */
+  | "success";
 
 export type ButtonSize = "sm" | "md" | "lg" | "dialog";
 
@@ -45,6 +47,7 @@ const VARIANT: Record<ButtonVariant, { box: string; text: string; icon: IconTone
   link: { box: "", text: "text-link hover:opacity-80", icon: "link" },
   quiet: { box: "bg-button-quiet border border-button-quiet-border hover:bg-button-quiet-hover active:opacity-85", text: "text-foreground font-medium", icon: "foreground" },
   danger: { box: "bg-danger hover:bg-danger-hover active:opacity-90", text: "text-danger-foreground font-medium", icon: "danger-foreground" },
+  success: { box: "bg-success-tint hover:opacity-85 active:opacity-70", text: "text-success font-medium", icon: "success" },
 };
 
 const SIZE: Record<ButtonSize, { h: string; px: string; text: string; shape: string }> = {
@@ -94,8 +97,12 @@ export type IconButtonVariant =
   | "toolbar"
   /** Pane header action: 24 pt, low-contrast until hovered. */
   | "pane"
+  /** A tab's own (close, menu): as `pane`, a circle in the round tab. */
+  | "tab"
   /** In popovers and fields: 24 pt circle. */
   | "plain"
+  /** A filled 24 pt circle: a notice's close button. */
+  | "filled"
   /** A filled 36 × 24 capsule (copy buttons in Settings). */
   | "capsule"
   /** A toolbar button's menu (the ⌄ beside +). */
@@ -106,7 +113,9 @@ export type IconButtonVariant =
 const ICON_VARIANT: Record<IconButtonVariant, { box: string; live: string; size: number; tone: IconTone; pressedTone: IconTone }> = {
   toolbar: { box: "w-8 h-8 rounded-full", live: "hover:bg-tab-hover active:bg-toolbar-pressed", size: 16, tone: "toolbar-icon", pressedTone: "foreground" },
   pane: { box: "w-6 h-6 rounded-[6px]", live: "hover:bg-tab-hover active:bg-toolbar-pressed", size: 14, tone: "pane-icon", pressedTone: "pane-icon-hover" },
+  tab: { box: "w-6 h-6 rounded-full", live: "hover:bg-tab-hover active:bg-toolbar-pressed", size: 14, tone: "pane-icon", pressedTone: "pane-icon-hover" },
   plain: { box: "w-6 h-6 rounded-full", live: "hover:bg-panel-field active:bg-panel-border", size: 14, tone: "fg-muted", pressedTone: "foreground" },
+  filled: { box: "w-6 h-6 rounded-full bg-toolbar-pressed", live: "hover:opacity-80", size: 13, tone: "foreground", pressedTone: "foreground" },
   capsule: { box: "w-9 h-6 rounded-full bg-button", live: "hover:bg-segment-selected", size: 13, tone: "foreground", pressedTone: "foreground" },
   /** A toolbar button's menu (the ⌄ beside +): narrow, softly squared. */
   menu: { box: "w-4 h-6 rounded-[5px]", live: "hover:bg-tab-hover active:bg-toolbar-pressed", size: 12, tone: "toolbar-icon", pressedTone: "foreground" },

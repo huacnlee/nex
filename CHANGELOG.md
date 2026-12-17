@@ -4,9 +4,15 @@
 
 - Settings ▸ Plugins installs plugins with one press (DiffDeck, Linear, Jira, Homemade), with a page for each plugin's options, API key (kept in the macOS Keychain) and shortcuts. It also updates, turns off and uninstalls them. No terminal or `init.lua` needed.
 - Plugins and Developer have their own icon colors in Settings, and the pane header's buttons match Rex's size and spacing.
+- Files dropped on a terminal, or copied in Finder or Explorer and pasted, go in as their paths, so Claude Code and other agents can read them. An image dragged out of a web page is saved to a temporary file first.
+- A click opens a link in the terminal, whole where it wraps over several lines. Where the program takes the mouse, hold Cmd (Ctrl).
+- The update notice is a capsule, as Rex's: it says what the update is doing, stays until you close it, and offers Relaunch Now.
+- A window in the background is opaque under Glass.
+- A press on the Dock icon brings the main window back, minimized or closed.
+- Tab icons have no shadow, and one alone is landscape, as in Rex. A sidebar tab's close button is round when hovered.
 - Stacked tab icons (Rex's icon stack): split-pane tabs show up to 3 layered program/agent icons (Antigravity, Claude, Codex, Gemini, Cursor, Neovim/Vim, Git, Docker, SSH, Cargo/NSH, Node/Python, and shells) inside a 22 × 22 pt square frame with live foreground process detection in `nex-core`, matching monochrome pane header glyphs, pathless OSC title + `cwd` pairing, and live controls in Settings ▸ Interface ▸ Tabs (`tabIconCount`, `tabIconColor`, `shellIconTheme`).
 - Native support for Rex's `SuperDesignTokens` theme format (`--super-*` semantic tokens) across all 41 built-in Rex themes and Rex `themes.json` import, with third-party copyright notices in `THIRD_PARTY_NOTICES.md`.
-- Terminal panes stay opaque in their theme's exact `--super-term-bg` color under macOS Glass without muddying inactive light panes; window and Settings glass stays airy and translucent even when inactive.
+- Terminal panes stay opaque in their theme's exact `--super-term-bg` color under macOS Glass without muddying inactive light panes.
 - Settings cards, sidebar, search field, and selection row follow Rex's grouped elevation hierarchy when "Tint with theme" is enabled, with a single-layer glass surface and two-line bevel divider.
 - Sidebar tabs match Rex's 30 pt height with native macOS 27 interactive Liquid Glass (`regular interactive`), and narrowing the sidebar hides secondary title-bar buttons instead of clipping `+`.
 - On Omarchy, Settings ▸ Themes has a System theme: Omarchy's current one. Chosen for Light or Dark Mode, the terminal follows `omarchy theme set` as the desktop changes theme.

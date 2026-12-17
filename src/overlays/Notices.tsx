@@ -6,6 +6,7 @@ import { Text, View } from "nsh";
 import { settings } from "../state/settings";
 import { dismissToast, toasts, type Toast } from "../state/toasts";
 import { confirmClose } from "../state/ui";
+import { UpdateNotice } from "./UpdateNotice";
 import { Button, Dialog, Icon, IconButton, PanelFrame, popTransition, type ColorToken, type IconName } from "../ui";
 
 const KIND_ICON: Record<Toast["kind"], [IconName, ColorToken]> = {
@@ -17,15 +18,18 @@ const KIND_ICON: Record<Toast["kind"], [IconName, ColorToken]> = {
   success: ["doneCircle", "success"],
 };
 
+/** How far notices keep from the window's edges. */
+const EDGE = 10;
+
 export function Toasts(props: { onShowPane: (pane: number) => void }) {
   const pos = () => settings().toastPosition;
   const place = () => {
     const p = pos();
     const s: Record<string, number> = {};
     if (p.startsWith("top")) s.top = 54;
-    else s.bottom = 16;
-    if (p.endsWith("Left")) s.left = 16;
-    else if (p.endsWith("Right")) s.right = 16;
+    else s.bottom = EDGE;
+    if (p.endsWith("Left")) s.left = EDGE;
+    else if (p.endsWith("Right")) s.right = EDGE;
     else {
       s.left = 0;
       s.right = 0;
@@ -76,6 +80,7 @@ export function Toasts(props: { onShowPane: (pane: number) => void }) {
           );
         }}
       </Each>
+      <UpdateNotice />
     </View>
   );
 }
