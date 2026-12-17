@@ -25,7 +25,7 @@ export type StatusKind = "working" | "blocked" | "error" | "done";
 export type Sound = "attention" | "warning" | "error" | "success" | "ready" | "loading" | "tap";
 export type CloseConfirm = "always" | "ifRunning" | "never";
 export type FontStyle = "regular" | "italic" | "bold" | "boldItalic";
-export type SuperKey = "super" | "alt";
+export type SuperKey = "super" | "alt" | "ctrl" | "shift" | "ctrl+shift";
 export type RenderBoldItalic = "both" | "boldOnly" | "italicOnly" | "neither";
 
 export interface StatusSettings {
@@ -136,7 +136,8 @@ export interface Settings {
    * for panes and tabs, Default's for the rest). */
   keymap: "default" | "omarchy";
   /** What Omarchy's Super means: the Windows / Command key ("super"), or a
-   * stand-in for it ("alt") where the system keeps Super. */
+   * stand-in for it (Alt, Ctrl, Shift or Ctrl+Shift) where the system keeps
+   * Super. */
   superKey: SuperKey;
   /** The app's icon (Settings ▸ General ▸ App Icon): one of
    * src/state/appIcon.ts's. */

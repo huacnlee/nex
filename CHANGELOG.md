@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- On Omarchy (and other Wayland desktops), Omarchy's keymap with Super itself takes the Super keys from the system while a Nex window is focused: Super+W, Super+arrows, Super+1–9 and the rest reach Nex instead of moving Hyprland's windows and workspaces. Other windows keep Omarchy's keys.
+- Super can also stand for Ctrl, Shift or Ctrl+Shift, besides Alt. The Fn key is not offered: keyboards handle it themselves and never send it to an app.
+
 ## 0.1.2
 
 - Nex counts anonymous usage: the screens opened and a few actions, never what is in a terminal. Settings ▸ General ▸ Share anonymous usage turns it off.

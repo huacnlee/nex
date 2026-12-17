@@ -41,3 +41,15 @@ test("Super can stand for Alt", () => {
   expect(keys("pane.zoom", "alt").includes("alt+f")).toBe(false);
   expect(withSuper("ctrl+shift+p", "alt")).toBe("ctrl+shift+p");
 });
+
+test("Super can stand for Ctrl, Shift or both", () => {
+  expect(withSuper("super+w", "ctrl")).toBe("ctrl+w");
+  expect(withSuper("super+shift+left", "ctrl")).toBe("ctrl+shift+left");
+  expect(withSuper("super+enter", "shift")).toBe("shift+enter");
+  // Two modifiers stand in, in keymap order.
+  expect(withSuper("super+w", "ctrl+shift")).toBe("ctrl+shift+w");
+  expect(withSuper("super+alt+f", "ctrl+shift")).toBe("ctrl+alt+shift+f");
+  // A key that already has one of them would collide: unbound.
+  expect(withSuper("super+shift+left", "ctrl+shift")).toBe(null);
+  expect(withSuper("super+shift+left", "shift")).toBe(null);
+});

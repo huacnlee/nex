@@ -115,11 +115,17 @@ function bindShortcuts() {
       // Windows' shell takes most Win+key combinations before the window
       // sees them: the app takes its Super shortcuts (Omarchy's) with a
       // keyboard hook while one of its windows is in front. Win+Space stays
-      // the system's: it switches the input method.
-      if (platform.os === "windows") {
+      // the system's: it switches the input method. On Linux, Omarchy's
+      // Hyprland keeps the same Super keys for its windows and workspaces:
+      // while the keymap binds Super, the compositor is asked to pass its
+      // shortcuts to Nex whenever a Nex window is focused.
+      if (platform.os === "windows" || platform.os === "linux") {
         const isSuper = (k: string) => /(^|\+)(super|win|cmd)\+/i.test(k);
         const superKeys = Object.keys(table).filter((k) => isSuper(k) && !/\+space$/i.test(k));
-        if (superKeys.length > 0) {
+        if (platform.os === "linux") {
+          // Follows the keymap: none bound to Super, the system has them.
+          Nex.captureSuperKeys(superKeys, () => {});
+        } else if (superKeys.length > 0) {
           const stop = Nex.captureSuperKeys(superKeys, (k: string) => table[k]?.({ keystroke: k }));
           cleanup(() => void stop.then((s) => s()));
         }

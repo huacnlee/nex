@@ -95,8 +95,11 @@ impl Nex {
     /// (`["super+enter", "super+shift+left"]`) on Windows while a window of
     /// the app is in front, before the shell does, and calls `listener` with
     /// the keystroke as given at each press. Later calls replace the list;
-    /// the returned function stops it. Elsewhere it takes nothing (the
-    /// keymap's bindings reach the app there).
+    /// the returned function stops it. On Linux a non-empty list asks the
+    /// Wayland compositor (Omarchy's Hyprland) to pass all its shortcuts to
+    /// a focused window of the app, where the keymap's bindings take them,
+    /// and an empty one gives them back; `listener` is not called and the
+    /// returned function does nothing there. Elsewhere it takes nothing.
     pub fn capture_super_keys(keystrokes: JsonValue, #[args(keystroke)] listener: Callback<String>, _cx: &mut ModuleCx) -> Stop {
         let keys: Vec<String> = serde_json::from_value(keystrokes).unwrap_or_default();
         superkeys::set_taken(&keys);
@@ -111,6 +114,15 @@ impl Nex {
                 }
             });
         }
+        // The JS stop runs as soon as the call's owner goes, which can be
+        // at once: Linux follows the last list instead, an empty one gives
+        // the shortcuts back.
+        #[cfg(target_os = "linux")]
+        superkeys::want_inhibited(!keys.is_empty());
+        #[cfg(target_os = "linux")]
+        spawn(async move {
+            let _ = run_on_main_thread(superkeys::apply_inhibited).await;
+        });
         #[cfg(not(windows))]
         let _ = listener;
         Stop::new(|| superkeys::set_taken(&[]))
