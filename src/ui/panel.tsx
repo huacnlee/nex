@@ -52,7 +52,7 @@ export function PanelFrame(props: {
         class={`rounded-(--radius-panel) p-1.5 overflow-hidden ${glassOn() ? "" : "border border-panel-border"}`}
         style={{
           ...frosted(color("panel"), props.elevation),
-          ...(glassOn() && props.elevation === "toast" ? { boxShadow: paneGlassEdge() } : {}),
+          ...(glassOn() && props.elevation === "toast" ? { boxShadow: paneGlassEdge(true) } : {}),
           ...(props.radius != null ? { borderRadius: props.radius } : {}),
         }}
       >

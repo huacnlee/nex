@@ -157,16 +157,17 @@ export function selectedGlass() {
 }
 
 /** A pane's edge under glass, as Rex's: a slab whose top and bottom catch
- * the light, its sides hardly, set off from the window by a fine dark line. */
-export function paneGlassEdge(): string {
+ * the light, its sides hardly, set off from the window by a fine dark line.
+ * In a dark theme the light also falls a little way in: with `glow` as
+ * shadows, for a box that keeps its size, else see [`paneGlassGlow`]. */
+export function paneGlassEdge(glow = false): string {
   return (
     appearance() === "dark"
       ? [
           "inset 0 1px 0 rgba(255,255,255,0.1)",
           "inset 0 -1px 0 rgba(255,255,255,0.14)",
           "inset 0 0 0 1px rgba(255,255,255,0.04)",
-          "inset 0 8px 8px -8px rgba(255,255,255,0.09)",
-          "inset 0 -8px 8px -8px rgba(255,255,255,0.12)",
+          ...(glow ? ["inset 0 8px 8px -8px rgba(255,255,255,0.09)", "inset 0 -8px 8px -8px rgba(255,255,255,0.12)"] : []),
           "0 0 0 1px rgba(0,0,0,0.4)",
         ]
       : [
@@ -175,6 +176,19 @@ export function paneGlassEdge(): string {
           "0 0 0 0.5px rgba(0,0,0,0.12)",
         ]
   ).join(", ");
+}
+
+/** The light that falls in from the top and bottom edges of a box `height`
+ * points tall, as `inset 0 ±8px 8px -8px` shadows would draw it (a blur's
+ * falloff). As gradients, since a blurred inset shadow is blurred again in
+ * the window server at every size: with a few panes, dragging the edge
+ * between them missed a third of the frames. */
+export function paneGlassGlow(height: number): string | undefined {
+  if (appearance() !== "dark" || height <= 0) return undefined;
+  const falloff = [[0, 0.5], [2, 0.31], [4, 0.16], [6, 0.067], [8, 0.023], [10, 0]];
+  const glow = (to: string, alpha: number) =>
+    `linear-gradient(${to}, ${falloff.map(([y, k]) => `rgba(255,255,255,${(alpha * k).toFixed(4)}) ${((y / height) * 100).toFixed(3)}%`).join(", ")})`;
+  return `${glow("to bottom", 0.09)}, ${glow("to top", 0.12)}`;
 }
 
 /** Rex's two-line sidebar edge: a dark hairline paired with a bright specular

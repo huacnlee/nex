@@ -17,7 +17,7 @@ import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
 import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
-import { color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls, AppMark, popTransition, paneGlassEdge, ProgramGlyph } from "../ui";
+import { color, colorTransition, duration, motion, glassAlpha, glassOn, Icon, IconButton, shortcutLabel, terminalFamilies, shadow, translucent, WindowControls, AppMark, popTransition, paneGlassEdge, paneGlassGlow, ProgramGlyph } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
 import { paneTitle, paneTitleParts } from "./titles";
@@ -182,6 +182,7 @@ function PaneCard(props: {
         // Its edge is light and shade, not a border (see `paneGlassEdge`).
         // (Compact: none; the hairlines between panes are the gaps.)
         boxShadow: glassOn() && !compact() ? (lit() ? `inset 0 0 0 1px ${color("ring")}` : paneGlassEdge()) : undefined,
+        backgroundImage: glassOn() && !compact() && !lit() ? paneGlassGlow(props.h) : undefined,
       }}
       onMouseEnter={() => {
         overPane.set(true);

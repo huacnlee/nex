@@ -72,21 +72,26 @@ frame for JavaScript and the engine together. So what matters is how many canvas
   it. Scrolling by one line draws one row, not all of them.
 - **Resizing panes.** A pane asks its program for a new size once the size has rested for 60 ms, and the panes the
   pointer passes while an edge is dragged are not hovered (that made their header buttons at every step).
+- **The panes' edges** under glass had blurred inset shadows, which the window server blurs again at every size; the
+  commit then waits for it, and a third of the frames of a drag were late. The glow is two gradients now
+  (`paneGlassGlow`), within 3 of 255 levels of the shadows where compared.
 - **The Command Palette** is a `List`; its rows, and the parts of the server's model that did not change
   (`src/nex/share.ts`), stay the same objects, so an update makes only the views of what changed again.
 
 The FPS monitor's median with one step per display frame (`requestAnimationFrame`) for 8 seconds, a 1400x900 window on
-a 120 Hz 8-core Mac, the two builds run alternately. The machine was busy with other work (load average 30-60), which
-shows in the spread; the main thread's CPU time per frame says what is left of the 8.3 ms a frame has:
+a 120 Hz 8-core Mac, the two builds run alternately, two runs each. The machine was busy with other work (load average
+30-97), which shows in the spread:
 
-| | Before | After | Main thread CPU per frame, after |
-| --- | ---: | ---: | ---: |
-| Scrolling a terminal by 2 lines | 14-16 fps | 91-115 fps | 2 ms |
-| Moving the edge between 3 panes | 16-35 fps | 82-88 fps | 3 ms |
-| Moving the Command Palette's selection | 110-114 fps | 94-114 fps | 1.6 ms |
+| | Before | After |
+| --- | ---: | ---: |
+| Scrolling a terminal by 2 lines | 12 fps | 62-109 fps |
+| Moving a vertical edge between 3 panes | 21-22 fps | 87-116 fps |
+| Moving a horizontal edge between them | 36-39 fps | 103 fps |
+| Moving the Command Palette's selection | 110-118 fps | 97-112 fps |
 
-The palette's gain is in its spikes: the heaviest commit went from 410 items in 15 ms to 98 in 2.6 ms. What is left of
-a resize is AppKit's: placing the views, their tracking areas, and the commit to the window server.
+At a load average of 7-8, leaving out the blurred shadows alone took the vertical edge from 107-113 to 120 fps, and late
+frames from 21-32% to none. The palette's gain is in its spikes: the heaviest commit went from 410 items in 15 ms to 98
+in 2.6 ms.
 
 ### Server
 
