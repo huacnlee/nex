@@ -94,7 +94,7 @@ export function Value(props: { text: string; mono?: boolean; selectable?: boolea
   );
 }
 
-type AppIconTone = "general" | "interface" | "themes" | "terminal" | "shortcuts" | "integrations" | "notifications" | "remote" | "developer" | "server";
+type AppIconTone = "general" | "interface" | "themes" | "terminal" | "shortcuts" | "integrations" | "notifications" | "plugins" | "remote" | "developer" | "server";
 
 /** Rex's full-colour tile fills: a top-to-bottom gradient per category
  * (Themes a colour wheel). */
@@ -105,8 +105,9 @@ const APP_ICON_FILL: Partial<Record<AppIconTone, () => string>> = {
   terminal: () => `linear-gradient(180deg, ${color("icon-terminal-hi")}, ${color("icon-terminal-lo")})`,
   shortcuts: () => `linear-gradient(180deg, ${color("icon-shortcuts-hi")}, ${color("icon-shortcuts-lo")})`,
   notifications: () => `linear-gradient(180deg, ${color("icon-notifications-hi")}, ${color("icon-notifications-lo")})`,
-  developer: () => `linear-gradient(160deg, ${color("icon-developer-hi")}, ${color("icon-developer-lo")})`,
-  general: () => `linear-gradient(180deg, ${color("icon-developer-hi")}, ${color("icon-developer-lo")})`,
+  plugins: () => `linear-gradient(180deg, ${color("icon-plugins-hi")}, ${color("icon-plugins-lo")})`,
+  developer: () => `linear-gradient(180deg, ${color("icon-developer-hi")}, ${color("icon-developer-lo")})`,
+  general: () => `linear-gradient(180deg, ${color("icon-general-hi")}, ${color("icon-general-lo")})`,
 };
 
 const APP_ICON_FLAT: Record<AppIconTone, string> = {
@@ -117,6 +118,7 @@ const APP_ICON_FLAT: Record<AppIconTone, string> = {
   shortcuts: "bg-fg-placeholder",
   integrations: "bg-chart-1",
   notifications: "bg-status-error",
+  plugins: "bg-chart-5",
   remote: "bg-chart-5",
   developer: "bg-fg-tertiary",
   server: "bg-chart-2",
@@ -143,12 +145,11 @@ function WindowGlyph() {
  * colours with a glyph. */
 export function AppIcon(props: { icon: IconName; tone: AppIconTone }) {
   const fill = () => APP_ICON_FILL[props.tone];
-  // On the silver tiles (General, Developer) a dark glyph: a light one was
-  // lost on them.
+  // On General's silver tile a dark glyph: a light one was lost on it.
   const glyph = (): IconTone =>
     props.tone === "terminal"
       ? "icon-terminal-glyph"
-      : props.tone === "general" || props.tone === "developer"
+      : props.tone === "general"
         ? "icon-silver-glyph"
         : props.tone === "shortcuts"
           ? "icon-shortcuts-glyph"

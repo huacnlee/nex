@@ -1,5 +1,6 @@
 // Rex plugins (rexpluginmarketplace.com): Lua code in ~/.config/nex that
-// adds actions and keys, as in Rex. nex-native runs the Lua; this side
+// adds actions and keys, as in Rex. Settings ▸ Plugins installs them and
+// sets their options. nex-native downloads and runs the Lua; this side
 // answers what only the app can do: a picker or a text field in the
 // Command Palette, a new window (a tab here) or split, the panes' list.
 // Plugin actions show in the Command Palette and their keys are bound
@@ -10,10 +11,10 @@ import { Nex } from "nex-native";
 import * as A from "../nex/actions";
 import { currentSession, currentTab, focusedPaneId, model, paneInfo, tabOfPane } from "../nex/client";
 import { layoutPanes, type SplitDirection } from "../nex/types";
+import { catalogPlugin, type CatalogPlugin } from "./plugin-catalog";
 import { closeOverlay, openPalette, overlay } from "./ui";
 import { showToast } from "./toasts";
 
-export const MARKETPLACE_URL = "https://rexpluginmarketplace.com/";
 
 export interface PluginAction {
   name: string;
@@ -25,10 +26,23 @@ export interface PluginAction {
   hidden: boolean;
 }
 
+/** A folder in plugins/. */
+export interface InstalledPlugin {
+  id: string;
+  enabled: boolean;
+  /** init.lua loads it, with options of its own. */
+  byInit: boolean;
+  options: Record<string, unknown>;
+  /** `owner/repo` and the commit, for one Nex downloaded. */
+  repository: string | null;
+  commit: string | null;
+  error: string | null;
+}
+
 export interface PluginState {
   configDir: string;
   init: boolean;
-  installed: string[];
+  plugins: InstalledPlugin[];
   actions: PluginAction[];
   binds: { key: string; action: string }[];
   errors: string[];
@@ -70,6 +84,7 @@ export async function startPlugins() {
         }
         pluginState.set(e as PluginState);
         for (const err of (e as PluginState).errors) showToast({ kind: "error", title: "A plugin didn't load", body: err });
+        for (const p of (e as PluginState).plugins) if (p.error) showToast({ kind: "error", title: `${pluginName(p.id)} didn't load`, body: p.error });
         break;
       case "host":
         void answer(e.id, e.kind, e.params ?? {});
@@ -86,6 +101,100 @@ export async function startPlugins() {
 
 export function reloadPlugins() {
   Nex.reloadPlugins();
+}
+
+// Installing and setting up.
+
+export const pluginName = (id: string) => catalogPlugin(id)?.name ?? id;
+
+export const installedPlugin = (id: string) => pluginState()?.plugins.find((p) => p.id === id);
+
+/** What is being done to a plugin, by id: its buttons wait. */
+export const pluginBusy = signal<Record<string, "installing" | "updating" | "removing">>({});
+
+/** Plugins whose repository has moved past the commit installed. */
+export const pluginUpdates = signal<Record<string, boolean>>({});
+
+/** Whether the Keychain has each service's key; absent until looked up. */
+export const pluginSecrets = signal<Record<string, boolean>>({});
+
+const reason = (e: unknown) => String((e as Error)?.message ?? e);
+
+/** Runs `work` with the plugin marked busy; says whether it went well. */
+async function change(id: string, doing: "installing" | "updating" | "removing", failed: string, work: () => Promise<unknown>) {
+  if (pluginBusy()[id]) return false;
+  pluginBusy.update((b) => ({ ...b, [id]: doing }));
+  try {
+    await work();
+    return true;
+  } catch (e) {
+    showToast({ kind: "error", title: failed, body: reason(e) });
+    return false;
+  } finally {
+    pluginBusy.update(({ [id]: _, ...rest }) => rest);
+  }
+}
+
+export function installPlugin(p: CatalogPlugin) {
+  return change(p.id, "installing", `Could not install ${p.name}`, () => Nex.installPlugin(p.id, p.repository, p.entry));
+}
+
+export async function updatePlugin(p: InstalledPlugin) {
+  const done = await change(p.id, "updating", `Could not update ${pluginName(p.id)}`, () => Nex.installPlugin(p.id, p.repository!, catalogPlugin(p.id)?.entry));
+  if (done) pluginUpdates.update((u) => ({ ...u, [p.id]: false }));
+}
+
+export function removePlugin(id: string) {
+  return change(id, "removing", `Could not uninstall ${pluginName(id)}`, () => Nex.removePlugin(id));
+}
+
+export async function setPluginEnabled(id: string, enabled: boolean) {
+  try {
+    await Nex.setPluginEnabled(id, enabled);
+  } catch (e) {
+    showToast({ kind: "error", title: `Could not change ${pluginName(id)}`, body: reason(e) });
+  }
+}
+
+/** Saves a plugin's options and the keys typed (by Keychain service). */
+export async function savePluginSetup(id: string, options: Record<string, unknown>, secrets: Record<string, string>) {
+  try {
+    for (const [service, secret] of Object.entries(secrets)) {
+      await Nex.setPluginSecret(service, secret);
+      pluginSecrets.update((s) => ({ ...s, [service]: true }));
+    }
+    await Nex.setPluginOptions(id, options);
+    return true;
+  } catch (e) {
+    showToast({ kind: "error", title: `Could not save ${pluginName(id)}'s settings`, body: reason(e) });
+    return false;
+  }
+}
+
+/** Whether a plugin still lacks something it can't work without. */
+export function needsSetup(p: InstalledPlugin) {
+  if (p.byInit) return false;
+  return (catalogPlugin(p.id)?.fields ?? []).some((f) => (f.kind === "secret" ? pluginSecrets()[f.key] === false : f.required && !p.options[f.key]));
+}
+
+/** Looks up which keys are saved and which plugins have an update. Quiet
+ * when offline: nothing the person asked for failed. */
+export async function checkPlugins() {
+  await Promise.all(
+    (pluginState()?.plugins ?? []).flatMap((p) => [
+      ...(catalogPlugin(p.id)?.fields ?? [])
+        .filter((f) => f.kind === "secret")
+        .map(async (f) => {
+          const saved = await Nex.hasPluginSecret(f.key);
+          pluginSecrets.update((s) => ({ ...s, [f.key]: saved }));
+        }),
+      (async () => {
+        if (!p.repository || !p.commit) return;
+        const latest = await Nex.latestPluginCommit(p.repository).catch(() => null);
+        if (latest) pluginUpdates.update((u) => ({ ...u, [p.id]: latest !== p.commit }));
+      })(),
+    ]),
+  );
 }
 
 function titleOf(name: string) {

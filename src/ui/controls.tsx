@@ -188,6 +188,8 @@ export function TextField(props: {
   large?: boolean;
   testID?: string;
   autoFocus?: boolean;
+  /** Hides what is typed (an API key). */
+  masked?: boolean;
 }) {
   return (
     <Input
@@ -196,6 +198,7 @@ export function TextField(props: {
       value={props.value}
       placeholder={props.placeholder}
       autoFocus={props.autoFocus}
+      masked={props.masked}
       autoCorrect={false}
       onChange={(e) => props.onChange(e.value)}
       onSubmit={() => props.onSubmit?.()}

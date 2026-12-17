@@ -119,7 +119,7 @@ jobs:
                 ;;
               *)
                 echo "::group::$f"
-                NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test "$f"
+                XDG_CONFIG_HOME="$(mktemp -d)" NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test "$f"
                 echo "::endgroup::"
                 ;;
             esac

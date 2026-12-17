@@ -33,6 +33,20 @@ fn native(registry: &mut Registry) {
     registry.register::<NexTerminal>().module::<Nex>().module::<stats::Diagnostics>();
 }
 
+/// Changes the plugins' files off the engine's thread, then loads them
+/// again.
+async fn change_plugins(change: impl FnOnce(&std::path::Path) -> Result<(), String> + Send + 'static) -> Result<(), String> {
+    // One at a time: each reads plugins.json, changes it and writes it back.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    blocking(move || {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        change(&plugins::config_dir())
+    })
+    .await.map_err(|e| e.to_string())??;
+    plugins::reload();
+    Ok(())
+}
+
 /// The connection to the Rex server that owns this app's sessions.
 #[module]
 pub struct Nex;
@@ -147,7 +161,7 @@ impl Nex {
     /// Loads the Rex plugins (`~/.config/nex/init.lua`, which requires
     /// what's in `plugins/`) on a thread of their own, or reloads them, and
     /// calls `listener` with their events: `{ type: "state", configDir,
-    /// init, installed, actions, binds, errors }` after each load, `{ type:
+    /// init, plugins, actions, binds, errors }` after each load, `{ type:
     /// "host", id, kind, params }` for what only the app can do (answer with
     /// `pluginReply`), `{ type: "error", action, message }` and `{ type:
     /// "log", level, message }`.
@@ -188,6 +202,54 @@ impl Nex {
     /// Loads the plugins again (after editing init.lua).
     pub fn reload_plugins() {
         plugins::reload();
+    }
+
+    /// Downloads plugin `id` from the GitHub repository `repository`
+    /// (`owner/repo`) and loads it, or updates it. `entry` is the plugin's
+    /// Lua file where the repository has no init.lua.
+    pub async fn install_plugin(id: String, repository: String, entry: Option<String>) -> Result<(), String> {
+        let response = fetch(format!("https://codeload.github.com/{repository}/tar.gz/HEAD")).await.map_err(|e| format!("could not reach GitHub: {e}"))?;
+        if !response.ok() {
+            return Err(format!("GitHub answered {} for {repository}", response.status()));
+        }
+        change_plugins(move |dir| {
+            let package = plugins::manage::Package { id: &id, repository: &repository, entry: entry.as_deref(), archive: &response.body };
+            plugins::manage::install(dir, &package)
+        })
+        .await
+    }
+
+    /// The commit the repository `owner/repo` is at now.
+    pub async fn latest_plugin_commit(repository: String) -> Result<String, String> {
+        let response = fetch(format!("https://github.com/{repository}.git/info/refs?service=git-upload-pack")).await.map_err(|e| e.to_string())?;
+        plugins::manage::head_commit(&response.body).ok_or_else(|| format!("GitHub answered {} for {repository}", response.status()))
+    }
+
+    /// Deletes a plugin `installPlugin` installed.
+    pub async fn remove_plugin(id: String) -> Result<(), String> {
+        change_plugins(move |dir| plugins::manage::remove(dir, &id)).await
+    }
+
+    /// Turns a plugin in plugins/ on or off.
+    pub async fn set_plugin_enabled(id: String, enabled: bool) -> Result<(), String> {
+        change_plugins(move |dir| plugins::manage::set_enabled(dir, &id, enabled)).await
+    }
+
+    /// Sets what the plugin's `setup` is called with (an object).
+    pub async fn set_plugin_options(id: String, options: JsonValue) -> Result<(), String> {
+        let JsonValue::Object(options) = options else { return Err("options are an object".into()) };
+        change_plugins(move |dir| plugins::manage::set_options(dir, &id, options)).await
+    }
+
+    /// Whether the macOS Keychain has an item for `service`, where plugins
+    /// look for their API keys. It never reads the key.
+    pub async fn has_plugin_secret(service: String) -> bool {
+        blocking(move || plugins::secret::exists(&service)).await.unwrap_or(false)
+    }
+
+    /// Saves `secret` as the Keychain's item for `service`.
+    pub async fn set_plugin_secret(service: String, secret: String) -> Result<(), String> {
+        blocking(move || plugins::secret::save(&service, &secret, None)).await.map_err(|e| e.to_string())?
     }
 
     /// Runs plugin action `name` with `ctx` (`{ session_id, window_id,

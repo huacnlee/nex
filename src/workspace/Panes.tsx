@@ -232,19 +232,21 @@ function PaneCard(props: {
           {info()?.progress != null ? <Text class="text-[11px] text-fg-muted">{`${info()!.progress}%`}</Text> : null}
           {/* Rex: the pane's buttons show on the focused pane, and on a hovered one. */}
           {focused() || hovered() ? (
-            <>
+            // No gap: the 24 pt buttons are 24 pt apart (Rex).
+            <View class="flex-row items-center">
               <IconButton variant="pane" icon="splitRight" label={labelWith("Split Right", "pane.splitRight")} onPress={() => A.split(props.id, "Right")} />
               <IconButton variant="pane" icon="splitDown" label={labelWith("Split Down", "pane.splitDown")} onPress={() => A.split(props.id, "Down")} />
               <IconButton
                 variant="pane"
                 icon={zoomed() ? "unzoom" : "zoom"}
+                size={12.5}
                 active={zoomed()}
                 label={labelWith(zoomed() ? "Unzoom Pane" : "Zoom Pane", "pane.zoom")}
                 disabled={!multi()}
                 onPress={() => A.zoom(props.id)}
               />
               <IconButton testID="pane-close" variant="pane" icon="close" label={labelWith("Close Pane", "pane.close")} disabled={!multi()} onPress={() => requestClosePane(props.id)} />
-            </>
+            </View>
           ) : null}
           {props.windowControls ? <WindowControls class="self-start ml-1" maximized={windowMaximized()} height={HEADER} /> : null}
         </View>

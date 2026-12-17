@@ -64,7 +64,8 @@ export function keystrokeOf(e: KeyEvent): string | null {
   return parts.join("+");
 }
 
-function CommandRow(props: { c: Command; first: boolean; recording: boolean; onRecord: () => void; onStop: () => void }) {
+/** A command with its shortcut chip. */
+export function CommandRow(props: { c: Command; first: boolean; recording: boolean; onRecord: () => void; onStop: () => void }) {
   const keys = () => current(props.c);
   const overridden = () => props.c.id in settings().shortcuts;
   const set = (v: string | null | undefined) => {

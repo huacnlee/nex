@@ -45,14 +45,11 @@ Nex then updates itself.
 
 ## Plugins
 
-Nex runs the action plugins from the [Rex plugin marketplace](https://rexpluginmarketplace.com/), such as DiffDeck and Linear. Put a plugin in `~/.config/nex/plugins/` (on Windows, `%APPDATA%\nex\plugins\`) and load it from `~/.config/nex/init.lua`, as the plugin's page shows for Rex:
+Settings ▸ Plugins installs plugins from the [Rex plugin marketplace](https://rexpluginmarketplace.com/) with one press: DiffDeck, Linear, Jira and Homemade. Nex downloads the plugin from its author's GitHub repository, loads it and opens its settings, where you enter what it needs, such as an API key (kept in the macOS Keychain). Its actions appear in the Command Palette, and each can have a shortcut. The same page updates plugins, turns them off and uninstalls them.
 
-```sh
-git clone https://github.com/sab1tm/rex-diffdeck ~/.config/nex/plugins/diffdeck
-echo 'require("plugins.diffdeck").setup()' >> ~/.config/nex/init.lua
-```
+A Rex window opens as a tab in Nex. Plugins that need the `rex` command, Rex's server or floating panes don't work yet, so the page doesn't list them.
 
-Then choose Reload Plugins in the Command Palette. The plugin's actions appear in the Command Palette. Settings ▸ Plugins lists what loaded and any errors. A Rex window opens as a tab in Nex. Plugins that need the `rex` command or Rex's server (Revyl, Tuist, rex-crew) don't work yet.
+To load a plugin of your own, put it in `~/.config/nex/plugins/<name>/init.lua` (on Windows, `%APPDATA%\nex\plugins\`) and turn it on in Settings ▸ Plugins. `~/.config/nex/init.lua` works too, as in Rex.
 
 ## Shortcuts
 

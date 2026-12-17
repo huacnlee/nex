@@ -1,7 +1,8 @@
 // The app's icons: Lucide (nsh-icon-lucide), one family, drawn by nsh-icon
 // as vectors in the text colour. Features name icons by role; this map is
-// the one place that picks the glyph. Never use characters ("✕", "›",
-// "⌘") as icons.
+// the one place that picks the glyph. The split glyphs are our own, in
+// Lucide's stroke: Rex's are landscape, Lucide's square. Never use
+// characters ("✕", "›", "⌘") as icons.
 
 import {
   PanelBottom,
@@ -27,7 +28,6 @@ import {
   CircleHelp,
   CirclePlus,
   CircleX,
-  Columns2,
   Command,
   Copy,
   CopyPlus,
@@ -64,7 +64,6 @@ import {
   QrCode,
   RefreshCw,
   RotateCcw,
-  Rows2,
   Search,
   Server,
   Settings,
@@ -79,6 +78,11 @@ import {
   Play,
 } from "nsh-icon-lucide";
 
+/** A landscape window cut by `divider`: 13 × 10 pt at size 14, as Rex's. */
+function splitGlyph(divider: string): string {
+  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20.3' height='15.1' x='1.85' y='4.45' rx='2.5'/%3E%3Cpath d='${divider}'/%3E%3C/svg%3E`;
+}
+
 export const icons = {
   terminal: Terminal,
   stack: Layers,
@@ -87,8 +91,8 @@ export const icons = {
   command: Command,
   plus: Plus,
   close: X,
-  splitRight: Columns2,
-  splitDown: Rows2,
+  splitRight: splitGlyph("M12 4.45v15.1"),
+  splitDown: splitGlyph("M1.85 12h20.3"),
   float: PictureInPicture2,
   zoom: Maximize2,
   unzoom: Minimize2,

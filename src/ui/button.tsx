@@ -123,6 +123,8 @@ export function IconButton(props: {
   dim?: boolean;
   /** A state that is on (a zoomed pane): the glyph in the primary color. */
   active?: boolean;
+  /** The glyph's size, where the variant's draws it too large or small. */
+  size?: number;
   testID?: string;
 }) {
   const v = () => ICON_VARIANT[props.variant ?? "plain"];
@@ -139,7 +141,7 @@ export function IconButton(props: {
     >
       <Icon
         name={props.icon}
-        size={v().size}
+        size={props.size ?? v().size}
         tone={props.disabled ? "pane-icon-disabled" : props.active ? "primary" : props.dim ? "fg-placeholder" : props.pressed ? v().pressedTone : v().tone}
       />
     </BaseButton>

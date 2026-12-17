@@ -4,6 +4,12 @@
 //! the `rex` API blocks (a picker returns the choice); what only the app
 //! can do (pickers, windows, splits) goes to TSX as a host call and waits
 //! for its answer.
+//!
+//! The plugins installed in Settings need no init.lua: `manage` downloads
+//! them and remembers their options, and they load after it.
+
+pub mod manage;
+pub mod secret;
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -166,12 +172,16 @@ fn run_action(lua: &Lua, name: &str, ctx: &Json, args: &Json) -> mlua::Result<()
     Ok(())
 }
 
-/// Sets up `rex`, runs init.lua and reports what it registered.
+/// Sets up `rex`, runs init.lua, loads the plugins Nex manages and reports
+/// what they registered.
 fn load(lua: &Lua) -> Json {
-    let dir = config_dir();
+    load_from(lua, &config_dir())
+}
+
+fn load_from(lua: &Lua, dir: &std::path::Path) -> Json {
     let init = dir.join("init.lua");
     let mut errors: Vec<String> = Vec::new();
-    if let Err(e) = install(lua, &dir) {
+    if let Err(e) = install(lua, dir) {
         errors.push(message(&e));
     } else if init.is_file() {
         let loaded = std::fs::read_to_string(&init)
@@ -181,6 +191,28 @@ fn load(lua: &Lua) -> Json {
             errors.push(message(&e));
         }
     }
+    let manifest = manage::read(dir).unwrap_or_else(|e| {
+        errors.push(e);
+        Default::default()
+    });
+    let plugins: Vec<Json> = installed_plugins(dir)
+        .into_iter()
+        .map(|id| {
+            let entry = manifest.get(&id).cloned().unwrap_or_default();
+            // init.lua's own options win: loading it twice would undo them.
+            let by_init = is_loaded(lua, &id);
+            let error = (entry.enabled && !by_init).then(|| set_up(lua, &id, &entry.options).err().map(|e| message(&e))).flatten();
+            json!({
+                "id": id,
+                "enabled": entry.enabled || by_init,
+                "byInit": by_init,
+                "options": entry.options,
+                "repository": entry.repository,
+                "commit": entry.commit,
+                "error": error,
+            })
+        })
+        .collect();
     let state = lua
         .globals()
         .get::<Function>("__nex_state")
@@ -191,11 +223,27 @@ fn load(lua: &Lua) -> Json {
         "type": "state",
         "configDir": dir.to_string_lossy(),
         "init": init.is_file(),
-        "installed": installed_plugins(&dir),
+        "plugins": plugins,
         "actions": state.get("actions").cloned().filter(Json::is_array).unwrap_or_else(|| json!([])),
         "binds": state.get("binds").cloned().filter(Json::is_array).unwrap_or_else(|| json!([])),
         "errors": errors,
     })
+}
+
+fn is_loaded(lua: &Lua, id: &str) -> bool {
+    let loaded = || lua.globals().get::<Table>("package")?.get::<Table>("loaded")?.get::<Value>(format!("plugins.{id}"));
+    loaded().is_ok_and(|v: Value| !v.is_nil())
+}
+
+/// `require("plugins.<id>").setup(options)`.
+fn set_up(lua: &Lua, id: &str, options: &serde_json::Map<String, Json>) -> mlua::Result<()> {
+    let module: Value = lua.globals().get::<Function>("require")?.call(format!("plugins.{id}"))?;
+    if let Value::Table(t) = module {
+        if let Some(setup) = t.get::<Option<Function>>("setup")? {
+            setup.call::<()>(to_lua(lua, &Json::Object(options.clone()))?)?;
+        }
+    }
+    Ok(())
 }
 
 /// What's in plugins/: directories and .lua files, by name.
@@ -378,6 +426,38 @@ pub fn exec(argv: &Json, opts: &Json) -> Result<Json, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loads_managed_plugins_with_their_options() {
+        let dir = std::env::temp_dir().join(format!("nex-plugins-load-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let plugin = |id: &str, code: &str| {
+            std::fs::create_dir_all(dir.join("plugins").join(id)).unwrap();
+            std::fs::write(dir.join("plugins").join(id).join("init.lua"), code).unwrap();
+        };
+        let greet = |id: &str| format!(r#"return {{ setup = function(o) rex.action{{ name = "{id}", title = "Hi " .. (o.who or "?"), run = function() end }} end }}"#);
+        for id in ["on", "off", "mine"] {
+            plugin(id, &greet(id));
+        }
+        plugin("broken", r#"error("no luck", 0)"#);
+        std::fs::write(dir.join("init.lua"), r#"require("plugins.mine").setup{ who = "init" }"#).unwrap();
+        let options: serde_json::Map<String, Json> = serde_json::from_str(r#"{"who":"Nex"}"#).unwrap();
+        for id in ["on", "mine", "broken"] {
+            manage::set_options(&dir, id, options.clone()).unwrap();
+            manage::set_enabled(&dir, id, true).unwrap();
+        }
+
+        let s = load_from(&new_lua(), &dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        let titles: Vec<_> = s["actions"].as_array().unwrap().iter().map(|a| a["title"].as_str().unwrap()).collect();
+        // One that fails doesn't keep the next from loading.
+        assert_eq!(titles, ["Hi init", "Hi Nex"]);
+        let by = |id: &str| s["plugins"].as_array().unwrap().iter().find(|p| p["id"] == id).unwrap().clone();
+        assert_eq!(by("broken")["error"], "no luck");
+        assert_eq!(by("mine")["byInit"], true);
+        assert_eq!(by("off")["enabled"], false);
+        assert_eq!(by("on")["error"], Json::Null);
+    }
 
     fn lua_with_rex() -> Lua {
         let lua = new_lua();
