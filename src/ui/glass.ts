@@ -13,6 +13,7 @@
 
 import { computed, platform } from "nsh";
 import { settings } from "../state/settings";
+import { mix } from "../state/themes";
 
 /** Whether the interface is Glass. */
 export const glassOn = computed(() => settings().interfaceStyle === "glass");
@@ -28,12 +29,15 @@ export const glassAlpha = {
    * would look like two materials; at one opacity they are one sheet of
    * glass, the panes told apart by the theme's step and their hairline. */
   ground: mac ? 0.8 : 0.84,
-  /** A colour wash painted over macOS's Liquid Glass ground: `NSGlassEffectView`
-   * desaturates light tints (and drops its tint to neutral grey when inactive
-   * or over dark desktops), so light themes keep more of their own chrome hue
-   * while dark themes stay translucent enough to show what is behind. */
-  groundWashDark: 0.35,
-  groundWashLight: 0.78,
+  /** How much `glassTintColor` alpha macOS's `NSGlassEffectView` gets on a
+   * light tinted surface (matching Rex's `MaterialStyles-BlendTheme.json`
+   * gentle hue tint without turning Liquid Glass muddy or opaque). */
+  tintLight: 0.18,
+  /** A colour wash painted over macOS's Liquid Glass ground: kept translucent
+   * so macOS Liquid Glass stays airy and bright like Rex (`Modern` has zero
+   * theme wash; `BlendTheme` adds only a light brightened wash). */
+  groundWashDark: 0.32,
+  groundWashLight: 0.24,
   /** A pane's terminal ground stays opaque (Rex keeps Liquid Glass on the
    * sidebar, toolbar, pane gaps and overlays, never washing out a terminal
    * theme's background behind the text). */
@@ -83,19 +87,44 @@ export function windowMaterial(): { transparent: boolean; backdrop: "none" | "po
 }
 
 /** The style of the window's ground under Glass: Liquid Glass tinted with
- * the chrome on macOS, a wash of the chrome over Acrylic on Windows. A
- * window that is not `active` is opaque: the system drops most of the
- * glass's tint then, which leaves a murky grey no text reads well on. */
+ * the chrome on macOS, a wash of the chrome over Acrylic on Windows. Matches
+ * Rex's `MaterialStyles-Modern.json` / `BlendTheme.json`, which keep glass
+ * enabled when inactive (softening translucency slightly instead of snapping
+ * to a darker opaque wall). */
 export function glassGround(chrome: string, active: boolean) {
-  if (!active) return { backgroundColor: chrome };
   if (mac) {
-    return {
-      glassEffect: "regular" as const,
-      glassTintColor: translucent(chrome, glassAlpha.ground),
-      backgroundColor: translucent(chrome, isLight(chrome) ? glassAlpha.groundWashLight : glassAlpha.groundWashDark),
-    };
+    const light = isLight(chrome);
+    const dimWash = active ? 1 : 0.72;
+    if (!settings().tintWithTheme) {
+      // Matches Rex's `MaterialStyles-Modern.json`: airy clear/white glass in
+      // light mode (no theme wash) and 40% black tint in dark mode.
+      return light
+        ? {
+            glassEffect: "regular" as const,
+            glassTintColor: "rgba(255, 255, 255, 0.25)",
+            backgroundColor: `rgba(255, 255, 255, ${+(0.14 * dimWash).toFixed(3)})`,
+          }
+        : {
+            glassEffect: "regular" as const,
+            glassTintColor: "rgba(0, 0, 0, 0.4)",
+            backgroundColor: `rgba(0, 0, 0, ${+(0.18 * dimWash).toFixed(3)})`,
+          };
+    }
+    // Matches Rex's `MaterialStyles-BlendTheme.json`: keep the glass bright and
+    // genuinely translucent while adding a delicate theme-coloured tint.
+    return light
+      ? {
+          glassEffect: "regular" as const,
+          glassTintColor: translucent(chrome, +(glassAlpha.tintLight * dimWash).toFixed(3)),
+          backgroundColor: translucent(mix(chrome, "#ffffff", 0.55), +(glassAlpha.groundWashLight * dimWash).toFixed(3)),
+        }
+      : {
+          glassEffect: "regular" as const,
+          glassTintColor: translucent(chrome, +(0.45 * dimWash).toFixed(3)),
+          backgroundColor: translucent(chrome, +(glassAlpha.groundWashDark * dimWash).toFixed(3)),
+        };
   }
-  return { backgroundColor: translucent(chrome, glassAlpha.ground) };
+  return { backgroundColor: active ? translucent(chrome, glassAlpha.ground) : chrome };
 }
 
 /** The style of a control floating on glass: the material, a blur to fall
@@ -139,13 +168,15 @@ export function secondaryWindowMaterial(): { transparent: boolean; backdrop: "no
 }
 
 /** The ground of a surface of a secondary window under Glass: the
- * material shows through a wash of `fill` (Liquid Glass on macOS); opaque
- * while the window is not `active`, as `glassGround`. */
+ * material shows through a wash of `fill` (Liquid Glass on macOS, staying
+ * translucent when inactive so the hue never turns darker). */
 export function glassSurface(fill: string, alpha: number, active: boolean) {
-  if (!active) return { backgroundColor: fill };
   if (mac) {
-    const wash = isLight(fill) ? Math.min(0.85, Math.max(alpha, 0.72)) : Math.min(0.6, alpha * 0.65);
-    return { glassEffect: "regular" as const, glassTintColor: translucent(fill, alpha), backgroundColor: translucent(fill, wash) };
+    const light = isLight(fill);
+    const scale = active ? 1 : 0.85;
+    const tint = light ? Math.min(alpha, glassAlpha.tintLight) : alpha;
+    const wash = light ? Math.min(0.92, alpha) * scale : Math.min(0.65, alpha * 0.65) * scale;
+    return { glassEffect: "regular" as const, glassTintColor: translucent(fill, +(tint * scale).toFixed(3)), backgroundColor: translucent(fill, +wash.toFixed(3)) };
   }
-  return { backgroundColor: translucent(fill, alpha) };
+  return { backgroundColor: active ? translucent(fill, alpha) : fill };
 }

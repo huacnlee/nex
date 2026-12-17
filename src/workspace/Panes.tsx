@@ -141,9 +141,12 @@ function PaneCard(props: {
   const paneTheme = () => {
     const t = terminalTheme();
     if (find()?.pane === props.id) return { ...t, background: shaded(t.background) };
-    // A small step of light (shade in a light theme), not toward the text:
-    // the ground keeps its own hue instead of going grey (Rex: #12151a → #171a1e).
-    if (faded()) return { ...t, background: darkGround(t.background) ? mix(t.background, "#ffffff", 0.02) : mix(t.background, "#000000", 0.025) };
+    // In dark themes, lift inactive panes a tiny step lighter so the focused
+    // pane stays the deepest ground (Rex: #12151a → #171a1e). In light themes,
+    // keep the warm pane ground clean instead of mixing black (which turns
+    // light tinted themes like Buttercream Diner muddy grey); inactive panes
+    // stay distinguished by their dimmed header/content.
+    if (faded() && darkGround(t.background)) return { ...t, background: mix(t.background, "#ffffff", 0.02) };
     return t;
   };
   const paneGround = () => {

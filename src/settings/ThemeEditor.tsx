@@ -98,8 +98,11 @@ function EditorSheet(props: { state: ThemeEditorState }) {
   });
   cleanup(() => setDraftPreview(null));
 
-  const setColor = (key: ColorKey, hex: string) => draft.update((t) => ({ ...t, [key]: hex }));
-  const setAnsi = (index: number, hex: string) => draft.update((t) => ({ ...t, ansi: t.ansi.map((c, i) => (i === index ? hex : c)) }));
+  // Editing any terminal colour invalidates precomputed Rex chrome tokens so
+  // the preview and saved theme derive chrome from the edited palette.
+  const setColor = (key: ColorKey, hex: string) => draft.update((t) => ({ ...t, [key]: hex, tokens: undefined }));
+  const setAnsi = (index: number, hex: string) =>
+    draft.update((t) => ({ ...t, ansi: t.ansi.map((c, i) => (i === index ? hex : c)), tokens: undefined }));
 
   const save = () => {
     if (!canSave()) return;

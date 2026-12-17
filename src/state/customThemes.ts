@@ -54,6 +54,7 @@ function persist() {
     selection: t.selection,
     selectionText: t.selectionText,
     ansi: t.ansi,
+    ...(t.tokens ? { tokens: t.tokens } : {}),
   }));
   Storage.setItem(THEMES_KEY, JSON.stringify({ version: 1, themes })).catch(() => {});
 }

@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- Terminal panes stay opaque in their theme's exact background color under macOS Glass, instead of washing out over Liquid Glass; Buttercream Diner matches Rex's `#faf5e7` background.
-- Settings cards, fields, buttons, and separators follow the active theme when "Tint with theme" is enabled, and both main and Settings sidebars show Rex's two-line bevel divider.
-- Sidebar tabs match Rex's 30 pt height with native macOS Liquid Glass pill styling and soft elevation shadow, and narrowing the sidebar hides secondary title-bar buttons instead of clipping `+`.
+- Native support for Rex's `SuperDesignTokens` theme format (`--super-*` semantic tokens) across all 41 built-in Rex themes and Rex `themes.json` import, with third-party copyright notices in `THIRD_PARTY_NOTICES.md`.
+- Terminal panes stay opaque in their theme's exact `--super-term-bg` color under macOS Glass without muddying inactive light panes; window and Settings glass stays airy and translucent even when inactive.
+- Settings cards, sidebar, search field, and selection row follow Rex's grouped elevation hierarchy when "Tint with theme" is enabled, with a single-layer glass surface and two-line bevel divider.
+- Sidebar tabs match Rex's 30 pt height with native macOS 27 interactive Liquid Glass (`regular interactive`), and narrowing the sidebar hides secondary title-bar buttons instead of clipping `+`.
 - On Omarchy, Settings ▸ Themes has a System theme: Omarchy's current one. Chosen for Light or Dark Mode, the terminal follows `omarchy theme set` as the desktop changes theme.
 - On Omarchy (and other Wayland desktops), Omarchy's keymap with Super itself takes the Super keys from the system while a Nex window is focused: Super+W, Super+arrows, Super+1–9 and the rest reach Nex instead of moving Hyprland's windows and workspaces. Other windows keep Omarchy's keys.
 - Super can also stand for Ctrl, Shift or Ctrl+Shift, besides Alt. The Fn key is not offered: keyboards handle it themselves and never send it to an app.

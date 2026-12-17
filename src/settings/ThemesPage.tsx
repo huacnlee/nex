@@ -12,7 +12,7 @@ import { appearance, omarchyTheme } from "../state/appearance";
 import { addImportedTheme, deleteCustomTheme, duplicateTheme, editTheme, newTheme, savedThemes } from "../state/customThemes";
 import { setSetting, settings } from "../state/settings";
 import { builtInThemes, type TerminalTheme } from "../state/themes";
-import { parseThemeFile, ThemeImportError } from "../state/themeImport";
+import { parseThemesFromFile, ThemeImportError } from "../state/themeImport";
 import { showToast } from "../state/toasts";
 import { Button, Card, CardRule, Row, Section, SectionHeader, ThemeArt, Tile, TileCaption } from "../ui";
 import { ThemeEditor } from "./ThemeEditor";
@@ -119,11 +119,11 @@ function NewButton(props: { mode: "light" | "dark" }) {
   );
 }
 
-/** Picks theme files and adds each that reads as a theme. */
+/** Picks theme files and adds each that reads as one or more themes. */
 export async function importThemes() {
   let files;
   try {
-    files = await Picker.pickFiles({ multiple: true, limit: 20, maxSize: 1024 * 1024 });
+    files = await Picker.pickFiles({ multiple: true, limit: 20, maxSize: 5 * 1024 * 1024 });
   } catch {
     showToast({ kind: "error", title: "Couldn't open the file picker" });
     return;
@@ -134,14 +134,19 @@ export async function importThemes() {
       continue;
     }
     try {
-      const parsed = parseThemeFile(f.name, await f.file.text());
-      const t = addImportedTheme(parsed);
-      showToast({ kind: "success", title: `Imported “${t.name}”`, body: `Added to ${t.appearance === "dark" ? "Dark" : "Light"} Mode themes.` });
+      const parsed = parseThemesFromFile(f.name, await f.file.text());
+      const added = parsed.map((theme) => addImportedTheme(theme));
+      if (added.length === 1) {
+        const t = added[0];
+        showToast({ kind: "success", title: `Imported “${t.name}”`, body: `Added to ${t.appearance === "dark" ? "Dark" : "Light"} Mode themes.` });
+      } else {
+        showToast({ kind: "success", title: `Imported ${added.length} themes`, body: `Loaded from “${f.name}”.` });
+      }
     } catch (e) {
       showToast({
         kind: "error",
         title: `Couldn't import “${f.name}”`,
-        body: e instanceof ThemeImportError ? e.message : "The file is not a Ghostty or iTerm theme.",
+        body: e instanceof ThemeImportError ? e.message : "The file is not a Rex, Ghostty or iTerm theme.",
       });
     }
   }
@@ -166,8 +171,8 @@ export function ThemesPage() {
         <Card>
           <Row
             first
-            label="Import a Ghostty or iTerm theme file"
-            description="Themes are matched to an appearance based on their background color."
+            label="Import a Rex, Ghostty or iTerm theme file"
+            description="Supports Rex themes.json (with --super-* tokens), Ghostty, and iTerm2 files."
             control={<Button testID="theme-import" label="Import" onPress={() => void importThemes()} />}
           />
         </Card>

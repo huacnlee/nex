@@ -1,10 +1,11 @@
-// Theme files in and out: Ghostty theme files (`palette = N=#rrggbb`,
-// `background = …`), iTerm2's `.itermcolors` (an XML property list of colour
-// dictionaries) and Rex NSH's own JSON form of a `TerminalTheme`. Rex:
-// "Themes are matched to an appearance based on their background color."
+// Theme files in and out: Rex's `themes.json` (SuperDesignTokens format:
+// single theme object, `{ themes: [...] }`, or array of themes), Ghostty
+// theme files (`palette = N=#rrggbb`, `background = …`), iTerm2's
+// `.itermcolors` (an XML property list of colour dictionaries), and Nex's
+// flat JSON form of a `TerminalTheme`.
 // Pure functions: no signals, no storage, no files.
 
-import { luminance, mix, type TerminalTheme } from "./themes";
+import { luminance, mix, parseRexTokens, type RexTokens, type TerminalTheme } from "./themes";
 
 export class ThemeImportError extends Error {
   constructor(message: string) {
@@ -73,7 +74,7 @@ interface Partial16 {
  * missing ANSI colours from the seed of that appearance (a missing bright
  * colour from its standard one, lifted a step), and the cursor and
  * selection from the text and background as terminals default them. */
-function complete(p: Partial16, id: string, name: string): TerminalTheme {
+function complete(p: Partial16, id: string, name: string, tokens?: RexTokens): TerminalTheme {
   const known = p.ansi.filter(Boolean).length;
   if (!p.background && !p.foreground && known === 0) throw new ThemeImportError("The file has no theme colors.");
   const appearance = p.background ? appearanceFor(p.background) : p.foreground ? (appearanceFor(p.foreground) === "dark" ? "light" : "dark") : "dark";
@@ -100,6 +101,7 @@ function complete(p: Partial16, id: string, name: string): TerminalTheme {
     selectionText: p.selectionText ?? background,
     ansi,
     builtIn: false,
+    ...(tokens ? { tokens } : {}),
   };
 }
 
@@ -171,39 +173,64 @@ export function parseItermColors(xml: string, name: string, id = "imported"): Te
   return complete(p, id, name);
 }
 
-/** A theme as JSON (`TerminalTheme`'s fields; `ansi` the 16 colours, or 8
- * with `ansiBright` the other 8; `selectedText` or `selectionForeground`
- * for `selectionText`). Throws on JSON that is not a theme. */
+/** A theme as JSON: either Nex's flat `TerminalTheme` JSON (`ansi` the 16
+ * colours, or 8 with `ansiBright` the other 8; `selectedText` or
+ * `selectionForeground` for `selectionText`), or Rex's `SuperDesignTokens`
+ * JSON (`source` + `cssVariables` / `semantic`). Throws on JSON that is not
+ * a theme. */
 export function parseThemeJson(text: string, name?: string, id = "imported"): TerminalTheme {
+  const themes = parseThemesJson(text, name, id);
+  return themes[0];
+}
+
+/** One or more themes from JSON: a single theme object, a Rex `themes.json`
+ * array, or `{ themes: [...] }`. */
+export function parseThemesJson(text: string, name?: string, id = "imported"): TerminalTheme[] {
   let data: any;
   try {
     data = JSON.parse(text);
   } catch {
     throw new ThemeImportError("The file is not valid JSON.");
   }
-  const theme = themeFromObject(data, id, name);
-  if (!theme) throw new ThemeImportError("The JSON is not a terminal theme.");
-  return theme;
+  const items: unknown[] = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.themes)
+      ? data.themes
+      : [data];
+  const themes: TerminalTheme[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const fallback = items.length === 1 ? name : name ? `${name} ${i + 1}` : undefined;
+    const t = themeFromObject(items[i], items.length === 1 ? id : `${id}-${i + 1}`, fallback);
+    if (t) themes.push(t);
+  }
+  if (themes.length === 0) throw new ThemeImportError("The JSON is not a terminal theme.");
+  return themes;
 }
 
-/** A theme from a parsed object (JSON, storage), or `null` when it is not
- * one. The appearance is the background's. */
+/** A theme from a parsed object (Nex flat JSON, Rex `SuperDesignTokens`
+ * entry with `source` + `cssVariables`/`semantic`, or storage), or `null`
+ * when it is not one. The appearance is the background's. */
 export function themeFromObject(data: any, id: string, fallbackName?: string): TerminalTheme | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-  const ansiIn: unknown[] = Array.isArray(data.ansi) ? [...data.ansi] : [];
-  if (Array.isArray(data.ansiBright)) ansiIn.splice(8, ansiIn.length - 8, ...data.ansiBright);
+  const src = data.source && typeof data.source === "object" && !Array.isArray(data.source) ? data.source : data;
+  const ansiIn: unknown[] = Array.isArray(src.ansi) ? [...src.ansi] : [];
+  if (Array.isArray(src.ansiBright)) ansiIn.splice(8, ansiIn.length - 8, ...src.ansiBright);
   const p: Partial16 = {
-    background: normalizeHex(data.background) ?? undefined,
-    foreground: normalizeHex(data.foreground ?? data.text) ?? undefined,
-    cursor: normalizeHex(data.cursor) ?? undefined,
-    cursorText: normalizeHex(data.cursorText) ?? undefined,
-    selection: normalizeHex(data.selection ?? data.selectionBackground) ?? undefined,
-    selectionText: normalizeHex(data.selectionText ?? data.selectedText ?? data.selectionForeground) ?? undefined,
+    background: normalizeHex(src.background) ?? undefined,
+    foreground: normalizeHex(src.foreground ?? src.text) ?? undefined,
+    cursor: normalizeHex(src.cursor) ?? undefined,
+    cursorText: normalizeHex(src.cursorText) ?? undefined,
+    selection: normalizeHex(src.selection ?? src.selectionBackground) ?? undefined,
+    selectionText: normalizeHex(src.selectionText ?? src.selectedText ?? src.selectionForeground) ?? undefined,
     ansi: ansiIn.slice(0, 16).map((c) => normalizeHex(c) ?? undefined),
   };
   if (!p.background || !p.foreground) return null;
   const name = typeof data.name === "string" && data.name.trim() ? data.name.trim() : fallbackName ?? "Imported Theme";
-  return complete(p, typeof data.id === "string" && data.id ? data.id : id, name);
+  const tokens = parseRexTokens(
+    (data.cssVariables ?? data.tokens) as Record<string, unknown> | undefined,
+    data.semantic as Record<string, unknown> | undefined,
+  );
+  return complete(p, typeof data.id === "string" && data.id ? data.id : id, name, tokens);
 }
 
 /** A file's name without its folders and extension: the theme's name. */
@@ -213,18 +240,25 @@ export function themeNameFromFile(fileName: string): string {
   return stem.trim() || "Imported Theme";
 }
 
-/** Any theme file, by its content (JSON, a property list, else Ghostty's
- * lines) and name. */
-export function parseThemeFile(fileName: string, text: string, id = "imported"): TerminalTheme {
+/** Any theme file, by its content (Rex/Nex JSON, a property list, else
+ * Ghostty's lines) and name. Returns one or more themes (e.g., a Rex
+ * `themes.json` catalog). */
+export function parseThemesFromFile(fileName: string, text: string, id = "imported"): TerminalTheme[] {
   const name = themeNameFromFile(fileName);
   const body = text.replace(/^﻿/, "").trim();
   if (!body) throw new ThemeImportError("The file is empty.");
-  if (body.startsWith("{")) return parseThemeJson(body, name, id);
-  if (/\.itermcolors$/i.test(fileName) || body.startsWith("<?xml") || body.includes("<plist")) return parseItermColors(body, name, id);
-  return parseGhostty(body, name, id);
+  if (body.startsWith("{") || body.startsWith("[")) return parseThemesJson(body, name, id);
+  if (/\.itermcolors$/i.test(fileName) || body.startsWith("<?xml") || body.includes("<plist")) return [parseItermColors(body, name, id)];
+  return [parseGhostty(body, name, id)];
 }
 
-/** The JSON form `parseThemeJson` reads. */
+/** Any theme file, returning its first theme. */
+export function parseThemeFile(fileName: string, text: string, id = "imported"): TerminalTheme {
+  return parseThemesFromFile(fileName, text, id)[0];
+}
+
+/** The JSON form `parseThemeJson` reads. Preserves Rex `--super-*` tokens
+ * under `cssVariables` when present. */
 export function themeToJson(t: TerminalTheme): string {
   return JSON.stringify(
     {
@@ -236,6 +270,7 @@ export function themeToJson(t: TerminalTheme): string {
       selection: t.selection,
       selectionText: t.selectionText,
       ansi: t.ansi,
+      ...(t.tokens ? { cssVariables: t.tokens } : {}),
     },
     null,
     2,

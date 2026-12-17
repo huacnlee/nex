@@ -193,7 +193,7 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       onContextMenu={() => void menu()}
     >
       <ShellTile size={18} />
-      <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "text-foreground" : "text-tab-foreground-inactive"} />
+      <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "font-medium text-foreground" : "text-tab-foreground-inactive"} />
       {lit() || hovered() ? (
         <IconButton testID={`sidebar-tab-close-${props.index}`} variant="pane" icon="close" label={hint("tab.close", "Close Tab")} onPress={() => requestCloseTab(props.tab.id)} />
       ) : settings().activityInTabs && activity() !== "Idle" ? (

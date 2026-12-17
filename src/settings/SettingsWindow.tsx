@@ -7,7 +7,7 @@ import { cleanup, computed, effect, platform, Scroll, signal, Text, View } from 
 import { TitleBar } from "nsh/base";
 import { Window, type WindowRef } from "nsh/desktop";
 import { settingsOpen, settingsPage } from "../state/ui";
-import { AppIcon, color, glassOn, selectedGlass, sidebarBevel, glassSurface, IconButton, NavPill, SearchField, secondaryWindowMaterial, type IconName } from "../ui";
+import { AppIcon, color, glassOn, sidebarBevel, glassSurface, IconButton, NavPill, SearchField, secondaryWindowMaterial, type IconName } from "../ui";
 import { InterfacePage, PanesPage, TabsPage } from "./InterfacePages";
 import { ThemesPage } from "./ThemesPage";
 import { AdvancedFontPage, TerminalPage } from "./TerminalPage";
@@ -87,8 +87,10 @@ function SidebarRow(props: { page: PageDef }) {
       role="tab"
       accessibilityLabel={props.page.title}
       accessibilityState={{ selected: selected() }}
-      class={`h-8 flex-row items-center gap-2 px-1.5 rounded-[10px] ${selected() ? "" : glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover"}`}
-      style={selected() ? { ...selectedGlass(), paddingLeft: 7, paddingRight: 7 } : { borderWidth: 1, borderColor: "transparent" }}
+      class={`h-8 flex-row items-center gap-2 px-1.5 rounded-[10px] ${
+        selected() ? "bg-sidebar-accent" : glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover"
+      }`}
+      style={selected() ? { borderWidth: 1, borderColor: color("border") } : { borderWidth: 1, borderColor: "transparent" }}
       onPress={() => goTo(props.page.id)}
     >
       <AppIcon icon={props.page.icon} tone={props.page.tone} />
@@ -114,10 +116,15 @@ function Sidebar() {
       // Off macOS (no traffic lights above it) the search field's middle is
       // the back/forward pill's, 26 pt down the 52 pt title bar, and it sits
       // as far from the window's left edge as from its top: 12 pt.
-      style={{ paddingTop: platform.os === "macos" ? 52 : 12, ...(glassOn() ? glassSurface(color("sidebar"), 0.35, focused()) : {}) }}
+      style={{
+        paddingTop: platform.os === "macos" ? 52 : 12,
+        borderRightWidth: 1,
+        borderRightColor: sidebarBevel().inner,
+        ...(glassOn() ? glassSurface(color("sidebar"), 0.72, focused()) : {}),
+      }}
     >
       <View class="mx-1">
-        <SearchField placeholder="Search Settings" value={query()} onChange={(v) => query.set(v)} testID="settings-search" />
+        <SearchField variant="sidebar" placeholder="Search Settings" value={query()} onChange={(v) => query.set(v)} testID="settings-search" />
       </View>
       <If
         when={matches()}
@@ -235,17 +242,16 @@ export function SettingsWindow() {
       backdrop={secondaryWindowMaterial().backdrop}
       closeOnEscape
     >
-      <View
-        class={`flex-1 flex-row ${glassOn() ? "" : "bg-settings-detail"}`}
-        style={glassOn() ? glassSurface(color("settings-detail"), 0.72, focused()) : undefined}
-        testID="settings-window"
-      >
+      <View class="flex-1 flex-row" testID="settings-window">
         <Sidebar />
-        <View class="w-[2px] flex-row h-full" style={{ pointerEvents: "none" }}>
-          <View class="w-px h-full" style={{ backgroundColor: sidebarBevel().inner }} />
-          <View class="w-px h-full" style={{ backgroundColor: sidebarBevel().outer }} />
-        </View>
-        <View class="flex-1">
+        <View
+          class={`flex-1 ${glassOn() ? "" : "bg-settings-detail"}`}
+          style={{
+            borderLeftWidth: 1,
+            borderLeftColor: sidebarBevel().outer,
+            ...(glassOn() ? glassSurface(color("settings-detail"), 0.88, focused()) : {}),
+          }}
+        >
           <DetailTitleBar title={title()} />
           <Scroll class="flex-1" testID="settings-scroll">
             <View class="self-center w-full max-w-[600px] px-5 pt-3 pb-8">

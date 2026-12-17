@@ -39,7 +39,7 @@ irm https://huacnlee.github.io/nex/install.ps1 | iex
 - **会话、标签页和分屏**，把每个项目的终端放在一起。
 - **命令面板**，输入几个字母就能找到任何操作。
 - **代理状态**，一眼看出哪个编码代理在工作、在等你，或者已经完成。
-- **主题**，有多款内置主题和主题编辑器，也能导入 Ghostty 与 iTerm2 主题。
+- **主题**，内置兼容 Rex `SuperDesignTokens` 格式的主题与主题编辑器，也支持导入 Rex、Ghostty 与 iTerm2 主题。
 - **内置 Ghostty 的终端引擎。**
 
 ## 快捷键
@@ -81,6 +81,8 @@ Windows：
 ## 致谢
 
 [Native Shell](https://nsh.dev)、[Ghostty](https://ghostty.org) 的 libghostty-vt、[Lucide](https://lucide.dev) 图标，以及
-[Rex](https://www.superlogical.com/rex) 的设计。
+[Rex](https://www.superlogical.com/rex) 的设计与主题配色方案。
+
+内置的 Rex 主题色板与 `--super-*` 设计 token 定义（`src/state/rex-themes.json`）版权归 Superlogical 所有，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 Nex 是独立项目，与 Superlogical 及 Rex 的作者没有关联，也未获得其认可或支持。

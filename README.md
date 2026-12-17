@@ -40,7 +40,7 @@ Nex then updates itself.
 - **Sessions, tabs and splits** to keep each project together.
 - **Command Palette** for every action: type a few letters of its name.
 - **Agent activity**: see which coding agents are working, waiting for you or done.
-- **Themes**: built-in ones, a theme editor, and your Ghostty or iTerm2 themes.
+- **Themes**: built-in themes (compatible with Rex's `SuperDesignTokens` format), a theme editor, and import for Rex, Ghostty, or iTerm2 themes.
 - **Ghostty's terminal engine** inside.
 
 ## Plugins
@@ -95,6 +95,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Credits
 
 [Native Shell](https://nsh.dev), [Ghostty](https://ghostty.org)'s libghostty-vt, [Lucide](https://lucide.dev) icons, and
-the design of [Rex](https://www.superlogical.com/rex).
+the design and theme palettes of [Rex](https://www.superlogical.com/rex).
+
+The built-in Rex theme palettes and `--super-*` design token definitions (`src/state/rex-themes.json`) are Copyright © Superlogical; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Nex is an independent project, not affiliated with, endorsed by or supported by Superlogical or the authors of Rex.

@@ -2,8 +2,9 @@
 // editor's flows through Settings ▸ Themes in a headless app.
 
 import { expect, open, test } from "nsh/test";
-import { chromeTokens, findTheme } from "../src/state/themes";
+import { builtInThemes, chromeTokens, findTheme, parseRexColor, terminalThemeJson } from "../src/state/themes";
 import { glassAlpha, glassGround, glassSurface } from "../src/ui/glass";
+import { selectedGlass } from "../src/ui/tokens";
 import {
   appearanceFor,
   normalizeHex,
@@ -11,6 +12,7 @@ import {
   parseItermColors,
   parseThemeFile,
   parseThemeJson,
+  parseThemesFromFile,
   seedTheme,
   themeToJson,
   uniqueName,
@@ -212,25 +214,115 @@ test("saved themes load at startup, and Import adds a picked file", async () => 
   expect(JSON.parse(app.storage()["nex.themes.v1"]).themes.length).toBe(2);
 });
 
-test("terminal panes stay opaque under glass and chrome keeps its theme tint", () => {
+test("parses Rex SuperDesignTokens JSON (single entry, semantic objects, and array catalog)", () => {
+  expect(parseRexColor("246 247 249")).toBe("#f6f7f9");
+  expect(parseRexColor("rgb(6 103 216)")).toBe("#0667d8");
+  expect(parseRexColor("rgb(31 35 40 / 0.5)")).toBe("#1f232880");
+  expect(parseRexColor({ colorSpace: "display-p3", red: 1, green: 0, blue: 0, alpha: 1 })).toBe("#ff0000");
+
+  const rexEntry = {
+    id: "custom-rex",
+    name: "Custom Rex",
+    appearance: "light",
+    source: {
+      background: "#fbf3dd",
+      foreground: "#4d3f33",
+      cursor: "#d1603d",
+      cursorText: "#fbf3dd",
+      selectionBackground: "#f2dfae",
+      selectionForeground: "#4d3f33",
+      ansi: seedTheme("light", "x").ansi,
+    },
+    cssVariables: {
+      "--super-bg": "251 243 221",
+      "--super-sidebar": "240 233 214",
+      "--super-raised": "253 248 235",
+      "--super-term-bg": "252 246 230",
+      "--super-border": "236 228 206",
+      "--super-accent-solid": "192 84 50",
+    },
+  };
+  const parsed = parseThemeJson(JSON.stringify(rexEntry));
+  expect(parsed.name).toBe("Custom Rex");
+  expect(parsed.background).toBe("#fbf3dd");
+  expect(parsed.tokens?.["--super-sidebar"]).toBe("#f0e9d6");
+  expect(chromeTokens(parsed).sidebar).toBe("#fbf3dd");
+  expect(chromeTokens(parsed).card).toBe("#f0e9d6");
+  expect(chromeTokens(parsed).primary).toBe("#c05432");
+  expect(terminalThemeJson(parsed, { improveContrast: false }).background).toBe("#fcf6e6");
+
+  // Round-trip keeps Rex tokens under cssVariables.
+  const roundTripped = parseThemeJson(themeToJson(parsed));
+  expect(roundTripped.tokens?.["--super-sidebar"]).toBe("#f0e9d6");
+
+  // Catalog array imports every entry (e.g. Rex's themes.json).
+  const catalog = parseThemesFromFile("themes.json", JSON.stringify([rexEntry, { ...rexEntry, id: "custom-rex-2", name: "Custom Rex 2" }]));
+  expect(catalog.length).toBe(2);
+  expect(catalog[1].name).toBe("Custom Rex 2");
+
+  // Built-ins include all 41 Rex themes and legacy ID aliases resolve cleanly.
+  expect(builtInThemes.length).toBe(41);
+  expect(findTheme("glacier-mist")?.id).toBe("glacier-mint");
+});
+
+test("terminal panes stay opaque under glass and chrome uses Rex tokens directly", () => {
   expect(glassAlpha.pane).toBe(1);
   expect(glassAlpha.paneLight).toBe(1);
   const buttercream = findTheme("buttercream-diner")!;
-  expect(buttercream.background).toBe("#faf5e7");
-  // Light theme cards and controls are tinted with the theme instead of stark white/grey.
+  expect(buttercream.background).toBe("#fbf3dd");
+  expect(buttercream.foreground).toBe("#4d3f33");
+  expect(terminalThemeJson(buttercream, { improveContrast: false }).background).toBe("#fcf6e6");
+  // Light theme Settings matches Rex's NavigationSplitView + Form.grouped:
+  // luminous sidebar (--super-bg) > softer detail canvas > recessed card (--super-sidebar).
   const tokens = chromeTokens(buttercream);
-  expect(tokens.card).not.toBe("#ffffff");
-  expect(tokens.field).not.toBe("#ffffff");
+  expect(tokens.sidebar).toBe("#fbf3dd");
+  expect(tokens["settings-detail"]).toBe("#f6efda");
+  expect(tokens.card).toBe("#f0e9d6");
+  expect(tokens.pane).toBe("#fcf6e6");
+  expect(tokens.field).toBe("#fdf8eb");
   expect(tokens.button).toBeDefined();
-  expect(tokens["sidebar-border"]).toBeDefined();
-  // Inactive windows stay opaque in the chrome's own colour.
-  expect(glassGround("#f2e7cb", false)).toEqual({ backgroundColor: "#f2e7cb" });
-  expect(glassSurface("#f2e7cb", 0.72, false)).toEqual({ backgroundColor: "#f2e7cb" });
-  // Active glass ground/surface keeps a translucent chrome wash (never transparent on macOS).
+  expect(tokens["sidebar-border"]).toBe("#ece4ce");
+  expect(tokens.sidebar > tokens["settings-detail"]).toBe(true);
+  expect(tokens["settings-detail"] > tokens.card).toBe(true);
+  // Merino Light & Dark carry exact Rex tokens too.
+  const merinoLight = findTheme("merino-light")!;
+  expect(chromeTokens(merinoLight).sidebar).toBe("#f6f7f9");
+  expect(chromeTokens(merinoLight)["settings-detail"]).toBe("#f2f3f6");
+  expect(chromeTokens(merinoLight).card).toBe("#eceef2");
+  expect(chromeTokens(merinoLight).pane).toBe("#ffffff");
+  const merinoDark = findTheme("merino-dark")!;
+  expect(chromeTokens(merinoDark)["settings-detail"]).toBe("#0c0e11");
+  expect(chromeTokens(merinoDark).sidebar).toBe("#131519");
+  expect(chromeTokens(merinoDark).card).toBe("#1e2023");
+  // Inactive windows stay translucent on macOS (keeping glassEffect enabled like
+  // Rex so hue never darkens to an opaque wall) and fall back to opaque off macOS.
+  const inactiveGround = glassGround("#f2e7cb", false);
+  const inactiveSurface = glassSurface("#f2e7cb", 0.72, false);
+  if ("glassEffect" in inactiveGround) {
+    expect(inactiveGround.glassEffect).toBe("regular");
+    expect("glassEffect" in inactiveSurface && inactiveSurface.glassEffect).toBe("regular");
+  } else {
+    expect(inactiveGround).toEqual({ backgroundColor: "#f2e7cb" });
+    expect(inactiveSurface).toEqual({ backgroundColor: "#f2e7cb" });
+  }
+  // Active glass ground/surface stays airy and translucent on macOS (brightened
+  // light wash matching Rex's BlendTheme, never an opaque cream wall).
   const activeLight = glassGround("#f2e7cb", true);
   expect(activeLight.backgroundColor).not.toBe("transparent");
-  expect(activeLight.backgroundColor).toContain("rgba(242, 231, 203,");
+  if ("glassTintColor" in activeLight) {
+    expect(activeLight.backgroundColor).toContain(`${glassAlpha.groundWashLight})`);
+    expect(activeLight.glassTintColor).toBe(`rgba(242, 231, 203, ${glassAlpha.tintLight})`);
+  } else {
+    expect(activeLight.backgroundColor).toContain("rgba(242, 231, 203,");
+  }
   const activeSurface = glassSurface("#f2e7cb", 0.72, true);
   expect(activeSurface.backgroundColor).not.toBe("transparent");
   expect(activeSurface.backgroundColor).toContain("rgba(242, 231, 203,");
+  // Selected tab uses real interactive Liquid Glass on macOS with no smothering fill/shadow.
+  const pill = selectedGlass();
+  if ("glassEffect" in pill) {
+    expect(pill.glassEffect).toBe("regular interactive");
+    expect("backgroundColor" in pill).toBe(false);
+    expect("boxShadow" in pill).toBe(false);
+  }
 });

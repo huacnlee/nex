@@ -4,8 +4,9 @@
 // 2 pt apart, so the lit one nests in it. A half with nowhere to go keeps
 // its place and dims its chevron.
 
-import { View } from "nsh";
+import { platform, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
+import { glassControl, glassOn } from "./glass";
 import { Icon } from "./icon";
 import type { IconName } from "./icons";
 import { colorTransition } from "./tokens";
@@ -29,8 +30,12 @@ function Half(props: { icon: IconName; label: string; disabled: boolean; onPress
 }
 
 export function NavPill(props: { canBack: boolean; canForward: boolean; onBack: () => void; onForward: () => void }) {
+  const glass = () => platform.os === "macos" && glassOn();
   return (
-    <View class="flex-row items-center h-[35px] p-[2px] gap-[2px] rounded-full bg-field border border-field-border">
+    <View
+      class={`flex-row items-center h-[35px] p-[2px] gap-[2px] rounded-full ${glass() ? "" : "bg-field border border-field-border"}`}
+      style={glass() ? glassControl(true) : undefined}
+    >
       <Half side="l" icon="chevronLeft" label="Back" testID="settings-back" disabled={!props.canBack} onPress={props.onBack} />
       <Half side="r" icon="chevronRight" label="Forward" testID="settings-forward" disabled={!props.canForward} onPress={props.onForward} />
     </View>

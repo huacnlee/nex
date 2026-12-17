@@ -249,9 +249,13 @@ export function Tile(props: {
 /** A search field: a 28 pt capsule on the field colour with a hairline,
  * the magnifier, then the text. One look wherever it appears (Settings'
  * sidebar, Shortcuts' filter). */
-export function SearchField(props: { value: string; onChange: (v: string) => void; placeholder: string; label?: string; testID?: string }) {
+export function SearchField(props: { value: string; onChange: (v: string) => void; placeholder: string; label?: string; testID?: string; variant?: "default" | "sidebar" }) {
   return (
-    <View class="h-7 flex-row items-center gap-1.5 px-2.5 rounded-full bg-field border border-field-border">
+    <View
+      class={`h-7 flex-row items-center gap-1.5 px-2.5 rounded-full ${
+        props.variant === "sidebar" ? "bg-search-field border border-transparent" : "bg-field border border-field-border"
+      }`}
+    >
       <Icon name="search" size={13} tone="fg-placeholder" />
       <Input
         testID={props.testID}
