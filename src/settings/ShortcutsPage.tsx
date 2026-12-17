@@ -4,11 +4,12 @@
 // defaults, and Revert returns to them. The filter finds commands by name
 // or by key ("ctrl+shift+t").
 
-import { computed, signal, Text, View, type KeyEvent } from "nsh";
+import { cleanup, computed, signal, Text, View, type KeyEvent } from "nsh";
 import { Menu } from "nsh/desktop";
 import { bindingsOf, commands, KEYMAPS, SUPER_KEYS, type Command, type CommandGroup } from "../state/commands";
 import { fuzzy } from "../state/fuzzy";
 import { setSetting, settings } from "../state/settings";
+import { recordingShortcut } from "../state/ui";
 import { Card, Footnote, IconButton, PopupSelect, Row, SearchField, Section, ShortcutChip, shortcutLabel } from "../ui";
 
 const GROUP_ORDER: CommandGroup[] = ["Window", "App", "Session", "Tab", "Pane", "Edit", "Find", "View"];
@@ -84,6 +85,9 @@ function CommandRow(props: { c: Command; first: boolean; recording: boolean; onR
               focusable
               captureKeys="all"
               ref={(r: any) => setTimeout(() => r?.focus?.(), 0)}
+              // Focus elsewhere ends the recording, so the app's shortcuts
+              // (unbound while it records) come back.
+              onBlur={() => props.onStop()}
               onKeyDown={(e) => {
                 if (e.code === "Escape") return props.onStop();
                 if (e.code === "Backspace" && !(e.modifiers as any).ctrl) {
@@ -114,7 +118,9 @@ function CommandRow(props: { c: Command; first: boolean; recording: boolean; onR
 
 export function ShortcutsPage() {
   const filter = signal("");
-  const recording = signal<string | null>(null);
+  const recording = recordingShortcut;
+  // Leaving the page mid-recording gives the app its shortcuts back.
+  cleanup(() => recording.set(null));
   const groups = computed(() => {
     const q = filter().trim().toLowerCase();
     const match = (c: Command) => {

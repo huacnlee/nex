@@ -99,3 +99,9 @@ export const windowMaximized = computed(() => mainWindow()?.state()?.mode === "m
  * maximize and close buttons, where its layout puts them (the toolbar's
  * end, or the top-right pane's header with the sidebar open). */
 export const ownWindowControls = platform.os !== "macos";
+
+/** The command whose shortcut chip in Settings is recording, or `null`.
+ * The app's shortcuts are unbound meanwhile: a bound key (every Ctrl
+ * shortcut on Linux and Windows) would otherwise run its command instead
+ * of reaching the recorder. */
+export const recordingShortcut = signal<string | null>(null);

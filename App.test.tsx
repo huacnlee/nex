@@ -124,6 +124,26 @@ test("Settings opens on its own window and changes the pane style", async () => 
   settings.dispose();
 });
 
+test("Settings ▸ Shortcuts: recording a shortcut suspends the app's Ctrl shortcuts", async () => {
+  const app = await start();
+  await app.press("id:toolbar-palette");
+  await app.type("id:palette-input", "settings");
+  await app.submit("id:palette-input");
+  const settings = app.window("settings");
+  await app.press("id:settings-nav-shortcuts");
+  await app.waitFor("id:page-shortcuts");
+  await app.press("id:chip-tab.new");
+  // Ctrl+Shift+P is the Command Palette's key: while a chip records, it
+  // must reach the recorder rather than open the palette on Linux and Windows.
+  await app.keyboard.press("ctrl+shift+p");
+  expect(app.shows("id:palette-input")).toBe(false);
+  // Leaving the page ends the recording and binds the shortcuts again.
+  await app.press("id:settings-nav-general");
+  await app.keyboard.press("ctrl+shift+p");
+  await app.waitFor("id:palette-input");
+  settings.dispose();
+});
+
 test("find in the terminal opens the find bar and Escape closes it", async () => {
   const app = await start();
   await app.press("id:toolbar-palette");

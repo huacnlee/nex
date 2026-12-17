@@ -10,6 +10,7 @@ import { currentSession, currentSessionId, modelReceived, reconcileSession, sess
 import * as A from "./src/nex/actions";
 import { applyAppearance } from "./src/state/appearance";
 import { commands, keysOf, setFullScreenToggle, setNoticeDismiss } from "./src/state/commands";
+import { recordingShortcut } from "./src/state/ui";
 import { startNotifications } from "./src/state/notify";
 import { startUpdates } from "./src/state/updates";
 import { startAnalytics } from "./src/state/analytics";
@@ -67,6 +68,8 @@ function showPane(pane: number) {
 function bindShortcuts() {
   effect(() => {
     settings().shortcuts;
+    // Settings is recording a shortcut: the recorder takes every key.
+    if (recordingShortcut() !== null) return;
     untracked(() => {
       const table: Record<string, (e: { keystroke: string }) => void> = {};
       for (const c of commands) {
