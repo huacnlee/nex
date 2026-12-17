@@ -154,9 +154,10 @@ export function Stepper(props: {
   );
 }
 
-export function Slider(props: { value: number; onChange: (v: number) => void; min: number; max: number; step?: number; label: string; width?: number }) {
+export function Slider(props: { value: number; onChange: (v: number) => void; min: number; max: number; step?: number; label: string; width?: number; testID?: string }) {
   return (
     <BaseSlider
+      testID={props.testID}
       accessibilityLabel={props.label}
       value={props.value}
       min={props.min}
@@ -166,8 +167,11 @@ export function Slider(props: { value: number; onChange: (v: number) => void; mi
       class="h-5 justify-center"
       style={{ width: props.width ?? 200 }}
       trackClass="h-1 rounded-full bg-fg-placeholder"
+      // The thumb centres on the indicator, which is 0px tall unless sized:
+      // fill the track so the knob sits on the rail's middle (nsh #6438).
+      indicatorClass="w-full h-full"
       rangeClass="h-1 rounded-full bg-toggle-on"
-      thumbClass="w-2.5 h-[18px] rounded-full bg-selection-row-foreground"
+      thumbClass="w-2.5 h-[18px] rounded-full border border-field-border bg-selection-row-foreground"
       thumbStyle={{ boxShadow: shadow.knob }}
     />
   );

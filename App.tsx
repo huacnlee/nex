@@ -9,7 +9,8 @@ import { Window, type WindowRef } from "nsh/desktop";
 import { currentSession, currentSessionId, modelReceived, reconcileSession, sessions, startRex, status, tabOfPane } from "./src/nex/client";
 import * as A from "./src/nex/actions";
 import { applyAppearance } from "./src/state/appearance";
-import { commands, keyId, keysOf, setFullScreenToggle, setNoticeDismiss } from "./src/state/commands";
+import { commands, keyId, keysOf, pluginCommands, pluginOnlyBinds, setFullScreenToggle, setNoticeDismiss } from "./src/state/commands";
+import { cancelPromptIfLeft, runPluginAction, startPlugins } from "./src/state/plugins";
 import { recordingShortcut } from "./src/state/ui";
 import { startNotifications } from "./src/state/notify";
 import { startUpdates } from "./src/state/updates";
@@ -69,12 +70,15 @@ function showPane(pane: number) {
 function bindShortcuts() {
   effect(() => {
     settings().shortcuts;
+    // Rex plugins' keys come after Nex's: a key Nex has stays Nex's.
+    const fromPlugins = pluginCommands();
+    const loose = pluginOnlyBinds();
     // Settings is recording a shortcut: the recorder takes every key.
     if (recordingShortcut() !== null) return;
     untracked(() => {
       const table: Record<string, (e: { keystroke: string }) => void> = {};
       const taken = new Set<string>();
-      for (const c of commands) {
+      for (const c of [...commands, ...fromPlugins]) {
         for (const k of keysOf(c)) {
           // The first command bound to a key performs it (Super+W and Cmd+W
           // are one key on a Mac), as the application menu shows it.
@@ -85,6 +89,11 @@ function bindShortcuts() {
             c.run();
           };
         }
+      }
+      for (const b of loose) {
+        if (table[b.key] || taken.has(keyId(b.key))) continue;
+        taken.add(keyId(b.key));
+        table[b.key] = () => runPluginAction(b.action);
       }
       for (const [k, run] of Object.entries(table)) {
         try {
@@ -170,6 +179,7 @@ function Workspace() {
                 with the sidebar hidden (Compact), both are the panes'. */}
             <PaneArea
               windowControls={(layoutMode() === "left" || !sidebarOpen()) && ownWindowControls}
+              titleBar
               leadingInset={layoutMode() === "right" || !sidebarOpen() ? trafficLightsInset : 0}
             />
             <Onboarding />
@@ -184,7 +194,7 @@ function Workspace() {
             style={compactPanes() ? undefined : { paddingLeft: 8, paddingRight: 8, paddingTop: 8 }}
           >
             <View class="flex-1">
-              <PaneArea windowControls={ownWindowControls} leadingInset={trafficLightsInset} />
+              <PaneArea windowControls={ownWindowControls} leadingInset={trafficLightsInset} titleBar />
               <Onboarding />
             </View>
           </View>
@@ -228,6 +238,12 @@ function App() {
   bindShortcuts();
   startNotifications(showPane);
   startRex();
+  startPlugins();
+  // A plugin's picker closed without a choice: the plugin hears "cancelled".
+  effect(() => {
+    overlay();
+    untracked(cancelPromptIfLeft);
+  });
   startDemo();
   startShellSync();
   startUpdates();
