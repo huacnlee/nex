@@ -7,7 +7,7 @@ import { cleanup, computed, effect, platform, Scroll, signal, Text, View } from 
 import { TitleBar } from "nsh/base";
 import { Window, type WindowRef } from "nsh/desktop";
 import { settingsOpen, settingsPage } from "../state/ui";
-import { AppIcon, color, glassOn, selectedGlass, glassSurface, IconButton, NavPill, SearchField, secondaryWindowMaterial, type IconName } from "../ui";
+import { AppIcon, color, glassOn, selectedGlass, sidebarBevel, glassSurface, IconButton, NavPill, SearchField, secondaryWindowMaterial, type IconName } from "../ui";
 import { InterfacePage, PanesPage, TabsPage } from "./InterfacePages";
 import { ThemesPage } from "./ThemesPage";
 import { AdvancedFontPage, TerminalPage } from "./TerminalPage";
@@ -241,6 +241,10 @@ export function SettingsWindow() {
         testID="settings-window"
       >
         <Sidebar />
+        <View class="w-[2px] flex-row h-full" style={{ pointerEvents: "none" }}>
+          <View class="w-px h-full" style={{ backgroundColor: sidebarBevel().inner }} />
+          <View class="w-px h-full" style={{ backgroundColor: sidebarBevel().outer }} />
+        </View>
         <View class="flex-1">
           <DetailTitleBar title={title()} />
           <Scroll class="flex-1" testID="settings-scroll">

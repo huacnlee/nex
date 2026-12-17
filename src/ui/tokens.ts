@@ -5,7 +5,7 @@
 // screenshot pixel). Features never use raw values: they use these and the
 // `ui` components built on them.
 
-import { token, type Tokens } from "nsh";
+import { platform, token, type Tokens } from "nsh";
 import { settings } from "../state/settings";
 import { appearance } from "../state/appearance";
 
@@ -125,27 +125,32 @@ export function popTransition() {
  * is inner shadow, not border: it follows the curve and thins out towards
  * the ends by itself, where two border colours would meet in a seam. */
 export function selectedGlass() {
+  const mac = platform.os === "macos";
+  const glass = mac ? { glassEffect: "regular" as const } : {};
   return appearance() === "dark"
     ? {
-        backgroundColor: "rgba(255,255,255,0.11)",
+        ...glass,
+        backgroundColor: mac ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.11)",
         boxShadow: [
-          "inset 0 1px 0 rgba(255,255,255,0.24)",
-          "inset 0 -1px 0 rgba(255,255,255,0.24)",
-          "inset 0 6px 5px -5px rgba(255,255,255,0.1)",
-          "inset 0 -6px 5px -5px rgba(255,255,255,0.1)",
-          "0.5px 0 0 rgba(0,0,0,0.45)",
-          "-0.5px 0 0 rgba(0,0,0,0.45)",
+          "inset 0 1px 0 rgba(255,255,255,0.28)",
+          "inset 0 -1px 0 rgba(255,255,255,0.22)",
+          "inset 0 5px 5px -5px rgba(255,255,255,0.12)",
+          "inset 0 -5px 5px -5px rgba(255,255,255,0.1)",
+          "0 0 0 0.5px rgba(0,0,0,0.45)",
+          "0 2px 6px rgba(0,0,0,0.28)",
         ].join(", "),
       }
     : {
-        backgroundColor: "rgba(255,255,255,0.42)",
+        ...glass,
+        backgroundColor: mac ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.42)",
         boxShadow: [
-          "inset 0 1px 0 rgba(255,255,255,0.75)",
+          "inset 0 1px 0 rgba(255,255,255,0.92)",
           "inset 0 -1px 0 rgba(255,255,255,0.75)",
-          "inset 0 6px 5px -5px rgba(255,255,255,0.4)",
-          "inset 0 -6px 5px -5px rgba(255,255,255,0.4)",
-          "0.5px 0 0 rgba(0,0,0,0.16)",
-          "-0.5px 0 0 rgba(0,0,0,0.16)",
+          "inset 0 5px 5px -5px rgba(255,255,255,0.55)",
+          "inset 0 -5px 5px -5px rgba(255,255,255,0.35)",
+          "0 0 0 0.5px rgba(0,0,0,0.12)",
+          "0 2px 8px rgba(0,0,0,0.09)",
+          "0 1px 2px rgba(0,0,0,0.06)",
         ].join(", "),
       };
 }
@@ -169,6 +174,15 @@ export function paneGlassEdge(): string {
           "0 0 0 0.5px rgba(0,0,0,0.12)",
         ]
   ).join(", ");
+}
+
+/** Rex's two-line sidebar edge: a dark hairline paired with a bright specular
+ * rim (light: dark then white toward the pane; dark: faint white rim on the
+ * glass, then a dark line against the pane). */
+export function sidebarBevel(): { inner: string; outer: string } {
+  return appearance() === "dark"
+    ? { inner: "rgba(255,255,255,0.1)", outer: "rgba(0,0,0,0.5)" }
+    : { inner: "rgba(0,0,0,0.09)", outer: "rgba(255,255,255,0.85)" };
 }
 
 export const shadow = {

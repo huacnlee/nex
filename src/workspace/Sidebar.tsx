@@ -8,7 +8,7 @@
 // here: there is no toolbar above the panes, which start at the window's
 // top.
 
-import { cleanup, computed, LayoutAnimation, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, LayoutAnimation, platform, Scroll, signal, Text, View } from "nsh";
 import { registerTabTarget, tabDropKey } from "../state/paneDrag";
 import { TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
@@ -20,7 +20,7 @@ import { bindingsOf, commandsById, openSettings } from "../state/commands";
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
-import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, translucent, WindowControls, shortcutLabel, ShellTile, StatusDot } from "../ui";
+import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, sidebarBevel, translucent, WindowControls, shortcutLabel, ShellTile, StatusDot } from "../ui";
 import { tabActivity, tabTitle, tabTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 
@@ -175,12 +175,12 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       role="tab"
       accessibilityLabel={tabTitle(props.tab)}
       accessibilityState={{ selected: lit() }}
-      class={`h-[34px] flex-row items-center gap-2.5 pl-2 pr-1 rounded-full ${fill()}`}
+      class={`h-[30px] flex-row items-center gap-2 pl-1.5 pr-1 rounded-full ${fill()}`}
       style={
         dropLit()
           ? { ...colorTransition(), borderWidth: 1, borderColor: color("ring"), backgroundColor: translucent(color("ring"), 0.18) }
           : lit()
-            ? { ...colorTransition(), ...selectedGlass(), paddingLeft: 9, paddingRight: 5 }
+            ? { ...colorTransition(), ...selectedGlass(), paddingLeft: 7, paddingRight: 5 }
             : { ...colorTransition(), borderWidth: 1, borderColor: "transparent" }
       }
       onMouseEnter={() => hovered.set(true)}
@@ -192,7 +192,7 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       }}
       onContextMenu={() => void menu()}
     >
-      <ShellTile size={20} />
+      <ShellTile size={18} />
       <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "text-foreground" : "text-tab-foreground-inactive"} />
       {lit() || hovered() ? (
         <IconButton testID={`sidebar-tab-close-${props.index}`} variant="pane" icon="close" label={hint("tab.close", "Close Tab")} onPress={() => requestCloseTab(props.tab.id)} />
@@ -250,12 +250,18 @@ export function SessionSidebar() {
   cleanup(registerTabTarget("sidebar-bar", null, () => listEl));
   const shellMenu = () =>
     void Menu.popup(shellChoices().map((c) => ({ label: c.name, onSelect: () => newTabWithShell(c.id) })));
+  // Narrowed, the title bar drops secondary buttons (Activity, then Command
+  // Palette) instead of clipping + against the sidebar's edge.
+  const titleRoom = () =>
+    sidebarWidth() - (!right() && platform.os === "macos" ? 80 : 0) - (shellChoices().length > 1 ? 16 : 0);
+  const showPalette = () => titleRoom() >= 118;
+  const showActivity = () => titleRoom() >= 152;
   return (
     <View
       testID="session-sidebar"
-      // Compact panes start at a hairline (on the side toward them);
-      // comfortable ones float apart.
-      class={`h-full overflow-hidden ${settings().paneStyle === "compact" && shown() ? (right() ? "border-l border-pane-border" : "border-r border-pane-border") : ""}`}
+      // Compact panes start at Rex's two-line bevel divider (on the side
+      // toward them); comfortable ones float apart.
+      class="h-full overflow-hidden"
       style={{ width: shown() ? sidebarWidth() : 0 }}
     >
       {/* Its content keeps its width against the window's edge, so as the
@@ -286,22 +292,26 @@ export function SessionSidebar() {
           />
           <View class="flex-1" />
           <View class="flex-row items-center gap-0.5">
-          <IconButton
-            variant="toolbar"
-            testID="toolbar-activity"
-            icon="eye"
-            label={hint("view.toggleActivity", "Show Activity")}
-            pressed={overlay()?.kind === "activity"}
-            onPress={() => overlay.set(overlay()?.kind === "activity" ? null : { kind: "activity" })}
-          />
-          <IconButton
-            variant="toolbar"
-            testID="toolbar-palette"
-            icon="command"
-            label={hint("app.commandPalette")}
-            pressed={overlay()?.kind === "palette"}
-            onPress={() => openPalette()}
-          />
+          {showActivity() ? (
+            <IconButton
+              variant="toolbar"
+              testID="toolbar-activity"
+              icon="eye"
+              label={hint("view.toggleActivity", "Show Activity")}
+              pressed={overlay()?.kind === "activity"}
+              onPress={() => overlay.set(overlay()?.kind === "activity" ? null : { kind: "activity" })}
+            />
+          ) : null}
+          {showPalette() ? (
+            <IconButton
+              variant="toolbar"
+              testID="toolbar-palette"
+              icon="command"
+              label={hint("app.commandPalette")}
+              pressed={overlay()?.kind === "palette"}
+              onPress={() => openPalette()}
+            />
+          ) : null}
           <View class="flex-row items-center" onContextMenu={shellChoices().length > 0 ? shellMenu : undefined}>
             <IconButton variant="toolbar" testID="toolbar-new-tab" icon="plus" label={hint("tab.new")} onPress={() => void A.newTab()} />
             {shellChoices().length > 1 ? (
@@ -328,6 +338,15 @@ export function SessionSidebar() {
         <View class="flex-1" />
         <IconButton variant="toolbar" icon="stackPlus" testID="sidebar-new-session" label={hint("session.new")} onPress={() => void A.newSession()} />
       </View>
+      {settings().paneStyle === "compact" && shown() ? (
+        <View
+          class={`absolute top-0 bottom-0 w-[2px] ${right() ? "left-0 flex-row-reverse" : "right-0 flex-row"}`}
+          style={{ pointerEvents: "none" }}
+        >
+          <View class="w-px h-full" style={{ backgroundColor: sidebarBevel().inner }} />
+          <View class="w-px h-full" style={{ backgroundColor: sidebarBevel().outer }} />
+        </View>
+      ) : null}
       <ResizeEdge />
       </View>
     </View>

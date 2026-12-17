@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Terminal panes stay opaque in their theme's exact background color under macOS Glass, instead of washing out over Liquid Glass; Buttercream Diner matches Rex's `#faf5e7` background.
+- Settings cards, fields, buttons, and separators follow the active theme when "Tint with theme" is enabled, and both main and Settings sidebars show Rex's two-line bevel divider.
+- Sidebar tabs match Rex's 30 pt height with native macOS Liquid Glass pill styling and soft elevation shadow, and narrowing the sidebar hides secondary title-bar buttons instead of clipping `+`.
+
 ## 0.1.2
 
 - Nex counts anonymous usage: the screens opened and a few actions, never what is in a terminal. Settings ▸ General ▸ Share anonymous usage turns it off.

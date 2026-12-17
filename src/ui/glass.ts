@@ -28,13 +28,18 @@ export const glassAlpha = {
    * would look like two materials; at one opacity they are one sheet of
    * glass, the panes told apart by the theme's step and their hairline. */
   ground: mac ? 0.8 : 0.84,
-  /** A pane's terminal ground: the material glowing through, calm under
-   * the text. It lies over the ground's wash, so the two multiply: at 0.96
-   * under 1% of what is behind came through and the pane read as opaque. */
-  pane: 0.76,
-  /** The same in a light theme on macOS: white covers more than black does,
-   * so at the dark's opacity the panes are sheets of paper, not glass. */
-  paneLight: mac ? 0.6 : 0.76,
+  /** A colour wash painted over macOS's Liquid Glass ground: `NSGlassEffectView`
+   * desaturates light tints (and drops its tint to neutral grey when inactive
+   * or over dark desktops), so light themes keep more of their own chrome hue
+   * while dark themes stay translucent enough to show what is behind. */
+  groundWashDark: 0.35,
+  groundWashLight: 0.78,
+  /** A pane's terminal ground stays opaque (Rex keeps Liquid Glass on the
+   * sidebar, toolbar, pane gaps and overlays, never washing out a terminal
+   * theme's background behind the text). */
+  pane: 1,
+  /** The same in a light theme. */
+  paneLight: 1,
   /** Popovers over glass. Off macOS there is no blur to lean on (see
    * `frosted`), so they keep nearly all of their colour. On macOS the wash
    * lies over the glass's own, which is near white in a light theme: more
@@ -50,6 +55,15 @@ export const glassAlpha = {
   dialog: mac ? 0.5 : 0.92,
   dialogClassic: 0.92,
 } as const;
+
+/** Whether a `#rrggbb` colour is light (relative luminance >= 0.5). */
+function isLight(c: string): boolean {
+  const m = /^#([0-9a-f]{6})/i.exec(c.trim());
+  if (!m) return false;
+  const v = parseInt(m[1], 16);
+  const [r, g, b] = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 128;
+}
 
 /** `#rrggbb` (or `#rrggbbaa`) at opacity `a`; other forms come back as they are. */
 export function translucent(c: string, a: number): string {
@@ -78,7 +92,7 @@ export function glassGround(chrome: string, active: boolean) {
     return {
       glassEffect: "regular" as const,
       glassTintColor: translucent(chrome, glassAlpha.ground),
-      backgroundColor: "transparent",
+      backgroundColor: translucent(chrome, isLight(chrome) ? glassAlpha.groundWashLight : glassAlpha.groundWashDark),
     };
   }
   return { backgroundColor: translucent(chrome, glassAlpha.ground) };
@@ -129,6 +143,9 @@ export function secondaryWindowMaterial(): { transparent: boolean; backdrop: "no
  * while the window is not `active`, as `glassGround`. */
 export function glassSurface(fill: string, alpha: number, active: boolean) {
   if (!active) return { backgroundColor: fill };
-  if (mac) return { glassEffect: "regular" as const, glassTintColor: translucent(fill, alpha), backgroundColor: "transparent" };
+  if (mac) {
+    const wash = isLight(fill) ? Math.min(0.85, Math.max(alpha, 0.72)) : Math.min(0.6, alpha * 0.65);
+    return { glassEffect: "regular" as const, glassTintColor: translucent(fill, alpha), backgroundColor: translucent(fill, wash) };
+  }
   return { backgroundColor: translucent(fill, alpha) };
 }

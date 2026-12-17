@@ -2,6 +2,8 @@
 // editor's flows through Settings ▸ Themes in a headless app.
 
 import { expect, open, test } from "nsh/test";
+import { chromeTokens, findTheme } from "../src/state/themes";
+import { glassAlpha, glassGround, glassSurface } from "../src/ui/glass";
 import {
   appearanceFor,
   normalizeHex,
@@ -208,4 +210,27 @@ test("saved themes load at startup, and Import adds a picked file", async () => 
   await app.waitFor("text:Tomorrow Night");
   await app.waitUntil(() => (app.storage()["nex.themes.v1"] ?? "").includes("Tomorrow Night"));
   expect(JSON.parse(app.storage()["nex.themes.v1"]).themes.length).toBe(2);
+});
+
+test("terminal panes stay opaque under glass and chrome keeps its theme tint", () => {
+  expect(glassAlpha.pane).toBe(1);
+  expect(glassAlpha.paneLight).toBe(1);
+  const buttercream = findTheme("buttercream-diner")!;
+  expect(buttercream.background).toBe("#faf5e7");
+  // Light theme cards and controls are tinted with the theme instead of stark white/grey.
+  const tokens = chromeTokens(buttercream);
+  expect(tokens.card).not.toBe("#ffffff");
+  expect(tokens.field).not.toBe("#ffffff");
+  expect(tokens.button).toBeDefined();
+  expect(tokens["sidebar-border"]).toBeDefined();
+  // Inactive windows stay opaque in the chrome's own colour.
+  expect(glassGround("#f2e7cb", false)).toEqual({ backgroundColor: "#f2e7cb" });
+  expect(glassSurface("#f2e7cb", 0.72, false)).toEqual({ backgroundColor: "#f2e7cb" });
+  // Active glass ground/surface keeps a translucent chrome wash (never transparent on macOS).
+  const activeLight = glassGround("#f2e7cb", true);
+  expect(activeLight.backgroundColor).not.toBe("transparent");
+  expect(activeLight.backgroundColor).toContain("rgba(242, 231, 203,");
+  const activeSurface = glassSurface("#f2e7cb", 0.72, true);
+  expect(activeSurface.backgroundColor).not.toBe("transparent");
+  expect(activeSurface.backgroundColor).toContain("rgba(242, 231, 203,");
 });
