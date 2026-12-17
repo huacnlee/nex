@@ -13,7 +13,9 @@ test("Omarchy: panes, tabs and sessions on Super", () => {
   expect(keys("pane.close")[0]).toBe("super+w");
   expect(keys("pane.focusLeft")[0]).toBe("super+left");
   expect(keys("pane.focusDown")[0]).toBe("super+down");
-  expect(keys("window.toggleFullScreen")[0]).toBe("super+f");
+  // Super+F finds; full screen keeps only its Default keys.
+  expect(keys("find.find")[0]).toBe("super+f");
+  expect(keys("window.toggleFullScreen").includes("super+f")).toBe(false);
   expect(keys("tab.new")[0]).toBe("super+t");
   expect(keys("session.new")[0]).toBe("super+n");
   expect(keys("tab.goTo1")[0]).toBe("super+1");

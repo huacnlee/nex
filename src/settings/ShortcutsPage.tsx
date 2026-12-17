@@ -141,7 +141,7 @@ export function ShortcutsPage() {
         title="Keymap"
         footnote={
           settings().keymap === "omarchy"
-            ? "Omarchy's Super keys for panes (its windows) and tabs (its workspaces): Super+Enter splits, Super+W closes, Super+arrows move focus, Super+F is full screen, Super+T and Super+N open a tab and a session, Super+1–9 go to a tab. Everything else keeps its Default key. Super can be Alt instead of the Windows key; Alt then takes those Alt keys from the shell."
+            ? "Omarchy's Super keys for panes (its windows) and tabs (its workspaces): Super+Enter splits, Super+W closes, Super+arrows move focus, Super+F finds, Super+O zooms the pane, Super+T and Super+N open a tab and a session, Super+1–9 go to a tab. Everything else keeps its Default key. Super can be Alt instead of the Windows key; Alt then takes those Alt keys from the shell."
             : "Omarchy uses Omarchy's Super keys for panes (its windows) and tabs (its workspaces). Everything else keeps its Default key."
         }
       >

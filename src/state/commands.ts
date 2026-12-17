@@ -368,11 +368,12 @@ export const OMARCHY: Record<string, string[]> = {
   "pane.growWidth": ["super+="],
   "pane.shrinkHeight": ["super+shift+-"],
   "pane.growHeight": ["super+shift+="],
-  // Pop the window out (Super+O) → the pane to a tab of its own.
   // Cycle the workspace's layout (Super+L) → balance the splits.
   "pane.balance": ["super+l"],
-  // Super+F, full screen → the window's.
-  "window.toggleFullScreen": ["super+f"],
+  // Super+F is Omarchy's full screen, which Hyprland keeps for itself; in
+  // the app it's Find, as Cmd+F is everywhere on macOS. Full screen keeps
+  // its Default keys.
+  "find.find": ["super+f"],
   // Workspaces → tabs: 1–9, and 0 (workspace 10) for the last.
   "tab.next": ["super+tab"],
   "tab.previous": ["super+shift+tab"],

@@ -121,6 +121,8 @@ export function IconButton(props: {
   disabled?: boolean;
   /** A dim glyph that brightens when active (Find's arrows). */
   dim?: boolean;
+  /** A state that is on (a zoomed pane): the glyph in the primary color. */
+  active?: boolean;
   testID?: string;
 }) {
   const v = () => ICON_VARIANT[props.variant ?? "plain"];
@@ -138,7 +140,7 @@ export function IconButton(props: {
       <Icon
         name={props.icon}
         size={v().size}
-        tone={props.disabled ? "pane-icon-disabled" : props.dim ? "fg-placeholder" : props.pressed ? v().pressedTone : v().tone}
+        tone={props.disabled ? "pane-icon-disabled" : props.active ? "primary" : props.dim ? "fg-placeholder" : props.pressed ? v().pressedTone : v().tone}
       />
     </BaseButton>
   );

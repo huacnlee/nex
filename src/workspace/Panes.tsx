@@ -223,6 +223,7 @@ function PaneCard(props: {
               <IconButton
                 variant="pane"
                 icon={zoomed() ? "unzoom" : "zoom"}
+                active={zoomed()}
                 label={labelWith(zoomed() ? "Unzoom Pane" : "Zoom Pane", "pane.zoom")}
                 disabled={!multi()}
                 onPress={() => A.zoom(props.id)}
