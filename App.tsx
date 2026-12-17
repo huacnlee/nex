@@ -40,9 +40,19 @@ const layoutMode = computed<"left" | "right" | "above" | "below">(() => {
   return l === "below" ? "below" : "above";
 });
 
+/** macOS: the hidden title bar's height (with the sidebar, the panes'
+ * headers are the top edge: 8 + 32 pt; above them, the toolbar's 46). */
+const titleBarHeight = computed(() => (layoutMode() === "above" ? 46 : 40));
+
+/** macOS: the traffic lights (14 pt buttons, 23 pt apart) centered in the
+ * bar's height and as far from the window's left edge as from its top.
+ * AppKit's own left inset (9 pt) only matches its 32 pt bar. */
+const trafficLightsGap = computed(() => (titleBarHeight() - 14) / 2);
+
 /** macOS: how far the first pane's header keeps clear of the traffic
- * lights when it is the window's top left corner (Right and Below). */
-const trafficLightsInset = platform.os === "macos" ? 76 : 0;
+ * lights when it is the window's top left corner (Right and Below, a 40 pt
+ * bar): past the zoom button's right edge (13 + 2 × 23 + 14) and a 7 pt gap. */
+const trafficLightsInset = platform.os === "macos" ? 80 : 0;
 
 /** Rex's Compact panes: edge to edge, hairlines between them. */
 const compactPanes = computed(() => settings().paneStyle === "compact");
@@ -274,7 +284,15 @@ function App() {
         // macOS keeps its traffic lights in a hidden title bar (with the
         // sidebar, the panes' headers are the top edge: 8 + 32 pt);
         // elsewhere the window is frameless and draws its own buttons.
-        titleBar={ownWindowControls ? undefined : { style: "hidden", height: layoutMode() === "above" ? 46 : 40 }}
+        titleBar={
+          ownWindowControls
+            ? undefined
+            : {
+                style: "hidden",
+                height: titleBarHeight(),
+                controlsOffset: { x: trafficLightsGap(), y: trafficLightsGap() },
+              }
+        }
         frame={ownWindowControls ? "none" : undefined}
         minSize={{ width: 520, height: 320 }}
         // Where the user left it: its place, size and mode, kept under its id.
