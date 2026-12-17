@@ -19,6 +19,7 @@ on:
       - "**.md"
       - "install.*"
       - ".github/workflows/website.yml"
+      - ".github/workflows/ci.yml"
   workflow_dispatch:
 
 permissions:

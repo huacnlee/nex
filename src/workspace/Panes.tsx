@@ -199,7 +199,7 @@ function PaneCard(props: {
           // At the window's top the header is its title bar: the free space
           // around the title and the buttons (the traffic lights' corner
           // too) drags the window, a click there still focuses the pane.
-          windowDrag={props.titleBar ? true : undefined}
+          desktop={{ windowDrag: props.titleBar ? true : undefined }}
           onPress={() => A.focusPane(props.id)}
           onContextMenu={() => terminalMenu(props.id, !!selectedPanes()[props.id])}
         >
@@ -210,7 +210,7 @@ function PaneCard(props: {
             testID="pane-title"
             class={`flex-row items-center gap-1.5 h-6 px-1.5 -ml-1.5 rounded-[6px] shrink ${multi() ? (glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover") : ""}`}
             style={colorTransition()}
-            windowDrag={multi() ? false : props.titleBar ? true : undefined}
+            desktop={{ windowDrag: multi() ? false : props.titleBar ? true : undefined }}
             onPress={() => A.focusPane(props.id)}
             onPressDown={(e: any) => {
               const p = e?.pagePosition ?? e?.position;

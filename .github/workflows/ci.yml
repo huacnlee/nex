@@ -1,0 +1,126 @@
+# Runs type checking, Rust tests and headless behavior tests on pull requests
+# and pushes to main across macOS, Linux and Windows.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "website/**"
+      - "docs/**"
+      - "**.md"
+      - "install.*"
+      - ".github/workflows/website.yml"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "website/**"
+      - "docs/**"
+      - "**.md"
+      - "install.*"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # The tests need no debug information: faster to build, and a smaller cache.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: ${{ matrix.platform }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos
+          - os: ubuntu-24.04
+            platform: linux
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - id: nsh
+        uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.10"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform }}-nsh-${{ steps.nsh.outputs.cachekey }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          workspaces: |
+            crates/nex-core
+            crates/nexd
+            ext/nex-native
+            .nsh/rust-describe -> ../../target
+
+      - name: Linux system libraries
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev libglib2.0-bin
+
+      # libghostty-vt has no prebuilt library for Linux: its crate builds the pinned source with Zig.
+      - name: Zig
+        if: matrix.platform == 'linux'
+        run: |
+          name=zig-x86_64-linux-0.17.1
+          curl -fsSL --retry 3 "https://ziglang.org/download/0.17.1/$name.tar.xz" -o "$RUNNER_TEMP/zig.tar.xz"
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+
+      - name: Type check & native check
+        run: nsh check
+
+      - name: Rust tests
+        run: |
+          cargo test --manifest-path crates/nex-core/Cargo.toml
+          cargo test --lib --manifest-path ext/nex-native/Cargo.toml
+          cargo check --manifest-path crates/nexd/Cargo.toml
+
+      - name: Headless app tests
+        if: matrix.platform != 'windows'
+        run: |
+          set -euo pipefail
+          # Each test file runs against a clean NEX_HOME so embedded server
+          # state does not leak across suites. Real-window / screenshot tests
+          # (hover, split-hovered, tint, visual) require `--target` and stay out
+          # of headless CI.
+          for f in App.test.tsx tests/*.test.ts tests/*.test.tsx; do
+            [ -e "$f" ] || continue
+            case "$f" in
+              tests/hover.test.tsx|tests/split-hovered.test.tsx|tests/tint.test.tsx|tests/visual.test.tsx)
+                continue
+                ;;
+              tests/plugins.test.tsx)
+                echo "::group::$f"
+                XDG_CONFIG_HOME="$PWD/tests/fixtures/plugins-config" NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test "$f"
+                echo "::endgroup::"
+                ;;
+              *)
+                echo "::group::$f"
+                NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test "$f"
+                echo "::endgroup::"
+                ;;
+            esac
+          done
