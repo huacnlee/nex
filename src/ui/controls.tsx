@@ -90,15 +90,15 @@ export function PopupSelect<T extends string>(props: {
 }
 
 /** A pill-shaped segmented control (Toolbar layout, Pane style, Animation). */
-export function Segmented<T extends string>(props: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; testID?: string }) {
+export function Segmented<T extends string>(props: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; testID?: string; fullWidth?: boolean }) {
   return (
-    <ToggleGroup accessibilityLabel={props.label} testID={props.testID} class="flex-row h-7 rounded-full bg-segment-track p-0.5 gap-0.5">
+    <ToggleGroup accessibilityLabel={props.label} testID={props.testID} class={`flex-row h-7 rounded-full bg-segment-track p-0.5 gap-0.5 ${props.fullWidth ? "w-full" : ""}`}>
       {props.options.map((o) => (
         <Toggle
           accessibilityLabel={o.label}
           pressed={o.value === props.value}
           onChange={() => props.onChange(o.value)}
-          class={`flex-row items-center gap-1.5 h-6 px-3 rounded-full ${o.value === props.value ? "bg-segment-selected" : "hover:bg-tab-hover"}`}
+          class={`flex-row items-center justify-center gap-1.5 h-6 px-3 rounded-full ${props.fullWidth ? "flex-1" : ""} ${o.value === props.value ? "bg-segment-selected" : "hover:bg-tab-hover"}`}
           style={colorTransition()}
         >
           {o.icon ? <Icon name={o.icon} size={12} tone="foreground" /> : null}

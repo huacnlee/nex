@@ -7,6 +7,7 @@
 
 import { computed, Scroll, signal, Text, View } from "nsh";
 import { Button as BaseButton, Popover } from "nsh/base";
+import { Segmented } from "./controls";
 import { EmptyRow, PanelFrame, PanelHeader, PanelRow, PanelSearch, PanelSeparator } from "./panel";
 import { colorTransition } from "./tokens";
 
@@ -15,6 +16,9 @@ export function FontPicker(props: {
   value: string;
   onChange: (family: string) => void;
   families: string[];
+  /** When set, shows a Monospaced / All Fonts filter; `families` is the
+   * monospaced list and `allFamilies` is every installed family. */
+  allFamilies?: string[];
   /** Families listed first, under "Suggested" (omitted from the rest). */
   suggested?: string[];
   /** The most rows the list shows at once; a search reaches the others. */
@@ -27,10 +31,14 @@ export function FontPicker(props: {
 }) {
   const open = signal(false);
   const query = signal("");
-  const suggested = () => props.suggested ?? [];
+  const tab = signal<"mono" | "all">("mono");
+  const hasTabs = () => (props.allFamilies?.length ?? 0) > 0;
+  const activeFamilies = () => (hasTabs() && tab() === "all" ? props.allFamilies! : props.families);
+  const suggested = () => (hasTabs() && tab() === "all" ? [] : (props.suggested ?? []));
   const all = computed(() => {
     const lead = suggested();
-    return lead.length ? [...lead, ...props.families.filter((f) => !lead.includes(f))] : props.families;
+    const list = activeFamilies();
+    return lead.length ? [...lead, ...list.filter((f) => !lead.includes(f))] : list;
   });
   const matches = computed(() => {
     const q = query().trim().toLowerCase();
@@ -38,9 +46,9 @@ export function FontPicker(props: {
   });
   /** Whether the suggested families lead under headers (no search). */
   const grouped = () => suggested().length > 0 && !query().trim();
-  /** The rows the list shows: the matches up to the limit. */
+  /** The rows the list shows: the matches up to the limit (no limit on Monospaced). */
   const shown = () => {
-    const limit = props.limit ?? Infinity;
+    const limit = hasTabs() && tab() === "mono" ? Infinity : (props.limit ?? Infinity);
     return matches().length > limit ? matches().slice(0, limit) : matches();
   };
   const more = () => matches().length - shown().length;
@@ -74,6 +82,21 @@ export function FontPicker(props: {
     >
       <PanelFrame width={287} enter="none">
         <PanelSearch placeholder="Search fonts" value={query()} onChange={(v) => query.set(v)} onSubmit={() => typed() && choose(typed()!)} />
+        {hasTabs() ? (
+          <View class="mt-1.5">
+            <Segmented
+              fullWidth
+              label="Font filter"
+              testID="font-picker-filter"
+              value={tab()}
+              options={[
+                { value: "mono", label: "Monospaced" },
+                { value: "all", label: "All Fonts" },
+              ]}
+              onChange={(v) => tab.set(v)}
+            />
+          </View>
+        ) : null}
         <PanelSeparator />
         <Scroll style={{ maxHeight: 300 }}>
           <View>
