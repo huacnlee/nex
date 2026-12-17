@@ -56,7 +56,7 @@ export function FontPicker(props: {
     const q = query().trim();
     return q && !all().some((f) => f.toLowerCase() === q.toLowerCase()) ? q : null;
   };
-  const row = (f: string) => <PanelRow label={f} checkColumn check={props.value === f} selected={props.value === f} onPress={() => choose(f)} />;
+  const row = (f: string) => <PanelRow label={f} trailingCheck={props.value === f} selected={props.value === f} onPress={() => choose(f)} />;
   const choose = (family: string) => {
     props.onChange(family);
     open.set(false);
@@ -101,7 +101,7 @@ export function FontPicker(props: {
         <Scroll style={{ maxHeight: 300 }}>
           <View>
             {props.defaultLabel && !query().trim() ? (
-              <PanelRow label={props.defaultLabel} checkColumn check={!props.value} selected={!props.value} onPress={() => choose("")} />
+              <PanelRow label={props.defaultLabel} trailingCheck={!props.value} selected={!props.value} onPress={() => choose("")} />
             ) : null}
             {grouped() ? <PanelHeader title="Suggested" /> : null}
             {(grouped() ? shown().slice(0, suggested().length) : []).map(row)}
@@ -109,7 +109,7 @@ export function FontPicker(props: {
             {grouped() && shown().length > suggested().length ? <PanelHeader title="All Fonts" /> : null}
             {(grouped() ? shown().slice(suggested().length) : shown()).map(row)}
             {more() > 0 ? <EmptyRow text={`${more()} more — search to find them`} /> : null}
-            {typed() ? <PanelRow label={`Use “${typed()}”`} checkColumn onPress={() => choose(typed()!)} /> : null}
+            {typed() ? <PanelRow label={`Use “${typed()}”`} onPress={() => choose(typed()!)} /> : null}
             {matches().length === 0 && !typed() ? <EmptyRow text="No Fonts" /> : null}
           </View>
         </Scroll>
