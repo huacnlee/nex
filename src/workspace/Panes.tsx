@@ -268,6 +268,7 @@ function PaneCard(props: {
         paddingY={settings().paddingY}
         cursorShape={settings().cursorStyle}
         cursorBlink={blinkPeriod(settings().cursorBlink) > 0}
+        cursorGlide={duration(motion.cursor)}
         active={focused()}
         dim={dim()}
         backgroundOpacity={glassOn() ? 0 : 1}

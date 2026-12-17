@@ -5,7 +5,8 @@
 //! frame with new output, libghostty's render state says which rows changed;
 //! only their paint is rebuilt, and a canvas whose paint is unchanged is not
 //! drawn again. The cursor, an input method's composition and the scrollbar
-//! are views over the rows, so a blinking cursor never redraws text.
+//! are views over the rows, so a blinking cursor never redraws text, nor
+//! does one gliding to its next cell: its place is an animated value.
 //!
 //! Keys: text and input-method composition come through a hidden input on
 //! the cursor's cell; keys without text are bound while the terminal has the
@@ -74,6 +75,11 @@ pub struct NexTerminalProps {
     /// The cursor blinks while the terminal has the keyboard.
     #[prop(default = true)]
     pub cursor_blink: Prop<bool>,
+    /// How long the cursor takes to glide to a new cell, in milliseconds
+    /// (a spring's response); 0 (the default): it jumps. With less motion
+    /// asked of the system it jumps too.
+    #[prop(default = 0.0)]
+    pub cursor_glide: Prop<f64>,
     /// This is the focused pane of its tab: it shows a solid cursor.
     #[prop(default = true)]
     pub active: Prop<bool>,
@@ -1284,6 +1290,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
     };
 
     // The cursor, with the character under it for a block cursor.
+    let glide = cursor_glide(&v, props.clone(), term.clone());
     let place = {
         let term = term.clone();
         computed(move || {
@@ -1318,57 +1325,71 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         when(
             move || place.with(Option::is_some) && composition.with(Option::is_none),
             move || {
-                canvas(move || {
-                    let Some((c, ch, wide, bold)) = place.get() else { return Painter::new() };
-                    let m = m.get();
-                    let th = theme.get();
-                    let w = if wide { m.cell_w * 2.0 } else { m.cell_w };
-                    let h = m.line_h;
-                    // The program's DECSCUSR shape wins over the setting.
-                    let shape = match (c.style, props.cursor_shape.get().as_deref()) {
-                        ("bar", _) | ("block", Some("bar")) => "bar",
-                        ("underline", _) | ("block", Some("underline")) => "underline",
-                        ("hollow", _) => "hollow",
-                        _ => "block",
-                    };
-                    let has_focus = focused.get() && props.active.get();
-                    if has_focus && !blink.get() {
+                // The program's DECSCUSR shape wins over the setting.
+                let shape = move || match (place.with(|p| p.as_ref().map(|p| p.0.style)), props.cursor_shape.get().as_deref()) {
+                    (Some("bar"), _) | (Some("block"), Some("bar")) => "bar",
+                    (Some("underline"), _) | (Some("block"), Some("underline")) => "underline",
+                    (Some("hollow"), _) => "hollow",
+                    _ => "block",
+                };
+                let has_focus = move || focused.get() && props.active.get();
+                let width = move || m.get().cell_w * if place.with(|p| p.as_ref().is_some_and(|p| p.2)) { 2.0 } else { 1.0 };
+                let body = canvas(move || {
+                    let Some((c, ..)) = place.get() else { return Painter::new() };
+                    let (w, h) = (width(), m.get().line_h);
+                    if has_focus() && !blink.get() {
                         return Painter::new();
                     }
-                    let color = draw::hsla(c.color.unwrap_or_else(|| th.palette.cursor.into()), 1.0);
+                    let color = draw::hsla(c.color.unwrap_or_else(|| theme.get().palette.cursor.into()), 1.0);
                     let outline = |p: Painter| {
                         p.stroke_color(color)
                             .line_width(px(1.0))
                             .stroke_rect(Bounds::new(point(px(0.5), px(0.5)), size(px(w - 1.0), px(h - 1.0))))
                     };
                     let p = Painter::new();
-                    if !has_focus {
+                    if !has_focus() {
                         return outline(p);
                     }
-                    match shape {
+                    match shape() {
                         "bar" => p.fill_color(color).fill_rect(px(0.0), px(0.0), px(2.0), px(h)),
                         "underline" => p.fill_color(color).fill_rect(px(0.0), px(h - 2.0), px(w), px(2.0)),
                         "hollow" => outline(p),
-                        _ => {
-                            let mut p = p.fill_color(color).fill_rect(px(0.0), px(0.0), px(w), px(h));
-                            if let Some(ch) = ch {
-                                p = p
-                                    .font(m.font_for(bold, false))
-                                    .text_baseline(CanvasTextBaseline::Alphabetic)
-                                    .text_align(CanvasTextAlign::Center)
-                                    .fill_color(draw::hsla(th.cursor_text, 1.0))
-                                    .fill_text(&ch, px(w / 2.0), px(m.baseline));
-                            }
-                            p
-                        }
+                        _ => p.fill_color(color).fill_rect(px(0.0), px(0.0), px(w), px(h)),
                     }
                 })
                 .absolute()
-                .left(move || Length::from(px(pad.get().0 + place.get().map(|p| p.0.x).unwrap_or(0) as f32 * m.get().cell_w)))
-                .top(move || Length::from(px(pad.get().1 + place.get().map(|p| p.0.y).unwrap_or(0) as f32 * m.get().line_h)))
-                .w(move || Length::from(px(m.get().cell_w * if place.get().is_some_and(|p| p.2) { 2.0 } else { 1.0 })))
-                .h(move || Length::from(px(m.get().line_h)))
-                .pointer_events(PointerEvents::None)
+                .inset_0();
+                // The character stays on its own cell while a block glides
+                // over it, clipped to the block.
+                let character = canvas(move || {
+                    let Some((_, Some(ch), _, bold)) = place.get() else { return Painter::new() };
+                    if !has_focus() || !blink.get() || shape() != "block" {
+                        return Painter::new();
+                    }
+                    let m = m.get();
+                    Painter::new()
+                        .font(m.font_for(bold, false))
+                        .text_baseline(CanvasTextBaseline::Alphabetic)
+                        .text_align(CanvasTextAlign::Center)
+                        .fill_color(draw::hsla(theme.get().cursor_text, 1.0))
+                        .fill_text(&ch, px(width() / 2.0), px(m.baseline))
+                })
+                .absolute()
+                .inset_0()
+                .bind_translate_x(&glide.to_x.sub(&glide.x))
+                .bind_translate_y(&glide.to_y.sub(&glide.y));
+                view()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .w(move || Length::from(px(width())))
+                    .h(move || Length::from(px(m.get().line_h)))
+                    .overflow_hidden()
+                    .bind_translate_x(&glide.x)
+                    .bind_translate_y(&glide.y)
+                    .pointer_events(PointerEvents::None)
+                    .child(body)
+                    .child(character)
             },
         )
     };
@@ -1524,6 +1545,92 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         .child(scrollbar)
 }
 
+/// Where the cursor is drawn (`x`, `y`: they move on the UI thread) and
+/// where it is going, in points from the terminal's corner.
+#[derive(Clone, Copy)]
+struct Glide {
+    x: AnimatedValue,
+    y: AnimatedValue,
+    to_x: AnimatedValue,
+    to_y: AnimatedValue,
+}
+
+/// A cursor hidden no longer than this was hidden for a redraw (programs
+/// hide it, draw, and show it again): it glides on from where it was.
+const REDRAW: Duration = Duration::from_millis(100);
+
+/// The cursor's cell, and what its place on screen is worked out from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct CursorCell {
+    pane: PaneId,
+    col: u16,
+    row: u16,
+    /// A cell's width and height, and the padding before the first.
+    grid: (f32, f32, f32, f32),
+}
+
+impl CursorCell {
+    /// Its corner, on whole device pixels: a resting cursor has sharp edges.
+    fn corner(&self, ratio: f32) -> (f32, f32) {
+        let (w, h, left, top) = self.grid;
+        let snap = |v: f32| (v * ratio).round() / ratio;
+        (snap(left + self.col as f32 * w), snap(top + self.row as f32 * h))
+    }
+
+    /// Whether a cursor last seen at `from` and hidden for `hidden` since
+    /// glides here: the program moved it. Another pane's cursor, other
+    /// metrics or one long hidden is simply there.
+    fn glides_from(&self, from: Option<&CursorCell>, hidden: Duration) -> bool {
+        from.is_some_and(|f| f.pane == self.pane && f.grid == self.grid) && hidden <= REDRAW
+    }
+}
+
+/// Follows the cursor of `term`: springs to each cell it moves to, keeping
+/// its speed when the next move comes before it arrives.
+fn cursor_glide(v: &View_, props: NexTerminalProps, term: impl Fn() -> Rc<PaneTerm> + 'static) -> Glide {
+    let glide = Glide { x: animated_value(0.0), y: animated_value(0.0), to_x: animated_value(0.0), to_y: animated_value(0.0) };
+    let (metrics, pad, focused) = (v.metrics, v.pad, v.focused);
+    let cell = computed(move || {
+        let t = term();
+        t.cursor.with(|c| {
+            c.visible.then(|| {
+                let (cell_w, line_h) = metrics.with(|m| (m.cell_w, m.line_h));
+                let (left, top) = pad.get();
+                CursorCell { pane: t.id, col: c.x, row: c.y, grid: (cell_w, line_h, left, top) }
+            })
+        })
+    });
+    let last: Cell<Option<CursorCell>> = Cell::new(None);
+    let hidden_at: Cell<Option<Instant>> = Cell::new(None);
+    effect(move || {
+        let ratio = pixel_ratio();
+        let Some(to) = cell.get() else {
+            hidden_at.set(Some(Instant::now()));
+            return;
+        };
+        let hidden = hidden_at.take().map_or(Duration::ZERO, |at| at.elapsed());
+        let from = last.replace(Some(to));
+        let (x, y) = to.corner(ratio);
+        glide.to_x.set(x);
+        glide.to_y.set(y);
+        let ms = untracked(|| {
+            // Only the cursor with the keyboard: output elsewhere is not
+            // worth a frame.
+            let moves = focused.get() && props.active.get() && !reduce_motion();
+            if moves { props.cursor_glide.get() as f32 } else { 0.0 }
+        });
+        if ms > 0.0 && to.glides_from(from.as_ref(), hidden) {
+            let spring = Spring::new(ms);
+            glide.x.spring(x, spring);
+            glide.y.spring(y, spring);
+        } else {
+            glide.x.set(x);
+            glide.y.set(y);
+        }
+    });
+    glide
+}
+
 fn row_view(paint: Signal<Rc<RowPaint>>, m: Memo<Metrics>, row: usize) -> impl IntoElement {
     canvas(move || draw::draw(&paint.get(), &m.get()))
         .absolute()
@@ -1589,6 +1696,27 @@ mod tests {
                 assert_eq!(text.ok().flatten().map(|t| String::from_utf8_lossy(&t).into_owned()).as_deref(), Some("https://a.b/70"), "{cell} {to}");
             }
         }
+    }
+
+    #[test]
+    fn the_cursor_glides_only_where_the_program_moved_it() {
+        let at = CursorCell { pane: 1, col: 3, row: 2, grid: (7.8, 17.0, 10.0, 6.0) };
+        let next = CursorCell { col: 4, ..at };
+        assert!(next.glides_from(Some(&at), Duration::ZERO));
+        // Hidden while the program redrew, then shown elsewhere.
+        assert!(next.glides_from(Some(&at), Duration::from_millis(16)));
+        assert!(!next.glides_from(Some(&at), Duration::from_secs(2)));
+        // First seen, another pane's, or another font size.
+        assert!(!next.glides_from(None, Duration::ZERO));
+        assert!(!CursorCell { pane: 2, ..next }.glides_from(Some(&at), Duration::ZERO));
+        assert!(!CursorCell { grid: (9.0, 20.0, 10.0, 6.0), ..next }.glides_from(Some(&at), Duration::ZERO));
+    }
+
+    #[test]
+    fn a_resting_cursor_is_on_whole_pixels() {
+        let at = CursorCell { pane: 1, col: 3, row: 2, grid: (7.8, 17.0, 10.0, 6.0) };
+        assert_eq!(at.corner(2.0), (33.5, 40.0));
+        assert_eq!(at.corner(1.0), (33.0, 40.0));
     }
 
     #[test]

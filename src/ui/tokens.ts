@@ -80,8 +80,11 @@ export const type = {
 } as const;
 
 /** Motion: durations in ms and easings, scaled by Settings ▸ Interface ▸
- * Animation (Snappy, Natural, Off). Terminal content never animates. */
+ * Animation (Snappy, Natural, Off). Terminal content never animates, only
+ * its cursor. */
 export const motion = {
+  /** The terminal's cursor gliding to its next cell (a spring's response). */
+  cursor: 100,
   /** Hover washes, pressed fills. */
   hover: 120,
   /** Popovers appearing, rows sliding. */
