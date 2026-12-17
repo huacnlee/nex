@@ -20,6 +20,7 @@ use nex_core::client::{self, ClientEvent, Connection, Origin};
 use nex_core::emu::{EmuEvent, Emulator};
 
 use crate::paint::{CursorPaint, Highlights, Renderer, RowPaint, Theme};
+use crate::rows::{Drawn, place};
 use nex_core::proto::*;
 use serde::Serialize;
 
@@ -51,10 +52,17 @@ pub struct PaneTerm {
     /// libghostty's render state for this terminal's view: which rows
     /// changed since the last frame.
     pub renderer: RefCell<Renderer>,
-    /// Each screen row's paint, set only when it changed.
-    pub rows: RefCell<Vec<Signal<Rc<RowPaint>>>>,
-    /// How many rows the screen has.
-    pub row_count: Signal<u16>,
+    /// What each screen row shows and the canvas it is on, top to bottom.
+    rows: RefCell<Vec<(Drawn, RowSlot)>>,
+    /// Canvases of a screen that had more rows, for when it grows again.
+    spare: RefCell<Vec<RowSlot>>,
+    /// The canvases, in the order they were made.
+    pub slots: Signal<Vec<RowSlot>>,
+    /// The place on the strip of canvases ([`crate::rows`]) that is the
+    /// screen's first row.
+    pub top: Signal<i32>,
+    /// The paint of the cursor's row.
+    pub cursor_row: Signal<Rc<RowPaint>>,
     pub cols: Signal<u16>,
     pub cursor: Signal<CursorPaint>,
     /// (rows scrolled back from the bottom, scrollback rows, screen rows).
@@ -75,6 +83,34 @@ pub struct PaneTerm {
     /// The title the program set (OSC 0/2).
     pub title: RefCell<String>,
 }
+
+/// One canvas of a terminal: the row drawn on it and where it lies on the
+/// strip. It keeps its identity while the rows move.
+#[derive(Clone, Copy)]
+pub struct RowSlot {
+    pub id: u64,
+    pub paint: Signal<Rc<RowPaint>>,
+    pub at: Signal<i32>,
+}
+
+impl PartialEq for RowSlot {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl RowSlot {
+    fn new(paint: Rc<RowPaint>, at: i32) -> Self {
+        thread_local! {
+            static NEXT: Cell<u64> = const { Cell::new(0) };
+        }
+        RowSlot { id: NEXT.replace(NEXT.get() + 1), paint: signal(paint), at: signal(at) }
+    }
+}
+
+/// How far the strip of canvases grows before it starts anew: places on it
+/// are points in `f32`, exact only up to a size.
+const STRIP: i32 = 1 << 14;
 
 pub struct Store {
     conn: RefCell<Option<Connection>>,
@@ -170,7 +206,10 @@ impl Store {
                 emu: RefCell::new(Emulator::new(cols, rows, SCROLLBACK)),
                 renderer: RefCell::new(Renderer::new()),
                 rows: RefCell::new(Vec::new()),
-                row_count: signal(0),
+                spare: RefCell::new(Vec::new()),
+                slots: signal(Vec::new()),
+                top: signal(0),
+                cursor_row: signal(Rc::new(RowPaint::default())),
                 cols: signal(cols),
                 cursor: signal(CursorPaint::default()),
                 scroll: signal((0, 0, rows as usize)),
@@ -458,36 +497,84 @@ impl PaneTerm {
             let frame = self.renderer.borrow_mut().frame(emu.terminal(), &theme, &highlights, full);
             (frame, (emu.display_offset(), emu.history(), emu.rows() as usize))
         };
-        // Collect the changes, then notify with the list released: a row's
-        // view reads `row()` while it redraws.
-        let updates: Vec<(Signal<Rc<RowPaint>>, RowPaint)> = {
-            let mut rows = self.rows.borrow_mut();
-            while rows.len() < frame.rows as usize {
-                rows.push(self.owner.run(|| signal(Rc::new(RowPaint::default()))));
-            }
-            frame
-                .changed
-                .into_iter()
-                .filter_map(|(y, paint)| rows.get(y as usize).map(|sig| (*sig, paint)))
-                .filter(|(sig, paint)| *sig.get_untracked() != *paint)
-                .collect()
-        };
-        for (sig, paint) in updates {
-            sig.set(Rc::new(paint));
-        }
-        if self.row_count.get_untracked() != frame.rows {
-            self.row_count.set(frame.rows);
-        }
+        batch(|| self.show(frame.rows as usize, frame.changed));
         if self.cols.get_untracked() != frame.cols {
             self.cols.set(frame.cols);
         }
         if self.cursor.get_untracked() != frame.cursor {
             self.cursor.set(frame.cursor);
         }
+        let under = self.row(self.cursor.with_untracked(|c| c.y as usize));
+        if !Rc::ptr_eq(&under, &self.cursor_row.get_untracked()) {
+            self.cursor_row.set(under);
+        }
         if self.scroll.get_untracked() != scroll {
             self.scroll.set(scroll);
         }
         self.rev.update(|r| *r += 1);
+    }
+
+    /// Shows a screen of `count` rows, `changed` of them new: rows that
+    /// only moved keep their canvas, so only new ones are drawn.
+    fn show(&self, count: usize, changed: Vec<(u16, RowPaint)>) {
+        if changed.is_empty() && self.rows.borrow().len() == count {
+            return;
+        }
+        let (old, slots): (Vec<Drawn>, Vec<RowSlot>) = self.rows.take().into_iter().unzip();
+        let blank = Drawn::new(Rc::default());
+        let mut new: Vec<Drawn> = (0..count).map(|y| old.get(y).unwrap_or(&blank).clone()).collect();
+        for (y, paint) in changed {
+            if let Some(row) = new.get_mut(y as usize) {
+                let drawn = Drawn::new(Rc::new(paint));
+                if !row.same(&drawn) {
+                    *row = drawn;
+                }
+            }
+        }
+        let placed = place(&old, &new);
+        let mut top = self.top.get_untracked() + placed.shift as i32;
+        if top.abs() > STRIP {
+            top = 0;
+        }
+        let rows: Vec<(Drawn, RowSlot)> = new
+            .into_iter()
+            .zip(placed.from)
+            .enumerate()
+            .map(|(y, (mut row, from))| {
+                let at = top + y as i32;
+                let slot = match from {
+                    Some(i) => slots[i],
+                    None => self
+                        .spare
+                        .borrow_mut()
+                        .pop()
+                        .unwrap_or_else(|| self.owner.run(|| RowSlot::new(row.paint.clone(), at))),
+                };
+                match from.map(|i| &old[i]) {
+                    Some(was) if was.same(&row) => row = was.clone(),
+                    _ => slot.paint.set(row.paint.clone()),
+                }
+                if slot.at.get_untracked() != at {
+                    slot.at.set(at);
+                }
+                (row, slot)
+            })
+            .collect();
+        if slots.len() != rows.len() {
+            let mut all: Vec<RowSlot> = rows.iter().map(|(_, s)| *s).collect();
+            all.sort_unstable_by_key(|s| s.id);
+            self.spare.borrow_mut().extend(slots.iter().filter(|s| !all.contains(s)));
+            self.slots.set(all);
+        }
+        *self.rows.borrow_mut() = rows;
+        if self.top.get_untracked() != top {
+            self.top.set(top);
+        }
+    }
+
+    /// What screen row `y` shows.
+    pub fn row(&self, y: usize) -> Rc<RowPaint> {
+        self.rows.borrow().get(y).map(|(d, _)| d.paint.clone()).unwrap_or_default()
     }
 
     /// Draw with `theme` from the next frame on.
@@ -498,15 +585,6 @@ impl PaneTerm {
         self.emu.borrow_mut().set_palette(theme.palette.clone());
         *self.theme.borrow_mut() = theme;
         self.full.set(true);
-    }
-
-    /// The row signal for `y` (made when the screen grows).
-    pub fn row(&self, y: usize) -> Signal<Rc<RowPaint>> {
-        let mut rows = self.rows.borrow_mut();
-        while rows.len() <= y {
-            rows.push(self.owner.run(|| signal(Rc::new(RowPaint::default()))));
-        }
-        rows[y]
     }
 }
 

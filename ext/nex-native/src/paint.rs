@@ -204,6 +204,15 @@ pub struct RowPaint {
     pub boxes: Vec<BoxGlyph>,
 }
 
+impl RowPaint {
+    /// Whether both draw the same: all but how wide the screen is, so a
+    /// resize leaves the rows it does not wrap anew alone.
+    pub fn draws_as(&self, other: &RowPaint) -> bool {
+        let RowPaint { cols: _, bgs, texts, decorations, boxes } = self;
+        *texts == other.texts && *bgs == other.bgs && *decorations == other.decorations && *boxes == other.boxes
+    }
+}
+
 /// The cursor as the frame shows it.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CursorPaint {

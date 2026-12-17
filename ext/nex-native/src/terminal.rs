@@ -40,8 +40,8 @@ use nex_core::proto::PaneId;
 use crate::draw::{self, Metrics};
 use crate::files;
 use crate::keys::{self, Binding, MouseGeometry};
-use crate::paint::{Highlights, RowPaint, Theme};
-use crate::store::{PaneTerm, invalidate, store};
+use crate::paint::{Highlights, Theme};
+use crate::store::{PaneTerm, RowSlot, invalidate, store};
 
 /// The props of [`NexTerminal`].
 #[derive(Clone, PartialEq, Props)]
@@ -512,7 +512,7 @@ impl View_ {
         let emu = t.emu.borrow();
         let (cols, rows) = (emu.cols(), emu.rows());
         let x = (pos.x.0 - px_).max(0.0);
-        let y = (pos.y.0 - py_).max(0.0);
+        let y = (pos.y.0 - py_ - self.scroll_sub_y.get_untracked()).max(0.0);
         let col = ((x / m.cell_w) as u16).min(cols.saturating_sub(1));
         let row = ((y / m.line_h) as u16).min(rows.saturating_sub(1));
         (col, row)
@@ -822,12 +822,20 @@ impl View_ {
             WheelDelta::Points(p) => p.y.0 / m.line_h,
         };
         let acc = self.wheel_acc.get() + lines;
-        let whole = acc.trunc();
-        let rem = acc - whole;
-        self.wheel_acc.set(rem);
-        let n = whole as i32;
         let t = self.term();
-        if self.tracking() && !e.modifiers.shift {
+        let (alt, alt_scroll) = {
+            let emu = t.emu.borrow();
+            (emu.alt_screen(), emu.mode(Mode::ALT_SCROLL))
+        };
+        let tracking = self.tracking() && !e.modifiers.shift;
+        if !tracking && !(alt && alt_scroll && !e.modifiers.shift) {
+            self.scroll_by(acc, alt);
+            return;
+        }
+        let whole = acc.trunc();
+        self.wheel_acc.set(acc - whole);
+        let n = whole as i32;
+        if tracking {
             self.scroll_sub_y.set(0.0);
             if n == 0 {
                 return;
@@ -839,41 +847,46 @@ impl View_ {
             }
             return;
         }
-        let (alt, alt_scroll) = {
-            let emu = t.emu.borrow();
-            (emu.alt_screen(), emu.mode(Mode::ALT_SCROLL))
-        };
-        if alt && alt_scroll && !e.modifiers.shift {
-            self.scroll_sub_y.set(0.0);
-            if n == 0 {
-                return;
-            }
-            let b = Binding {
-                key: if n > 0 { gkey::Key::ArrowUp } else { gkey::Key::ArrowDown },
-                mods: Mods::empty(),
-                codepoint: None,
-            };
-            for _ in 0..n.unsigned_abs().min(20) {
-                self.send_key(&b);
-            }
+        // The alternate screen has no scrollback: the wheel is the arrows.
+        self.scroll_sub_y.set(0.0);
+        if n == 0 {
             return;
         }
-        if n != 0 {
-            self.scroll(ScrollViewport::Delta(-(n as isize)));
+        let b = Binding {
+            key: if n > 0 { gkey::Key::ArrowUp } else { gkey::Key::ArrowDown },
+            mods: Mods::empty(),
+            codepoint: None,
+        };
+        for _ in 0..n.unsigned_abs().min(20) {
+            self.send_key(&b);
         }
-        if !alt && self.smooth_scrolling.get_untracked() {
-            let (offset, history, _) = t.scroll.get_untracked();
-            if history == 0 || (offset == 0 && rem <= 0.0) || (offset >= history && rem >= 0.0) {
-                self.wheel_acc.set(0.0);
-                self.scroll_sub_y.set(0.0);
-            } else {
-                // Positive `rem` means scrolling up toward older history:
-                // shift content slightly down until the next whole row steps in.
-                let px_off = (rem * m.line_h).clamp(-m.line_h * 0.5, m.line_h * 0.5);
-                self.scroll_sub_y.set(px_off);
+    }
+
+    /// Scrolls by `lines` (positive: toward older lines), whole rows through
+    /// the emulator and what is left by shifting the rows. The nearest whole
+    /// row is taken, so the shift stays within half a row and the picture
+    /// moves by exactly what the wheel did.
+    fn scroll_by(&self, lines: f32, alt: bool) {
+        let smooth = !alt && self.smooth_scrolling.get_untracked();
+        let whole = if smooth { lines.round() } else { lines.trunc() };
+        let t = self.term();
+        let (offset, history) = {
+            let mut emu = t.emu.borrow_mut();
+            if whole != 0.0 {
+                emu.scroll(ScrollViewport::Delta(-(whole as isize)));
             }
-        } else if self.scroll_sub_y.get_untracked() != 0.0 {
-            self.scroll_sub_y.set(0.0);
+            (emu.display_offset(), emu.history())
+        };
+        let mut rest = lines - whole;
+        if history == 0 || (offset == 0 && rest < 0.0) || (offset >= history && rest > 0.0) {
+            rest = 0.0;
+        }
+        self.wheel_acc.set(rest);
+        self.scroll_sub_y.set(if smooth { rest * self.metrics.with_untracked(|m| m.line_h) } else { 0.0 });
+        // Both reach the screen with the next frame, together.
+        invalidate(t.id, false);
+        if whole != 0.0 {
+            self.cx.emit(NexTerminalEvent::Scrolled(offset as f64));
         }
     }
 
@@ -916,8 +929,9 @@ impl View_ {
 
     /// The text of a row on screen, one character per column.
     fn row_text(&self, row: u16) -> String {
-        let paint = self.term().row(row as usize).get_untracked();
-        let mut chars: Vec<char> = vec![' '; paint.cols as usize];
+        let t = self.term();
+        let paint = t.row(row as usize);
+        let mut chars: Vec<char> = vec![' '; t.cols.get_untracked() as usize];
         for r in &paint.texts {
             if r.centred {
                 if let (Some(slot), Some(c)) = (chars.get_mut(r.col as usize), r.text.chars().next()) {
@@ -1415,6 +1429,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
     // Sizes: the cells the layout fits, asked of the server once they hold
     // for a moment (a drag of a split's edge lays out every frame).
     let pending_size: Rc<Cell<Option<(u16, u16)>>> = Rc::new(Cell::new(None));
+    let size_timer: Rc<Cell<Option<Spawned<()>>>> = Rc::new(Cell::new(None));
     let on_layout = {
         let v = v.clone();
         let term = term.clone();
@@ -1428,7 +1443,10 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             let cols = (((b.size.width.0 - 2.0 * px_) / m.cell_w).floor() as i32).clamp(2, 1000) as u16;
             let rows = (((b.size.height.0 - 2.0 * py_) / m.line_h).floor() as i32).clamp(1, 500) as u16;
             let first = pending_size.get().is_none() && term().requested.get() == (0, 0);
-            pending_size.set(Some((cols, rows)));
+            let same = pending_size.replace(Some((cols, rows))) == Some((cols, rows));
+            if same && term().requested.get() == (cols, rows) {
+                return;
+            }
             v.cx.emit(NexTerminalEvent::Resize(cols as f64, rows as f64));
             let apply = {
                 let pending = pending_size.clone();
@@ -1442,24 +1460,44 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             if first {
                 apply();
             } else {
-                set_timeout(Duration::from_millis(60), apply);
+                // Another size before it fires starts the wait over.
+                if let Some(timer) = size_timer.replace(Some(set_timeout(RESIZE_HOLD, apply))) {
+                    timer.cancel();
+                }
             }
         }
     };
 
-    // The rows: one canvas each, bound to that row's paint.
-    let rows_view = {
+    // How far the rows are shifted between two whole rows, on whole device
+    // pixels. Read as a frame is made, so it goes with the rows it was
+    // worked out for.
+    let shift = {
         let term = term.clone();
-        let count = {
-            let term = term.clone();
-            computed(move || term().row_count.get())
-        };
-        dynamic(move || {
-            let n = count.get() as usize;
-            let t = term();
-            let children: Vec<AnyElement> = (0..n).map(|y| row_view(t.row(y), metrics, y).into_element()).collect();
-            view().absolute().top_0().left_0().right_0().bottom_0().children(children).into_element()
+        let sub = v.scroll_sub_y;
+        computed(move || {
+            let ratio = pixel_ratio();
+            term().rev.get();
+            (sub.get_untracked() * ratio).round() / ratio
         })
+    };
+
+    // The rows: a canvas each, on a strip that moves as the terminal
+    // scrolls (`rows.rs`). Moving the strip lays out and draws nothing.
+    let rows_view = {
+        let cols = {
+            let term = term.clone();
+            computed(move || term().cols.get())
+        };
+        let strip = {
+            let term = term.clone();
+            move || DefiniteLength::from(px(shift.get() - term().top.get() as f32 * metrics.with(|m| m.line_h)))
+        };
+        let term = term.clone();
+        view()
+            .absolute()
+            .inset_0()
+            .translate_y(strip)
+            .child(each(move || term().slots.get(), |s| s.id, move |s, _| row_view(s.get_untracked(), metrics, cols)))
     };
 
     // The cursor, with the character under it for a block cursor.
@@ -1472,7 +1510,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             if !c.visible {
                 return None;
             }
-            let row = t.row(c.y as usize).get();
+            let row = t.cursor_row.get();
             let mut ch = None;
             let mut wide = false;
             let mut bold = false;
@@ -1760,21 +1798,25 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                 .bottom(move || Length::from(px(v.pad.get().1)))
                 .overflow_hidden()
                 .pointer_events(PointerEvents::None)
-                .child(
-                    view()
-                        .absolute()
-                        .left_0()
-                        .right_0()
-                        .bottom_0()
-                        .top(move || Length::from(px(v.scroll_sub_y.get())))
-                        .child(rows_view),
-                ),
+                .child(rows_view),
         )
         .child(composition_view)
-        .child(cursor_view)
+        .child(
+            // With the rows, while they are between two.
+            view()
+                .absolute()
+                .inset_0()
+                .translate_y(move || DefiniteLength::from(px(shift.get())))
+                .pointer_events(PointerEvents::None)
+                .child(cursor_view),
+        )
         .child(sink)
         .child(scrollbar)
 }
+
+/// How long a size holds before the terminal takes it: every size wraps the
+/// scrollback anew, draws every row and has the program draw its screen.
+const RESIZE_HOLD: Duration = Duration::from_millis(60);
 
 /// Where the cursor is drawn (`x`, `y`: they move on the UI thread) and
 /// where it is going, in points from the terminal's corner.
@@ -1862,14 +1904,20 @@ fn cursor_glide(v: &View_, props: NexTerminalProps, term: impl Fn() -> Rc<PaneTe
     glide
 }
 
-fn row_view(paint: Signal<Rc<RowPaint>>, m: Memo<Metrics>, row: usize) -> impl IntoElement {
-    canvas(move || draw::draw(&paint.get(), &m.get()))
+fn row_view(slot: RowSlot, m: Memo<Metrics>, cols: Memo<u16>) -> impl IntoElement {
+    canvas(move || draw::draw(&slot.paint.get(), &m.get()))
         .absolute()
         .left_0()
-        .top(move || Length::from(px(row as f32 * m.get().line_h)))
-        .w(move || Length::from(px(paint.with(|p| p.cols) as f32 * m.get().cell_w + 1.0)))
-        .h(move || Length::from(px(m.get().line_h)))
+        .top(move || Length::from(px(slot.at.get() as f32 * m.with(|m| m.line_h))))
+        .w(move || Length::from(px(canvas_cols(cols.get()) as f32 * m.with(|m| m.cell_w) + 1.0)))
+        .h(move || Length::from(px(m.with(|m| m.line_h))))
         .pointer_events(PointerEvents::None)
+}
+
+/// How many cells wide the rows' canvases are: in steps, as a canvas that
+/// changes size is drawn again and a pane's edge is dragged cell by cell.
+fn canvas_cols(cols: u16) -> u16 {
+    cols.next_multiple_of(32)
 }
 
 #[cfg(test)]

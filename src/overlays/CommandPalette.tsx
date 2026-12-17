@@ -7,7 +7,7 @@
 // Up/Down move, Enter runs, ⌘Enter changes the keybinding, Escape goes
 // back a page, then closes.
 
-import { cleanup, computed, effect, keymap, signal, Text, untracked, View } from "nsh";
+import { cleanup, computed, effect, keymap, List, signal, Text, untracked, View, type ListRef } from "nsh";
 import { Nex } from "nex-native";
 import * as A from "../nex/actions";
 import { currentSession, model, paneInfo, sessions } from "../nex/client";
@@ -21,7 +21,7 @@ import { builtInThemes } from "../state/themes";
 import { closeOverlay, overlay, terminalRef, type PalettePage } from "../state/ui";
 import { answerPrompt, pluginPrompt } from "../state/plugins";
 import { Icon } from "../ui";
-import { EmptyRow, Keycap, PanelFrame, PanelHeader, PanelRow, PanelSearch, shortcutLabel } from "../ui";
+import { EmptyRow, Keycap, PANEL_HEADER, PanelFrame, PanelHeader, PanelRow, PanelSearch, shortcutLabel } from "../ui";
 import { shortPath, tabTitle } from "../workspace/titles";
 
 interface Row {
@@ -414,7 +414,6 @@ export function CommandPalette() {
                   rows={rows()}
                   selected={selected()}
                   search={`${page().kind}\n${query()}`}
-                  onSelect={(i) => selected.set(i)}
                   onRun={(i) => rows()[i]?.run()}
                 />
               )}
@@ -434,42 +433,75 @@ export function CommandPalette() {
   );
 }
 
-import { Scroll } from "nsh";
+/** A row's height. */
+const ROW = 28;
 
 function ScrollList(props: {
   rows: Row[];
   selected: number;
   /** The page and query the rows answer; a new search reveals the selection. */
   search: string;
-  onSelect: (i: number) => void;
   onRun: (i: number) => void;
 }) {
-  // Each row's view, by its key, to reveal the selected one.
-  const views = new Map<string, any>();
-  // What was last revealed. The rows are rebuilt whenever the model behind
-  // them changes (a pane's title or directory, a session's activity), with
-  // the same selection; revealing it again then would pull a list scrolled
-  // away with the wheel back to the selected row, seconds later.
+  let list: ListRef | undefined;
+  // The rows again, each the object it was while it looks the same: they are
+  // made anew whenever the model behind them changes (a pane's title, a
+  // session's activity), and a list given new objects binds all its cells.
+  const rows = computed((last: Row[] | undefined): Row[] => {
+    const was = new Map(last?.map((r) => [r.key, r]));
+    const now = props.rows.map((r) => {
+      const old = was.get(r.key);
+      return old && looksSame(old, r) ? old : r;
+    });
+    return last && now.length === last.length && now.every((r, i) => r === last[i]) ? last : now;
+  });
+  let height = 0;
+  // Scroll only when the selection leaves the list, and only as far as it
+  // must: moving down past the last visible row pages the list on one row at
+  // a time, as lists do (the row's group header shows with the first).
+  const reveal = async (i: number) => {
+    const start = await list?.measureScrollPosition();
+    // Another row was selected meanwhile: it is revealed in its own turn.
+    if (!start || i !== untracked(() => props.selected)) return;
+    const all = untracked(rows);
+    const tall = (n: number) => ROW + (all[n]?.header ? PANEL_HEADER : 0);
+    if (i < start.index || (i === start.index && start.offset > 0)) {
+      list?.scrollToIndex({ index: i, viewPosition: 0, animated: false });
+      return;
+    }
+    let bottom = -start.offset;
+    for (let n = start.index; n <= i; n++) bottom += tall(n);
+    if (height > 0 && bottom > height) list?.scrollToIndex({ index: i, viewPosition: 1, animated: false });
+  };
+  // What was last revealed. With the rows made anew and the same selection,
+  // revealing it again would pull a list scrolled away with the wheel back
+  // to the selected row, seconds later.
   let shown = "";
   effect(() => {
     const i = props.selected;
-    const key = props.rows[i]?.key;
+    const key = rows()[i]?.key;
     const now = `${props.search}\n${i}\n${key}`;
     if (key == null || now === shown) return;
-    // Scroll only when the selection leaves the list, and only as far as it
-    // must: moving down past the last visible row pages the list on one row
-    // at a time, as lists do (the row's group header shows with the first).
-    const view = views.get(key);
-    if (!view?.reveal) return;
     shown = now;
-    untracked(() => view.reveal({ vertical: "nearest", animated: false }));
+    void reveal(i);
   });
   return (
-    <Scroll class="flex-1">
-      <Each of={props.rows} key={(r) => r.key}>
-        {(r, i) => (
-          <View ref={(v: any) => views.set(r().key, v)}>
-            {r().header ? <PanelHeader title={r().header!} /> : null}
+    <List
+      class="flex-1"
+      testID="palette-list"
+      ref={(l: ListRef) => (list = l)}
+      each={rows()}
+      keyExtractor={(r) => r.key}
+      estimatedItemSize={ROW}
+      onLayout={(e) => (height = e.bounds.size.height)}
+    >
+      {(r, i) => {
+        const header = computed(() => r().header);
+        // Only the rows the selection leaves and reaches change.
+        const selected = computed(() => i() === props.selected);
+        return (
+          <View>
+            {header() ? <PanelHeader title={header()!} /> : null}
             <PanelRow
               testID={`palette-row-${r().key}`}
               label={r().label}
@@ -481,13 +513,30 @@ function ScrollList(props: {
               check={r().check}
               checkColumn={r().check !== undefined}
               trailingReturn={r().trailingReturn}
-              selected={i() === props.selected}
+              selected={selected()}
               onPress={() => props.onRun(i())}
             />
           </View>
-        )}
-      </Each>
-    </Scroll>
+        );
+      }}
+    </List>
+  );
+}
+
+/** Whether two rows of one key draw the same. What they do is read from the
+ * newest (`onRun`). */
+function looksSame(a: Row, b: Row): boolean {
+  return (
+    a.label === b.label &&
+    a.detail === b.detail &&
+    a.icon === b.icon &&
+    a.shortcut === b.shortcut &&
+    a.chevron === b.chevron &&
+    a.check === b.check &&
+    a.trailingReturn === b.trailingReturn &&
+    a.header === b.header &&
+    (a.matches?.length ?? 0) === (b.matches?.length ?? 0) &&
+    (a.matches ?? []).every((m, i) => m === b.matches![i])
   );
 }
 

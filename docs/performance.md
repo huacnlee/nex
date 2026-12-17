@@ -62,6 +62,32 @@ Machine: Intel Core i7-13700KF, Windows 11 (build 28000), Rust 1.100.1 stable, r
 | `draw::draw` for all 60 rows | 224 µs | 152 µs | |
 | Canvas ops per row (average / maximum) | 80 / 207 | 57 / 137 | |
 
+### Frames on screen (macOS)
+
+On macOS a canvas whose content changes is drawn again on the main thread by CoreGraphics, glyph by glyph; one that
+only moves is not. Profiles of a scrolling terminal showed 58-80% of the main thread there, against under 1 ms per
+frame for JavaScript and the engine together. So what matters is how many canvases change:
+
+- **Scrolling.** `rows.rs` matches each new frame's rows with those on screen: a row keeps its canvas and moves with
+  it. Scrolling by one line draws one row, not all of them.
+- **Resizing panes.** A pane asks its program for a new size once the size has rested for 60 ms, and the panes the
+  pointer passes while an edge is dragged are not hovered (that made their header buttons at every step).
+- **The Command Palette** is a `List`; its rows, and the parts of the server's model that did not change
+  (`src/nex/share.ts`), stay the same objects, so an update makes only the views of what changed again.
+
+The FPS monitor's median with one step per display frame (`requestAnimationFrame`) for 8 seconds, a 1400x900 window on
+a 120 Hz 8-core Mac, the two builds run alternately. The machine was busy with other work (load average 30-60), which
+shows in the spread; the main thread's CPU time per frame says what is left of the 8.3 ms a frame has:
+
+| | Before | After | Main thread CPU per frame, after |
+| --- | ---: | ---: | ---: |
+| Scrolling a terminal by 2 lines | 14-16 fps | 91-115 fps | 2 ms |
+| Moving the edge between 3 panes | 16-35 fps | 82-88 fps | 3 ms |
+| Moving the Command Palette's selection | 110-114 fps | 94-114 fps | 1.6 ms |
+
+The palette's gain is in its spikes: the heaviest commit went from 410 items in 15 ms to 98 in 2.6 ms. What is left of
+a resize is AppKit's: placing the views, their tracking areas, and the commit to the window server.
+
 ### Server
 
 | | Before | After |

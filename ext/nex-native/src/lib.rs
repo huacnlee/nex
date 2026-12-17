@@ -16,6 +16,7 @@ mod keys;
 mod launch;
 mod omarchy;
 mod paint;
+mod rows;
 mod plugins;
 mod stats;
 mod store;

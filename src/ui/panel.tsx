@@ -5,7 +5,7 @@
 // corners, 6 pt padding, a 30 pt search field and 28 pt rows whose
 // selection is a #0055bf capsule.
 
-import { createMotion, keymap, motions, Text, View, type JSX } from "nsh";
+import { computed, createMotion, keymap, motions, Text, View, type JSX } from "nsh";
 import { Input } from "nsh/base";
 import type { InputRef } from "nsh";
 import { Icon, type IconTone } from "./icon";
@@ -139,7 +139,19 @@ export function PanelRow(props: {
   height?: number;
   bold?: boolean;
 }) {
-  const sel = () => !!props.selected;
+  const sel = computed(() => !!props.selected);
+  // A list hands its rows on to other items: what a row has is asked apart
+  // from what it is, so its parts are kept while both items have them.
+  const has = {
+    column: computed(() => !!(props.checkColumn || props.check)),
+    check: computed(() => !!props.check),
+    icon: computed(() => !!props.icon),
+    trailingCheck: computed(() => !!props.trailingCheck),
+    detail: computed(() => !!props.detail),
+    shortcut: computed(() => !!props.shortcut),
+    chevron: computed(() => !!props.chevron),
+    trailingReturn: computed(() => !!props.trailingReturn),
+  };
   return (
     <View
       testID={props.testID}
@@ -150,18 +162,18 @@ export function PanelRow(props: {
       onPress={props.onPress}
       onMouseEnter={props.onHover}
     >
-      {props.checkColumn || props.check ? (
+      {has.column() ? (
         // One leading column: a row's check, or its icon (New Session), so
         // every label starts at the same x.
         <View class="w-[16px] items-center">
-          {props.check ? (
+          {has.check() ? (
             <Icon name="check" size={14} strokeWidth={2.5} tone={sel() ? "selection-row-foreground" : "foreground"} />
-          ) : props.icon ? (
-            <Icon name={props.icon} size={14} tone={sel() ? "selection-row-foreground" : (props.iconTone ?? "fg-secondary")} />
+          ) : has.icon() ? (
+            <Icon name={props.icon!} size={14} tone={sel() ? "selection-row-foreground" : (props.iconTone ?? "fg-secondary")} />
           ) : null}
         </View>
-      ) : props.icon ? (
-        <Icon name={props.icon} size={14} tone={sel() ? "selection-row-foreground" : (props.iconTone ?? "fg-secondary")} />
+      ) : has.icon() ? (
+        <Icon name={props.icon!} size={14} tone={sel() ? "selection-row-foreground" : (props.iconTone ?? "fg-secondary")} />
       ) : null}
       <Highlighted
         text={props.label}
@@ -169,24 +181,24 @@ export function PanelRow(props: {
         class={`flex-1 text-[13px] ${props.bold ? "font-semibold" : "font-medium"} ${sel() ? "text-selection-row-foreground" : "text-foreground"}`}
         selected={sel()}
       />
-      {props.trailingCheck ? <Icon name="check" size={14} strokeWidth={2.5} tone={sel() ? "selection-row-foreground" : "fg-secondary"} /> : null}
-      {props.detail ? (
+      {has.trailingCheck() ? <Icon name="check" size={14} strokeWidth={2.5} tone={sel() ? "selection-row-foreground" : "fg-secondary"} /> : null}
+      {has.detail() ? (
         <Text class={`line-clamp-1 text-[11px] max-w-[45%] ${sel() ? "text-shortcut-selected" : "text-shortcut"}`}>
           {props.detail}
         </Text>
       ) : null}
-      {props.shortcut ? (
+      {has.shortcut() ? (
         <Text class={`text-[12px] ${sel() ? "text-shortcut-selected" : "text-shortcut"}`}>{props.shortcut}</Text>
       ) : null}
-      {props.chevron ? <Icon name="chevronRight" size={13} tone={sel() ? "shortcut-selected" : "panel-placeholder"} /> : null}
-      {props.trailingReturn ? <Icon name="returnKey" size={13} tone={sel() ? "selection-row-foreground" : "shortcut"} /> : null}
+      {has.chevron() ? <Icon name="chevronRight" size={13} tone={sel() ? "shortcut-selected" : "panel-placeholder"} /> : null}
+      {has.trailingReturn() ? <Icon name="returnKey" size={13} tone={sel() ? "selection-row-foreground" : "shortcut"} /> : null}
     </View>
   );
 }
 
 /** Text with the characters at `matches` emphasized (fuzzy filters). */
 export function Highlighted(props: { text: string; matches?: number[]; class?: string; selected?: boolean }) {
-  const parts = () => {
+  const parts = computed(() => {
     const m = new Set(props.matches ?? []);
     if (m.size === 0) return [{ s: props.text, on: false }];
     const out: { s: string; on: boolean }[] = [];
@@ -198,7 +210,7 @@ export function Highlighted(props: { text: string; matches?: number[]; class?: s
       else out.push({ s: chars[i], on });
     }
     return out;
-  };
+  });
   return (
     <Text class={`line-clamp-1 ${props.class ?? ""}`}>
       {parts().map((p) =>
@@ -215,6 +227,9 @@ export function Highlighted(props: { text: string; matches?: number[]; class?: s
 export function PanelSeparator(props: { inset?: boolean }) {
   return <View class={`h-px my-1 bg-panel-separator ${props.inset ? "mx-3" : ""}`} />;
 }
+
+/** A group header's height (`h-6`). */
+export const PANEL_HEADER = 24;
 
 export function PanelHeader(props: { title: string }) {
   return (

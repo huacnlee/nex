@@ -4,13 +4,14 @@
 
 import { computed, signal } from "nsh";
 import { Nex } from "nex-native";
+import { share } from "./share";
 import { emptyModel, layoutPanes, type Model, type PaneEvent, type PaneInfo, type SessionInfo, type Status, type TabInfo } from "./types";
 
 const modelSource = signal<(() => unknown) | null>(null);
 const statusSource = signal<(() => unknown) | null>(null);
 
 /** The server's model (empty until connected). */
-export const model = computed<Model>(() => (modelSource()?.() as Model | null) ?? emptyModel);
+export const model = computed((last: Model | undefined): Model => share(last, (modelSource()?.() as Model | null) ?? emptyModel));
 
 /** Whether the server's model has arrived: until then `model()` is empty
  * whatever the server holds. */

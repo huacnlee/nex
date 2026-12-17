@@ -49,3 +49,34 @@ test("the Command Palette keeps the list where the wheel left it", async () => {
   await app.wait(5000);
   expect(app.layout(first)!.y).toBe(scrolled);
 });
+
+test("the Command Palette's selection stays in view as the arrows move it", async () => {
+  const app = await start();
+  await app.press("id:toolbar-palette");
+  await app.waitFor("id:palette-row-session.change");
+  const list = app.layout("id:palette-list")!;
+  const rowAt = (id: string) => app.layout(`id:palette-row-${id}`);
+  const inView = (id: string) => {
+    const r = rowAt(id);
+    return !!r && r.y >= list.y - 1 && r.y + r.height <= list.y + list.height + 1;
+  };
+  const top = rowAt("session.change")!.y;
+  // Down a row at a time, past the last one showing: the list moves on by
+  // just that row, so the first has left and the list has not jumped.
+  const shown = Math.round(list.height / 28);
+  for (let i = 0; i < shown - 1; i++) await app.keyboard.press("down");
+  expect(rowAt("session.change")!.y).toBe(top);
+  await app.keyboard.press("down");
+  await app.wait(100);
+  expect(Math.round(top - rowAt("session.change")!.y)).toBe(28);
+  for (let i = 0; i < shown; i++) await app.keyboard.press("up");
+  await app.wait(100);
+  expect(rowAt("session.change")!.y).toBe(top);
+  // Up from the first wraps to the last, whose row was not made yet.
+  await app.keyboard.press("up");
+  await app.wait(200);
+  expect(inView("session.change")).toBe(false);
+  await app.keyboard.press("down");
+  await app.wait(200);
+  expect(inView("session.change")).toBe(true);
+}, 60000);
