@@ -85,8 +85,8 @@ test("Terminal font picker lists system monospaced fonts and toggles to All Font
     // The installed families are the host's (a Linux runner has no Menlo): fix them.
     modules: {
       "nex-native": {
-        "Nex.monospacedFontFamilies": () => ["Menlo", "Monaco", "SF Mono"],
-        "Nex.fontFamilies": () => ["Helvetica", "Menlo", "Monaco", "SF Mono", "Times New Roman"],
+        "Nex.monospacedFontFamilies": ["Menlo", "Monaco", "SF Mono"],
+        "Nex.fontFamilies": ["Helvetica", "Menlo", "Monaco", "SF Mono", "Times New Roman"],
       },
     },
   });
