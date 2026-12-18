@@ -10,7 +10,7 @@ import * as A from "../nex/actions";
 import { currentSession, currentSessionId, currentTab, focusedPaneId, paneInfo, sessions, tabOfPane } from "../nex/client";
 import { layoutPanes } from "../nex/types";
 import { closeOverlay, diagnosticsOpen, find, hoveredPane, mainWindow, openPalette, overlay, settingsOpen, settingsPage, terminalHasKeyboard, terminalRef } from "./ui";
-import { DEFAULT_FONT_SIZE, setSetting, settings, type SuperKey } from "./settings";
+import { setSetting, settings, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, type SuperKey } from "./settings";
 import { showToast } from "./toasts";
 import { appVersion, canInstallUpdate, checkForUpdates, installUpdate } from "./updates";
 import { requestClosePane, requestCloseSession, requestCloseTab } from "./closing";
@@ -92,9 +92,10 @@ async function pasteClipboard() {
   else t.sendText(platform.os === "windows" ? "\x1bv" : "\x16");
 }
 
-function fontSize(delta: number | null) {
-  const s = settings().fontSize;
-  setSetting("fontSize", delta == null ? DEFAULT_FONT_SIZE : Math.max(6, Math.min(48, s + delta)));
+/** Zooms the whole window (interface and terminal) by steps; null resets. */
+function zoomBy(steps: number | null) {
+  const z = settings().zoom;
+  setSetting("zoom", steps == null ? 100 : Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z + steps * ZOOM_STEP)));
 }
 
 export const commands: Command[] = [
@@ -201,9 +202,9 @@ export const commands: Command[] = [
   { id: "find.next", title: "Find Next", group: "Find", mac: ["cmd+g"], other: ["f3"], palette: true, enabled: () => !!find(), run: () => findStep(false) },
   { id: "find.previous", title: "Find Previous", group: "Find", mac: ["cmd+shift+g"], other: ["shift+f3"], palette: true, enabled: () => !!find(), run: () => findStep(true) },
   // View
-  { id: "view.fontBigger", title: "Increase Font Size", group: "View", mac: ["cmd+=", "cmd+shift+="], other: ["ctrl+=", "ctrl+shift+="], palette: true, run: () => fontSize(1) },
-  { id: "view.fontSmaller", title: "Decrease Font Size", group: "View", mac: ["cmd+-"], other: ["ctrl+-"], palette: true, run: () => fontSize(-1) },
-  { id: "view.fontReset", title: "Reset Font Size", group: "View", mac: ["cmd+0"], other: ["ctrl+0"], palette: true, run: () => fontSize(null) },
+  { id: "view.fontBigger", title: "Increase Font Size", group: "View", mac: ["cmd+=", "cmd+shift+="], other: ["ctrl+=", "ctrl+shift+="], palette: true, run: () => zoomBy(1) },
+  { id: "view.fontSmaller", title: "Decrease Font Size", group: "View", mac: ["cmd+-"], other: ["ctrl+-"], palette: true, run: () => zoomBy(-1) },
+  { id: "view.fontReset", title: "Reset Font Size", group: "View", mac: ["cmd+0"], other: ["ctrl+0"], palette: true, enabled: () => settings().zoom !== 100, run: () => zoomBy(null) },
   { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => setSidebarVisible(!sidebarOpen()) },
   { id: "view.toggleActivity", title: "Toggle Activity", group: "View", mac: ["cmd+."], other: ["ctrl+shift+."], palette: true, run: () => overlay.set(overlay()?.kind === "activity" ? null : { kind: "activity" }) },
   { id: "view.toggleToolbarLayout", title: "Toggle Toolbar Layout", group: "View", mac: ["cmd+shift+s"], palette: true, run: () => toggleToolbarLayout() },
@@ -296,7 +297,7 @@ async function copyDebugInfo() {
     `connection: ${st.state}${st.origin ? ` (${st.origin})` : ""}`,
     `sessions: ${sessions().length}`,
     `tabs: ${sessions().reduce((n, s) => n + s.tabs.length, 0)}`,
-    `font: ${settings().fontFamily || "default"} ${settings().fontSize}pt`,
+    `font: ${settings().fontFamily || "default"} ${settings().fontSize}pt, zoom ${settings().zoom}%`,
     `theme: ${settings().darkTheme} / ${settings().lightTheme}`,
   ].join("\n");
   // Names, addresses, ids and paths are left out.

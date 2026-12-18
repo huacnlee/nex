@@ -90,6 +90,9 @@ export interface Settings {
   fontFamily: string;
   fontStyle: FontStyle;
   fontSize: number;
+  /** The whole window's text size in percent (⌘= / ⌘- / ⌘0): the interface
+   * and the terminal grow together; 100 follows the system's text size. */
+  zoom: number;
   lineHeight: number; // percent added to the font's natural line (0 = Nex's 14/12)
   characterSpacing: number;
   ligatures: boolean;
@@ -189,6 +192,11 @@ export const DEFAULT_FONT_SIZE = platform.os === "macos" ? 13 : 14;
  * room enough between rows for descenders and underlines. */
 export const BASE_LINE = 1.25;
 
+/** The zoom's range and step, in percent. */
+export const ZOOM_MIN = 50;
+export const ZOOM_MAX = 300;
+export const ZOOM_STEP = 10;
+
 export const defaultSettings: Settings = {
   colorScheme: "auto",
   // Liquid Glass where the system draws it (macOS); Classic elsewhere.
@@ -222,6 +230,7 @@ export const defaultSettings: Settings = {
   fontFamily: "",
   fontStyle: "regular",
   fontSize: DEFAULT_FONT_SIZE,
+  zoom: 100,
   lineHeight: 0,
   characterSpacing: 0,
   ligatures: true,

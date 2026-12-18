@@ -3,7 +3,7 @@
 // tinted by that theme ("Tint with theme").
 
 import baseTheme from "../../theme.json";
-import { colorScheme, computed, effect, setColorScheme, setTheme, signal } from "nsh";
+import { colorScheme, computed, effect, setColorScheme, setFontScale, setTheme, signal } from "nsh";
 import { settings } from "./settings";
 import { builtInThemes, chromeTokens, findTheme, terminalThemeJson, type TerminalTheme } from "./themes";
 
@@ -50,6 +50,12 @@ export function applyAppearance() {
   effect(() => {
     const s = settings().colorScheme;
     setColorScheme(s === "auto" ? "system" : s);
+  });
+  // The zoom scales every text in the window; at 100 % the system's text
+  // size applies.
+  effect(() => {
+    const z = settings().zoom;
+    setFontScale(z === 100 ? "system" : z / 100);
   });
   effect(() => {
     const t = activeTheme();
