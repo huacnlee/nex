@@ -1,5 +1,6 @@
-// Renders the macOS icons from assets/icons/*.svg: assets/icon/icon-macos.png
-// (Green Black, 1024 px, bundled by `nsh package`) and
+// Renders the app's icons from assets/icons/*.svg: assets/icon/icon-macos.png
+// and assets/icon/icon.png (the default, Green Graphite, 1024 px, bundled by
+// `nsh package` for macOS and for Windows and Linux) and
 // assets/icon/variants/<id>-macos.png (512 px, the Dock's icon while Nex runs).
 //
 // Apple's macOS template puts the tile at 824 of 1024 pixels, centered, with
@@ -31,4 +32,6 @@ for (const file of readdirSync(icons).filter((f) => f.endsWith(".svg"))) {
   const id = file.replace(/^nex-icon-/, "").replace(/\.svg$/, "");
   render(join(icons, file), join(root, "assets/icon/variants", `${id}-macos.png`), 512);
 }
-render(join(icons, "nex-icon-green-black.svg"), join(root, "assets/icon/icon-macos.png"), 1024);
+const byDefault = join(icons, "nex-icon-green-graphite.svg");
+render(byDefault, join(root, "assets/icon/icon-macos.png"), 1024);
+writeFileSync(join(root, "assets/icon/icon.png"), new Resvg(readFileSync(byDefault, "utf8"), { fitTo: { mode: "width", value: 1024 } }).render().asPng());

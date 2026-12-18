@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Green Graphite is the app's icon unless you chose another: the green screen in a graphite case.
 - The macOS icon is as large as the other apps' in the Dock and Finder again, in all fifteen colorways: the new icons had their margin applied twice. `scripts/render-macos-icons.ts` renders them at Apple's 824 of 1024.
 - ⌘W (Ctrl+Shift+W) with Settings or Diagnostics in front closes that window, instead of the pane in the main window behind it.
 - Ctrl+C interrupts programs on Windows: the session server no longer starts in a process group of its own,
