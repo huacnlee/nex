@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
 
 /// Bumped on any incompatible change to the messages below.
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 /// The largest frame either side accepts (a snapshot of a full scrollback
 /// fits well under this).
@@ -176,6 +176,41 @@ pub struct TabInfo {
     pub zoomed: Option<PaneId>,
     /// Notifications and sounds stay quiet for it.
     pub muted: bool,
+    /// Panes floating above the split layout, bottom to top (Rex's
+    /// floating layers).
+    pub floats: Vec<Float>,
+}
+
+impl TabInfo {
+    pub fn new(id: TabId, pane: PaneId) -> Self {
+        TabInfo { id, name: None, layout: Layout::Pane(pane), focused: pane, zoomed: None, muted: false, floats: Vec::new() }
+    }
+
+    /// Whether the pane is in the tab, tiled or floating.
+    pub fn holds(&self, pane: PaneId) -> bool {
+        self.layout.contains(pane) || self.float(pane).is_some()
+    }
+
+    pub fn float(&self, pane: PaneId) -> Option<&Float> {
+        self.floats.iter().find(|f| f.pane == pane)
+    }
+
+    /// Every pane: the tiled ones in reading order, then the floating ones.
+    pub fn panes(&self) -> Vec<PaneId> {
+        let mut out = self.layout.panes();
+        out.extend(self.floats.iter().map(|f| f.pane));
+        out
+    }
+}
+
+/// A pane floating above a tab's split layout.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Float {
+    pub pane: PaneId,
+    /// x, y, width and height as fractions of the tab's area.
+    pub bounds: [f32; 4],
+    /// Hidden until shown again; the pane keeps running.
+    pub minimized: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -314,6 +349,19 @@ pub enum Request {
     /// side: a pane dragged onto an edge of another. Last, so the variants
     /// before it keep their wire numbers.
     DockPane { pane: PaneId, target: PaneId, direction: SplitDirection },
+    /// Opens a pane floating above `tab` at `bounds` (fractions of the
+    /// tab's area) and focuses it.
+    NewFloat {
+        tab: TabId,
+        bounds: [f32; 4],
+        cwd: Option<String>,
+        command: Option<Vec<String>>,
+    },
+    /// Lifts a tiled pane out of its split to float above the tab
+    /// (`None`: centered).
+    FloatPane { pane: PaneId, bounds: Option<[f32; 4]> },
+    /// Hides a floating pane, or shows and focuses it again.
+    MinimizeFloat { pane: PaneId, minimized: bool },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

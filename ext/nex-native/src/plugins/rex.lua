@@ -77,9 +77,6 @@ function rex.ui.input(opts)
   return value
 end
 
-function rex.session.new_window(opts) return host("new_window", opts) end
-function rex.session.new_split(opts) return host("new_split", opts) end
-function rex.session.list_blocks(opts) return host("list_blocks", opts) end
 
 function rex.layout.block(opts)
   local block = { type = "block" }
@@ -105,6 +102,12 @@ rex.exec = setmetatable({
 })
 
 local calls = {
+  ["session.view"] = "view",
+  ["session.new_layer"] = "new_layer",
+  ["session.float_block"] = "float_block",
+  ["session.set_layer_state"] = "set_layer_state",
+  ["session.close_layer"] = "close_layer",
+  ["session.move_block"] = "move_block",
   ["session.list_blocks"] = "list_blocks",
   ["session.new_split"] = "new_split",
   ["session.new_window"] = "new_window",
@@ -118,6 +121,13 @@ function rex.call(method, params)
   if not kind then return nil, "Nex does not support " .. tostring(method) .. " yet" end
   return host(kind, params)
 end
+
+-- rex.session.<method>(args) is rex.call("session.<method>", args).
+setmetatable(rex.session, {
+  __index = function(_, method)
+    return function(args) return rex.call("session." .. method, args) end
+  end,
+})
 
 function __nex_run(name, ctx, args)
   local a = actions[name]

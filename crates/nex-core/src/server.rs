@@ -248,6 +248,9 @@ pub struct State {
     config: ServerConfig,
     /// The shell chosen in the app (`SetShell`), over the configured one.
     chosen_shell: Option<Vec<String>>,
+    /// The tiled pane each tab last focused: where focus returns when a
+    /// floating pane hides or closes.
+    last_tiled: HashMap<TabId, PaneId>,
     token: String,
     stopping: bool,
     weak: Option<std::sync::Weak<Mutex<State>>>,
@@ -350,7 +353,7 @@ impl State {
 
     fn find_pane_tab(&self, pane: PaneId) -> Option<(usize, usize)> {
         self.sessions.iter().enumerate().find_map(|(si, s)| {
-            s.tabs.iter().position(|t| t.layout.contains(pane)).map(|ti| (si, ti))
+            s.tabs.iter().position(|t| t.holds(pane)).map(|ti| (si, ti))
         })
     }
 
@@ -472,7 +475,7 @@ impl State {
         self.sessions.push(Session {
             id: sid,
             name,
-            tabs: vec![TabInfo { id: tid, name: None, layout: Layout::Pane(pane), focused: pane, zoomed: None, muted: false }],
+            tabs: vec![TabInfo::new(tid, pane)],
             active_tab: tid,
             created_at: now_secs(),
             last_active_at: now_secs(),
@@ -506,9 +509,15 @@ impl State {
     /// its last tab) and stops its program.
     fn close_pane(&mut self, pane: PaneId) {
         if let Some((si, ti)) = self.find_pane_tab(pane) {
+            let back = self.last_tiled.get(&self.sessions[si].tabs[ti].id).copied();
             let tab = &mut self.sessions[si].tabs[ti];
             let order = tab.layout.panes();
-            if layout::remove(&mut tab.layout, pane) {
+            if tab.float(pane).is_some() {
+                tab.floats.retain(|f| f.pane != pane);
+                if tab.focused == pane {
+                    tab.focused = refocus(tab, back);
+                }
+            } else if layout::remove(&mut tab.layout, pane) {
                 if tab.zoomed == Some(pane) {
                     tab.zoomed = None;
                 }
@@ -540,7 +549,7 @@ impl State {
 
     fn close_tab(&mut self, tab: TabId) -> Result<(), String> {
         let (si, ti) = self.find_tab(tab).ok_or("no such tab")?;
-        let panes = self.sessions[si].tabs[ti].layout.panes();
+        let panes = self.sessions[si].tabs[ti].panes();
         self.remove_tab(si, ti);
         for p in panes {
             if let Some(mut pane) = self.panes.remove(&p) {
@@ -554,7 +563,7 @@ impl State {
         let si = self.sessions.iter().position(|s| s.id == session).ok_or("no such session")?;
         let s = self.sessions.remove(si);
         for t in s.tabs {
-            for p in t.layout.panes() {
+            for p in t.panes() {
                 if let Some(mut pane) = self.panes.remove(&p) {
                     let _ = pane.killer.kill();
                 }
@@ -575,8 +584,16 @@ impl State {
             s.last_active_at = now_secs();
             let tab = &mut s.tabs[ti];
             tab.focused = pane;
-            if tab.zoomed.is_some_and(|z| z != pane) {
+            if tab.zoomed.is_some_and(|z| z != pane) && tab.float(pane).is_none() {
                 tab.zoomed = None;
+            }
+            if let Some(i) = tab.floats.iter().position(|f| f.pane == pane) {
+                // A focused float shows, on top of the others.
+                let mut f = tab.floats.remove(i);
+                f.minimized = false;
+                tab.floats.push(f);
+            } else {
+                self.last_tiled.insert(tab.id, pane);
             }
             self.touch();
         }
@@ -633,7 +650,7 @@ impl State {
                     .and_then(|a| s.tabs.iter().position(|t| t.id == a))
                     .map(|i| i + 1)
                     .unwrap_or(s.tabs.len());
-                s.tabs.insert(at, TabInfo { id: tid, name: None, layout: Layout::Pane(pane), focused: pane, zoomed: None, muted: false });
+                s.tabs.insert(at, TabInfo::new(tid, pane));
                 s.active_tab = tid;
                 s.last_active_at = now_secs();
                 self.touch();
@@ -673,6 +690,9 @@ impl State {
             }
             Request::Split { pane, direction, share, cwd } => {
                 let (si, ti) = self.find_pane_tab(pane).ok_or("no such pane")?;
+                if self.sessions[si].tabs[ti].float(pane).is_some() {
+                    return Err("a floating pane does not split".into());
+                }
                 let aspect = self
                     .panes
                     .get(&pane)
@@ -738,6 +758,57 @@ impl State {
                 self.touch();
                 Reply::Ok
             }
+            Request::NewFloat { tab, bounds, cwd, command } => {
+                let (si, ti) = self.find_tab(tab).ok_or("no such tab")?;
+                let focused = self.sessions[si].tabs[ti].focused;
+                let cwd = cwd.or_else(|| self.pane_cwd(focused));
+                let pane = self.spawn_pane(cwd, command)?;
+                self.sessions[si].tabs[ti].floats.push(Float { pane, bounds: clamp_bounds(bounds), minimized: false });
+                self.focus(pane);
+                Reply::Pane(pane)
+            }
+            Request::FloatPane { pane, bounds } => {
+                let (si, ti) = self.find_pane_tab(pane).ok_or("no such pane")?;
+                let back = self.last_tiled.get(&self.sessions[si].tabs[ti].id).copied();
+                let tab = &mut self.sessions[si].tabs[ti];
+                if tab.float(pane).is_some() {
+                    return Ok(Reply::Ok);
+                }
+                if !layout::remove(&mut tab.layout, pane) {
+                    return Err("the tab's last tiled pane cannot float".into());
+                }
+                if tab.zoomed == Some(pane) {
+                    tab.zoomed = None;
+                }
+                tab.floats.push(Float { pane, bounds: clamp_bounds(bounds.unwrap_or(CENTERED)), minimized: false });
+                if back == Some(pane) {
+                    let first = tab.layout.panes()[0];
+                    let id = tab.id;
+                    self.last_tiled.insert(id, first);
+                }
+                self.focus(pane);
+                Reply::Ok
+            }
+            Request::MinimizeFloat { pane, minimized } => {
+                let (si, ti) = self.find_pane_tab(pane).ok_or("no such pane")?;
+                if self.sessions[si].tabs[ti].float(pane).is_none() {
+                    return Err("the pane is not floating".into());
+                }
+                if minimized {
+                    let back = self.last_tiled.get(&self.sessions[si].tabs[ti].id).copied();
+                    let tab = &mut self.sessions[si].tabs[ti];
+                    if let Some(f) = tab.floats.iter_mut().find(|f| f.pane == pane) {
+                        f.minimized = true;
+                    }
+                    if tab.focused == pane {
+                        tab.focused = refocus(tab, back);
+                    }
+                    self.touch();
+                } else {
+                    self.focus(pane);
+                }
+                Reply::Ok
+            }
             Request::DockPane { pane, target, direction } => {
                 let (si, ti) = self.find_pane_tab(pane).ok_or("no such pane")?;
                 let aspect = self
@@ -749,7 +820,15 @@ impl State {
                 if !tab.layout.contains(target) {
                     return Err("panes are in different tabs".into());
                 }
-                if layout::dock(&mut tab.layout, pane, target, direction, aspect) {
+                if tab.float(pane).is_some() {
+                    // A floating pane docks as a new split beside the target.
+                    tab.floats.retain(|f| f.pane != pane);
+                    layout::split(&mut tab.layout, target, pane, direction, 0.5, aspect);
+                    tab.focused = pane;
+                    tab.zoomed = None;
+                    self.last_tiled.insert(tab.id, pane);
+                    self.touch();
+                } else if layout::dock(&mut tab.layout, pane, target, direction, aspect) {
                     tab.focused = pane;
                     tab.zoomed = None;
                     self.touch();
@@ -777,6 +856,9 @@ impl State {
             }
             Request::MovePaneToTab { pane, tab } => {
                 let (si, ti) = self.find_pane_tab(pane).ok_or("no such pane")?;
+                if self.sessions[si].tabs[ti].float(pane).is_some() {
+                    return Err("dock the floating pane first".into());
+                }
                 let session_id = self.sessions[si].id;
                 // Take it out of its tab.
                 let src = &mut self.sessions[si].tabs[ti];
@@ -806,7 +888,7 @@ impl State {
                         let tid = self.id();
                         let s = self.session_mut(session_id).ok_or("no such session")?;
                         let at = s.tabs.iter().position(|t| t.id == src_id).map(|i| i + 1).unwrap_or(s.tabs.len());
-                        s.tabs.insert(at, TabInfo { id: tid, name: None, layout: Layout::Pane(pane), focused: pane, zoomed: None, muted: false });
+                        s.tabs.insert(at, TabInfo::new(tid, pane));
                         s.active_tab = tid;
                     }
                 }
@@ -1446,6 +1528,7 @@ pub fn start(mut config: ServerConfig) -> io::Result<ServerHandle> {
         info,
         config,
         chosen_shell,
+        last_tiled: HashMap::new(),
         token: token.clone(),
         stopping: false,
         weak: None,
@@ -1631,3 +1714,26 @@ mod rex;
 mod tests;
 #[cfg(test)]
 mod bench;
+
+/// A floating pane's default place: centered, most of the tab.
+const CENTERED: [f32; 4] = [0.1, 0.1, 0.8, 0.8];
+
+/// Keeps a floating pane's rectangle inside the tab and big enough to use.
+fn clamp_bounds([x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    let fix = |v: f32, d: f32| if v.is_finite() { v } else { d };
+    let w = fix(w, 0.8).clamp(0.1, 1.0);
+    let h = fix(h, 0.8).clamp(0.1, 1.0);
+    [fix(x, 0.1).clamp(0.0, 1.0 - w), fix(y, 0.1).clamp(0.0, 1.0 - h), w, h]
+}
+
+/// Where focus goes when the focused floating pane leaves: the top shown
+/// float, else the tiled pane focused last, else the first tiled pane.
+fn refocus(tab: &TabInfo, back: Option<PaneId>) -> PaneId {
+    tab.floats
+        .iter()
+        .rev()
+        .find(|f| !f.minimized && f.pane != tab.focused)
+        .map(|f| f.pane)
+        .or(back.filter(|p| tab.layout.contains(*p)))
+        .unwrap_or_else(|| tab.layout.panes()[0])
+}

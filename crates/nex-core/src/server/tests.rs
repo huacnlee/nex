@@ -273,3 +273,73 @@ fn program_status_reports_set_activity_and_brief() {
     activity(&rx, Activity::Idle, None, "idle after prompt");
     h.shutdown();
 }
+
+#[test]
+fn floating_panes_open_focus_hide_and_close() {
+    let h = server();
+    let (a, rx) = connect(&h);
+    let id = a.request(Request::CreateSession { name: None, cwd: None, command: None });
+    let Reply::Session(sid, tid, tiled) = reply(&rx, id) else { panic!() };
+    let tab_of = |rx: &Receiver<ServerMsg>, what: &str, f: &dyn Fn(&TabInfo) -> bool| -> TabInfo {
+        wait_for(rx, what, |m| match m {
+            ServerMsg::Model(model) => model.session(sid).and_then(|s| s.tabs.iter().find(|t| t.id == tid)).filter(|t| f(t)).cloned(),
+            _ => None,
+        })
+    };
+
+    // A new float opens above the tab, clamped inside it, and takes focus.
+    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.5, 0.5, 0.8, 0.8], cwd: None, command: None });
+    let Reply::Pane(float) = reply(&rx, id) else { panic!() };
+    let tab = tab_of(&rx, "float opened", &|t| t.floats.len() == 1);
+    assert_eq!(tab.focused, float);
+    assert_eq!(tab.layout, Layout::Pane(tiled));
+    assert!(tab.floats[0].bounds.iter().zip([0.2, 0.2, 0.8, 0.8]).all(|(a, b)| (a - b).abs() < 1e-5));
+    assert!(tab.holds(float));
+    assert_eq!(tab.panes(), vec![tiled, float]);
+
+    // Hiding it returns focus to the tiled pane; focusing shows it again.
+    let id = a.request(Request::MinimizeFloat { pane: float, minimized: true });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let tab = tab_of(&rx, "float hidden", &|t| t.floats[0].minimized);
+    assert_eq!(tab.focused, tiled);
+    let id = a.request(Request::FocusPane { pane: float });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let tab = tab_of(&rx, "float shown", &|t| !t.floats[0].minimized);
+    assert_eq!(tab.focused, float);
+
+    // A floating pane does not split.
+    let id = a.request(Request::Split { pane: float, direction: SplitDirection::Right, share: None, cwd: None });
+    assert!(matches!(reply(&rx, id), Reply::Error(_)));
+
+    // Closing it leaves the tab and focuses the tiled pane.
+    let id = a.request(Request::ClosePane { pane: float });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let tab = tab_of(&rx, "float closed", &|t| t.floats.is_empty());
+    assert_eq!(tab.focused, tiled);
+
+    // A tiled pane floats out of its split and docks back beside another.
+    let id = a.request(Request::Split { pane: tiled, direction: SplitDirection::Right, share: None, cwd: None });
+    let Reply::Pane(right) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::FloatPane { pane: right, bounds: None });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let tab = tab_of(&rx, "pane floated", &|t| t.float(right).is_some());
+    assert_eq!(tab.layout, Layout::Pane(tiled));
+    assert_eq!(tab.focused, right);
+    let id = a.request(Request::FloatPane { pane: tiled, bounds: None });
+    assert!(matches!(reply(&rx, id), Reply::Error(_)), "the last tiled pane stays");
+    let id = a.request(Request::DockPane { pane: right, target: tiled, direction: SplitDirection::Down });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let tab = tab_of(&rx, "pane docked", &|t| t.floats.is_empty() && t.layout.contains(right));
+    assert_eq!(tab.focused, right);
+
+    // Closing the tab stops its floating panes too.
+    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: None });
+    let Reply::Pane(float) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::CloseTab { tab: tid });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    wait_for(&rx, "panes gone", |m| match m {
+        ServerMsg::Model(model) => (!model.panes.iter().any(|p| p.id == float)).then_some(()),
+        _ => None,
+    });
+    h.shutdown();
+}
