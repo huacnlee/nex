@@ -11,6 +11,12 @@
 //! rex block inspect [BLOCK] [--json]
 //! rex block call [-s S] [-b BLOCK] <process|pwd>
 //! rex config check | reload
+//! rex capture [-s S] [-b BLOCK] [--trim]
+//! rex api call [-s S] <method> [JSON]
+//! rex split [-s S] [-b BLOCK] [--split left|right|up|down] [--focus=false]
+//!           [--ratio N] [--label L] [-c DIR] [--json] [-- CMD …]
+//! rex focus [-s S] <BLOCK>
+//! rex send [-s S] -b BLOCK <TEXT …>
 //! ```
 
 use serde_json::{Map, Value as Json, json};
@@ -33,7 +39,7 @@ type Fail = (String, i32);
 fn usage<T>(what: &str) -> Result<T, Fail> {
     Err((
         format!(
-            "{what}\nNex's rex runs: do, window new, block close|inspect|call, config check|reload"
+            "{what}\nNex's rex runs: do, window new, split, focus, send, capture, api call, block close|inspect|call, config check|reload"
         ),
         2,
     ))
@@ -51,6 +57,11 @@ pub struct Ask {
 pub enum Print {
     /// The value as JSON, nothing for null.
     Json,
+    /// The value as JSON with ids as text, as Rex's API answers
+    /// (`"block_id": "7"`): programs written for Rex read them so.
+    Api,
+    /// The value as it is, for text (`rex capture`).
+    Text,
     /// `path: …` and whether init.lua exists.
     ConfigCheck,
     Nothing,
@@ -69,6 +80,19 @@ fn run(args: Vec<String>) -> Result<(), Fail> {
                     "{}",
                     serde_json::to_string_pretty(&answer).unwrap_or_default()
                 );
+            }
+        }
+        Print::Api => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&ids_as_text(answer)).unwrap_or_default()
+            );
+        }
+        Print::Text => {
+            let text = answer.as_str().unwrap_or_default();
+            print!("{text}");
+            if !text.is_empty() && !text.ends_with('\n') {
+                println!();
             }
         }
         Print::ConfigCheck => {
@@ -105,6 +129,49 @@ pub fn kv_args(items: &[String]) -> Result<Map<String, Json>, Fail> {
         out.insert(k.to_owned(), value);
     }
     Ok(out)
+}
+
+/// Rex's ids are text: numbers under `*_id` / `*_ids` keys become text.
+pub fn ids_as_text(v: Json) -> Json {
+    fn text(v: Json) -> Json {
+        match v {
+            Json::Number(n) => Json::String(n.to_string()),
+            Json::Array(a) => Json::Array(a.into_iter().map(text).collect()),
+            v => v,
+        }
+    }
+    match v {
+        Json::Object(m) => Json::Object(
+            m.into_iter()
+                .map(|(k, v)| {
+                    let v = if k.ends_with("_id") || k.ends_with("_ids") {
+                        text(v)
+                    } else {
+                        ids_as_text(v)
+                    };
+                    (k, v)
+                })
+                .collect(),
+        ),
+        Json::Array(a) => Json::Array(a.into_iter().map(ids_as_text).collect()),
+        v => v,
+    }
+}
+
+/// The value after `-x`, `--x VALUE` or `--x=VALUE`, from `more[*j]`;
+/// moves `j` past what it read.
+fn option_value<'a>(more: &[&'a str], j: &mut usize, names: &[&str]) -> Option<Option<&'a str>> {
+    let a = more[*j];
+    for n in names {
+        if a == *n {
+            *j += 1;
+            return Some(more.get(*j).copied());
+        }
+        if let Some(v) = a.strip_prefix(n).and_then(|r| r.strip_prefix('=')) {
+            return Some(Some(v));
+        }
+    }
+    None
 }
 
 fn block_json(block: Option<&str>) -> Json {
@@ -210,7 +277,7 @@ pub fn parse(
             };
             Ok(Ask {
                 request: json!({ "inspect": block_json(Some(target)) }),
-                print: Print::Json,
+                print: Print::Api,
             })
         }
         ["block", "call", more @ ..] => {
@@ -235,7 +302,116 @@ pub fn parse(
             };
             Ok(Ask {
                 request: json!({ "host": "block_method", "params": { "block_id": block_json(Some(target)), "method": method } }),
-                print: Print::Json,
+                print: Print::Api,
+            })
+        }
+        ["capture", more @ ..] => {
+            let mut target = block;
+            let mut trim = false;
+            let mut j = 0;
+            while j < more.len() {
+                if let Some(v) = option_value(more, &mut j, &["-b", "--block"]) {
+                    target = v;
+                } else if option_value(more, &mut j, &["-s", "--session"]).is_some() {
+                } else if more[j] == "--trim" {
+                    trim = true;
+                } else if !more[j].starts_with('-') {
+                    target = Some(more[j]);
+                }
+                j += 1;
+            }
+            let Some(target) = target else {
+                return usage("rex capture [-b BLOCK] (no REX_BLOCK here)");
+            };
+            Ok(Ask {
+                request: json!({ "host": "block_text", "params": { "block_id": block_json(Some(target)), "trim": trim } }),
+                print: Print::Text,
+            })
+        }
+        ["api", "call", more @ ..] => {
+            let mut scope = None;
+            let mut method = None;
+            let mut body = None;
+            let mut j = 0;
+            while j < more.len() {
+                if let Some(v) = option_value(more, &mut j, &["-s", "--session"]) {
+                    scope = v;
+                } else if more[j] == "--json" {
+                } else if method.is_none() {
+                    method = Some(more[j]);
+                } else if body.is_none() {
+                    body = Some(more[j]);
+                }
+                j += 1;
+            }
+            let Some(method) = method else {
+                return usage("rex api call [-s S] <method> [JSON]");
+            };
+            let mut params = match body {
+                Some(b) => serde_json::from_str::<Json>(b)
+                    .map_err(|e| (format!("the parameters are not JSON: {e}"), 2))?,
+                None => json!({}),
+            };
+            if !params.is_object() {
+                return usage("the parameters are a JSON object");
+            }
+            // `-s` names where the call is made: a session or a block in it.
+            if let Some(s) = scope
+                && params.get("block_id").is_none()
+                && params.get("session_id").is_none()
+            {
+                params["scope"] = block_json(Some(s));
+            }
+            Ok(Ask {
+                request: json!({ "call": method, "params": params }),
+                print: Print::Api,
+            })
+        }
+        ["split", more @ ..] => split(more, block),
+        ["focus", more @ ..] => {
+            let mut target = None;
+            let mut j = 0;
+            while j < more.len() {
+                if let Some(v) = option_value(more, &mut j, &["-b", "--block"]) {
+                    target = v;
+                } else if option_value(more, &mut j, &["-s", "--session"]).is_some() {
+                } else if !more[j].starts_with('-') {
+                    target = Some(more[j]);
+                }
+                j += 1;
+            }
+            let Some(target) = target.or(block) else {
+                return usage("rex focus [-s S] <BLOCK>");
+            };
+            Ok(Ask {
+                request: json!({ "host": "focus_block", "params": { "block_id": block_json(Some(target)) } }),
+                print: Print::Nothing,
+            })
+        }
+        ["send", more @ ..] => {
+            let mut target = block;
+            let mut text: Vec<&str> = Vec::new();
+            let mut j = 0;
+            while j < more.len() {
+                if !text.is_empty() {
+                    text.push(more[j]);
+                } else if let Some(v) = option_value(more, &mut j, &["-b", "--block"]) {
+                    target = v;
+                } else if option_value(more, &mut j, &["-s", "--session"]).is_some() {
+                } else if more[j] == "--" {
+                    text.extend(more[j + 1..].iter().copied());
+                    break;
+                } else {
+                    text.push(more[j]);
+                }
+                j += 1;
+            }
+            let Some(target) = target else {
+                return usage("rex send -b BLOCK <TEXT>");
+            };
+            Ok(Ask {
+                request: json!({ "host": "send_text", "params": { "block_id": block_json(Some(target)), "text": text.join(" ") } }),
+                print: Print::Nothing,
             })
         }
         ["config", "check", ..] => Ok(Ask {
@@ -252,6 +428,78 @@ pub fn parse(
             2,
         )),
     }
+}
+
+/// `rex split`: a pane beside `-b` (this one by default), running the
+/// command after `--`.
+fn split(more: &[&str], block: Option<&str>) -> Result<Ask, Fail> {
+    let mut anchor = block;
+    let mut side = "right";
+    let mut focus = true;
+    let mut ratio: Option<f64> = None;
+    let mut label = None;
+    let mut cwd = None;
+    let mut command: Vec<String> = Vec::new();
+    let mut j = 0;
+    while j < more.len() {
+        if more[j] == "--" {
+            command = more[j + 1..].iter().map(|s| s.to_string()).collect();
+            break;
+        } else if let Some(v) = option_value(more, &mut j, &["-b", "--block"]) {
+            anchor = v;
+        } else if option_value(more, &mut j, &["-s", "--session", "--shell"]).is_some() {
+        } else if let Some(v) = option_value(more, &mut j, &["--split", "--side"]) {
+            side = v.unwrap_or("right");
+        } else if let Some(v) = option_value(more, &mut j, &["--ratio"]) {
+            ratio = v.and_then(|r| r.parse::<f64>().ok());
+        } else if let Some(v) = option_value(more, &mut j, &["--label"]) {
+            label = v;
+        } else if let Some(v) = option_value(more, &mut j, &["-c", "--cwd"]) {
+            cwd = v;
+        } else if more[j] == "--focus=false" || more[j] == "--no-focus" {
+            focus = false;
+        } else if more[j] == "--focus" || more[j] == "--focus=true" {
+            focus = true;
+        } else if !matches!(more[j], "--json" | "--interactive") {
+            return usage(&format!("rex split: unknown option {}", more[j]));
+        }
+        j += 1;
+    }
+    let (direction, before) = match side {
+        "left" => ("horizontal", true),
+        "right" => ("horizontal", false),
+        "up" | "top" | "above" => ("vertical", true),
+        "down" | "bottom" | "below" => ("vertical", false),
+        other => return usage(&format!("rex split: --split is left, right, up or down, not {other}")),
+    };
+    let mut options = Map::new();
+    if let Some(cwd) = cwd {
+        options.insert("cwd".into(), json!(cwd));
+    }
+    if !command.is_empty() {
+        options.insert("command".into(), json!(command));
+    }
+    let mut layout = json!({ "type": "block", "options": options });
+    if let Some(l) = label {
+        layout["label"] = json!(l);
+    }
+    let mut params = json!({
+        "anchor_id": block_json(anchor),
+        "direction": direction,
+        "side": if before { "before" } else { "after" },
+        "focus": focus,
+        "layout": layout,
+    });
+    // `--ratio` is the new pane's share, in percent; Rex's `ratio` is what
+    // the anchor keeps.
+    if let Some(r) = ratio.filter(|r| *r > 0.0 && *r < 100.0) {
+        let share = if r > 1.0 { r / 100.0 } else { r };
+        params["ratio"] = json!(1.0 - share);
+    }
+    Ok(Ask {
+        request: json!({ "host": "new_split", "params": params }),
+        print: Print::Api,
+    })
 }
 
 fn window_new(more: &[&str], block: Option<&str>) -> Result<Ask, Fail> {
@@ -300,7 +548,7 @@ fn window_new(more: &[&str], block: Option<&str>) -> Result<Ask, Fail> {
     let _ = block;
     Ok(Ask {
         request: json!({ "host": "new_window", "params": { "session_id": session, "window_label": label, "layout": layout } }),
-        print: Print::Json,
+        print: Print::Api,
     })
 }
 
@@ -441,9 +689,99 @@ mod tests {
             p("config reload", None).unwrap().request["config"],
             "reload"
         );
-        let e = p("capture -s 1 -b 2", None).unwrap_err();
+        let e = p("layer new", None).unwrap_err();
         assert_eq!(e.1, 2);
-        assert!(e.0.contains("does not support `capture"), "{e:?}");
+        assert!(e.0.contains("does not support `layer"), "{e:?}");
         assert_eq!(p("do clickup_list oops", None).unwrap_err().1, 2);
+    }
+
+    #[test]
+    fn capture_reads_a_pane_as_text() {
+        let a = p("capture -s 1 -b 5 --trim", Some("9")).unwrap();
+        assert_eq!(a.print, Print::Text);
+        assert_eq!(
+            a.request,
+            json!({ "host": "block_text", "params": { "block_id": 5, "trim": true } })
+        );
+        assert_eq!(
+            p("capture", Some("9")).unwrap().request["params"],
+            json!({ "block_id": 9, "trim": false })
+        );
+        assert_eq!(p("capture", None).unwrap_err().1, 2);
+    }
+
+    #[test]
+    fn api_call_passes_the_method_and_its_json() {
+        let args: Vec<String> = ["api", "call", "-s", "7", "block.method", r#"{"block_id":"7","method":"process"}"#]
+            .map(str::to_owned)
+            .to_vec();
+        let a = parse(&args, None, &|_| None).unwrap();
+        assert_eq!(a.print, Print::Api);
+        assert_eq!(
+            a.request,
+            json!({ "call": "block.method", "params": { "block_id": "7", "method": "process" } })
+        );
+        let a = p("api call -s 7 session.view", None).unwrap();
+        assert_eq!(a.request["params"], json!({ "scope": 7 }));
+        assert_eq!(p("api call client.list", None).unwrap().request["params"], json!({}));
+        assert_eq!(p("api call x.y nope", None).unwrap_err().1, 2);
+        assert_eq!(p("api call", None).unwrap_err().1, 2);
+    }
+
+    #[test]
+    fn split_follows_rex_trees_command() {
+        let a = p(
+            "split -s 4 -b 4 --split left --focus=false --ratio 25 --label files -c /src --json -- /bin/rextree --claude-block 4 /src",
+            None,
+        )
+        .unwrap();
+        assert_eq!(a.request["host"], "new_split");
+        let params = &a.request["params"];
+        assert_eq!(params["anchor_id"], 4);
+        assert_eq!(params["direction"], "horizontal");
+        assert_eq!(params["side"], "before");
+        assert_eq!(params["focus"], false);
+        assert_eq!(params["ratio"], 0.75);
+        assert_eq!(params["layout"]["label"], "files");
+        assert_eq!(
+            params["layout"]["options"],
+            json!({ "cwd": "/src", "command": ["/bin/rextree", "--claude-block", "4", "/src"] })
+        );
+        let a = p("split --split=down", Some("2")).unwrap();
+        assert_eq!(a.request["params"]["anchor_id"], 2);
+        assert_eq!(a.request["params"]["direction"], "vertical");
+        assert_eq!(a.request["params"]["side"], "after");
+        assert_eq!(a.request["params"]["focus"], true);
+        assert!(a.request["params"].get("ratio").is_none());
+        assert_eq!(p("split --split sideways", None).unwrap_err().1, 2);
+    }
+
+    #[test]
+    fn focus_and_send_name_a_block() {
+        assert_eq!(
+            p("focus -s 1 6", None).unwrap().request,
+            json!({ "host": "focus_block", "params": { "block_id": 6 } })
+        );
+        assert_eq!(p("focus", Some("3")).unwrap().request["params"]["block_id"], 3);
+        assert_eq!(p("focus", None).unwrap_err().1, 2);
+        let a = p("send -b 8 @src/main.rs ", None).unwrap();
+        assert_eq!(
+            a.request,
+            json!({ "host": "send_text", "params": { "block_id": 8, "text": "@src/main.rs" } })
+        );
+        let args: Vec<String> = ["send", "-b", "8", "-s", "1", "@a b.rs "].map(str::to_owned).to_vec();
+        assert_eq!(
+            parse(&args, None, &|_| None).unwrap().request["params"]["text"],
+            "@a b.rs "
+        );
+        assert_eq!(p("send hi", None).unwrap_err().1, 2);
+    }
+
+    #[test]
+    fn api_answers_have_text_ids() {
+        assert_eq!(
+            ids_as_text(json!({ "block_ids": [3, 4], "block": { "block_id": 3, "rows": 24 }, "sessions": [{ "session_id": 1, "label": "a" }] })),
+            json!({ "block_ids": ["3", "4"], "block": { "block_id": "3", "rows": 24 }, "sessions": [{ "session_id": "1", "label": "a" }] })
+        );
     }
 }

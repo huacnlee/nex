@@ -32,6 +32,8 @@ enum Msg {
     Run { name: String, ctx: Json, args: Json },
     /// `rex do <action>`: runs it and answers with what it returned.
     Do { name: String, ctx: Json, args: Json, reply: mpsc::Sender<Result<Json, String>> },
+    /// A Rex event (`terminal.title_changed`, …) for `rex.on` handlers.
+    Event { name: String, ctx: Json, data: Json },
     Reload,
 }
 
@@ -130,6 +132,37 @@ pub fn invoke(name: String, ctx: Json, args: Json) -> Result<Json, String> {
     rx.recv().unwrap_or_else(|_| Err("Nex's plugins are not running".into()))
 }
 
+/// Scripts (`rex do`) waiting for events, each with its own Lua.
+type Subscriber = mpsc::Sender<(String, Json, Json)>;
+static SUBSCRIBERS: Mutex<Vec<Subscriber>> = Mutex::new(Vec::new());
+
+/// Sends a Rex event to the `rex.on` handlers: init.lua's and running
+/// scripts'. `ctx` is `{ session_id, window_id, block_id }`.
+pub fn event(name: String, ctx: Json, data: Json) {
+    SUBSCRIBERS
+        .lock()
+        .unwrap()
+        .retain(|tx| tx.send((name.clone(), ctx.clone(), data.clone())).is_ok());
+    if RUNTIME.get().is_some_and(|rt| rt.lock().unwrap().is_some()) {
+        send(Msg::Event { name, ctx, data });
+    }
+}
+
+/// Events from now on, for a script; it stops getting them once the
+/// receiver is dropped.
+fn subscribe() -> mpsc::Receiver<(String, Json, Json)> {
+    let (tx, rx) = mpsc::channel();
+    SUBSCRIBERS.lock().unwrap().push(tx);
+    rx
+}
+
+/// Calls the Lua's `rex.on` handlers for an event. A handler's failure is
+/// logged; what comes back is a script's `rex.stop`.
+fn deliver(lua: &Lua, name: &str, ctx: &Json, data: &Json) -> mlua::Result<()> {
+    let f: Function = lua.globals().get("__nex_event")?;
+    f.call::<()>((name, to_lua(lua, ctx)?, to_lua(lua, data)?))
+}
+
 /// `rex do` requests that arrive while the plugin thread is in `rex.exec`.
 struct Nested {
     /// How many `rex.exec` calls the plugin thread is waiting in.
@@ -186,6 +219,11 @@ fn thread_main(rx: mpsc::Receiver<Msg>) {
                 }
                 Ok(Msg::Do { name, ctx, args, reply }) => {
                     let _ = reply.send(do_action(&lua, &name, &ctx, &args));
+                }
+                Ok(Msg::Event { name, ctx, data }) => {
+                    if let Err(e) = deliver(&lua, &name, &ctx, &data) {
+                        log::warn!("plugins: {name} handler: {}", message(&e));
+                    }
                 }
                 Ok(Msg::Reload) => break,
                 Err(_) => return,
