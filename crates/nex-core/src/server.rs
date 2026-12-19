@@ -185,6 +185,8 @@ struct Client {
     #[allow(dead_code)]
     name: String,
     tx: FrameTx,
+    /// Speaks protocol 4: its model goes without floats.
+    legacy: bool,
 }
 
 /// What a pane's emulator thread is asked to do. The thread owns the
@@ -337,8 +339,17 @@ impl State {
         }
         self.dirty = false;
         self.version += 1;
-        let frame = encode(&ServerMsg::Model(self.model()));
-        self.broadcast(&frame);
+        let model = self.model();
+        let frame = encode(&ServerMsg::Model(model.clone()));
+        let mut legacy: Option<Frame> = None;
+        for c in self.clients.values() {
+            if c.legacy {
+                let f = legacy.get_or_insert_with(|| Arc::new(crate::proto::legacy::model_frame(&model).unwrap_or_default()));
+                c.tx.send(f.clone());
+            } else {
+                c.tx.send(frame.clone());
+            }
+        }
     }
 
     fn session_mut(&mut self, id: SessionId) -> Option<&mut Session> {
@@ -526,6 +537,11 @@ impl State {
                     let remaining = tab.layout.panes();
                     tab.focused = remaining[i.saturating_sub(1).min(remaining.len() - 1)];
                 }
+            } else if let Some(top) = tab.floats.pop() {
+                // The last tiled pane went: the top float takes the tab.
+                tab.layout = Layout::Pane(top.pane);
+                tab.focused = top.pane;
+                tab.zoomed = None;
             } else {
                 self.remove_tab(si, ti);
             }
@@ -536,9 +552,18 @@ impl State {
         self.touch();
     }
 
+    /// Removes a tab, stopping its floating panes (its tiled ones are the
+    /// caller's).
     fn remove_tab(&mut self, si: usize, ti: usize) {
         let s = &mut self.sessions[si];
         let removed = s.tabs.remove(ti);
+        self.last_tiled.remove(&removed.id);
+        for f in &removed.floats {
+            if let Some(mut p) = self.panes.remove(&f.pane) {
+                let _ = p.killer.kill();
+            }
+        }
+        let s = &mut self.sessions[si];
         if s.tabs.is_empty() {
             self.sessions.remove(si);
         } else if s.active_tab == removed.id {
@@ -751,6 +776,10 @@ impl State {
             }
             Request::Zoom { pane, zoom } => {
                 let (si, ti) = self.find_pane_tab(pane).ok_or("no such pane")?;
+                if self.sessions[si].tabs[ti].float(pane).is_some() {
+                    // A float is above the split already: nothing to zoom.
+                    return Ok(Reply::Ok);
+                }
                 let tab = &mut self.sessions[si].tabs[ti];
                 let on = zoom.unwrap_or(tab.zoomed != Some(pane));
                 tab.zoomed = on.then_some(pane).filter(|_| tab.layout.panes().len() > 1);
@@ -838,8 +867,8 @@ impl State {
             Request::SwapPanes { a, b } => {
                 let (si, ti) = self.find_pane_tab(a).ok_or("no such pane")?;
                 let tab = &mut self.sessions[si].tabs[ti];
-                if !tab.layout.contains(b) {
-                    return Err("panes are in different tabs".into());
+                if !tab.layout.contains(b) || !tab.layout.contains(a) {
+                    return Err("panes are in different tabs, or floating".into());
                 }
                 layout::swap(&mut tab.layout, a, b);
                 self.touch();
@@ -879,7 +908,7 @@ impl State {
                     Some(dst) => {
                         let (dsi, dti) = self.find_tab(dst).ok_or("no such tab")?;
                         let d = &mut self.sessions[dsi].tabs[dti];
-                        let target = d.focused;
+                        let target = if d.layout.contains(d.focused) { d.focused } else { d.layout.panes()[0] };
                         layout::split(&mut d.layout, target, pane, SplitDirection::Right, 0.5, 1.0);
                         d.focused = pane;
                         self.sessions[dsi].active_tab = dst;
@@ -936,6 +965,9 @@ impl State {
                 if let Some((si, ti)) = self.find_pane_tab(pane) {
                     let tab = &mut self.sessions[si].tabs[ti];
                     layout::swap(&mut tab.layout, pane, new);
+                    if let Some(f) = tab.floats.iter_mut().find(|f| f.pane == pane) {
+                        f.pane = new;
+                    }
                     if tab.focused == pane {
                         tab.focused = new;
                     }
@@ -1632,7 +1664,8 @@ fn serve_client(state: Arc<Mutex<State>>, stream: TcpStream) {
             return;
         }
     }
-    if protocol != PROTOCOL_VERSION {
+    let legacy = protocol == LEGACY_PROTOCOL;
+    if protocol != PROTOCOL_VERSION && !legacy {
         reject(&mut writer, &format!("Protocol {protocol} is not supported; the server speaks {PROTOCOL_VERSION}."));
         return;
     }
@@ -1640,11 +1673,16 @@ fn serve_client(state: Arc<Mutex<State>>, stream: TcpStream) {
     let client = {
         let mut st = state.lock();
         let id = st.id();
-        st.clients.insert(id, Client { name: client_name, tx: FrameTx::Unbounded(tx.clone()) });
+        st.clients.insert(id, Client { name: client_name, tx: FrameTx::Unbounded(tx.clone()), legacy });
         let mut info = st.info.clone();
         info.clients = st.clients.len() as u32;
         let _ = tx.send(encode(&ServerMsg::Welcome { client: id, info }));
-        let _ = tx.send(encode(&ServerMsg::Model(st.model())));
+        let model = if legacy {
+            Arc::new(crate::proto::legacy::model_frame(&st.model()).unwrap_or_default())
+        } else {
+            encode(&ServerMsg::Model(st.model()))
+        };
+        let _ = tx.send(model);
         id
     };
     let alive = Arc::new(AtomicBool::new(true));

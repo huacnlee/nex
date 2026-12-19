@@ -18,6 +18,11 @@ use std::io::{self, Read, Write};
 /// Bumped on any incompatible change to the messages below.
 pub const PROTOCOL_VERSION: u32 = 5;
 
+/// The protocol before floating panes. A server still speaks it to older
+/// apps, and an app to an older server still running its sessions: the
+/// model then goes without floats.
+pub const LEGACY_PROTOCOL: u32 = 4;
+
 /// The largest frame either side accepts (a snapshot of a full scrollback
 /// fits well under this).
 pub const MAX_FRAME: usize = 64 * 1024 * 1024;
@@ -446,6 +451,104 @@ pub enum ServerMsg {
     Pong { nonce: u64 },
 }
 
+/// The model as protocol 4 has it: tabs without floats. Only
+/// [`ServerMsg::Model`] differs between 4 and 5.
+pub mod legacy {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct Tab {
+        id: TabId,
+        name: Option<String>,
+        layout: Layout,
+        focused: PaneId,
+        zoomed: Option<PaneId>,
+        muted: bool,
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Session {
+        id: SessionId,
+        name: String,
+        tabs: Vec<Tab>,
+        active_tab: TabId,
+        created_at: u64,
+        last_active_at: u64,
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Model {
+        version: u64,
+        sessions: Vec<Session>,
+        panes: Vec<PaneInfo>,
+    }
+
+    /// `ServerMsg::Model` keeps its variant number (3).
+    #[derive(Serialize, Deserialize)]
+    enum Msg {
+        Welcome,
+        Rejected,
+        Reply,
+        Model(Model),
+    }
+
+    /// `ServerMsg::Model(model)` as a protocol 4 frame. A focused float
+    /// reads as its tab's first pane.
+    pub fn model_frame(model: &super::Model) -> io::Result<Vec<u8>> {
+        let sessions = model
+            .sessions
+            .iter()
+            .map(|s| Session {
+                id: s.id,
+                name: s.name.clone(),
+                tabs: s
+                    .tabs
+                    .iter()
+                    .map(|t| Tab {
+                        id: t.id,
+                        name: t.name.clone(),
+                        layout: t.layout.clone(),
+                        focused: if t.layout.contains(t.focused) { t.focused } else { t.layout.panes()[0] },
+                        zoomed: t.zoomed,
+                        muted: t.muted,
+                    })
+                    .collect(),
+                active_tab: s.active_tab,
+                created_at: s.created_at,
+                last_active_at: s.last_active_at,
+            })
+            .collect();
+        encode_frame(&Msg::Model(Model { version: model.version, sessions, panes: model.panes.clone() }), 0)
+    }
+
+    /// A protocol 4 frame's message: its model gains empty floats.
+    pub fn decode(buf: &[u8]) -> io::Result<ServerMsg> {
+        if buf.first() != Some(&3) {
+            return postcard::from_bytes(buf).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e));
+        }
+        let Msg::Model(m) = postcard::from_bytes(buf).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))? else {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "not a model"));
+        };
+        let sessions = m
+            .sessions
+            .into_iter()
+            .map(|s| SessionInfo {
+                id: s.id,
+                name: s.name,
+                tabs: s
+                    .tabs
+                    .into_iter()
+                    .map(|t| TabInfo { id: t.id, name: t.name, layout: t.layout, focused: t.focused, zoomed: t.zoomed, muted: t.muted, floats: Vec::new() })
+                    .collect(),
+                active_tab: s.active_tab,
+                created_at: s.created_at,
+                last_active_at: s.last_active_at,
+            })
+            .collect();
+        Ok(ServerMsg::Model(super::Model { version: m.version, sessions, panes: m.panes }))
+    }
+}
+
 /// Terminal bytes as one byte string rather than a sequence of numbers.
 /// Postcard writes both alike (a varint length, then the bytes), so the
 /// wire format is unchanged; the byte string is copied whole instead of
@@ -564,6 +667,23 @@ pub fn write_frame<W: Write, T: Serialize>(w: &mut W, msg: &T) -> io::Result<()>
     let buf = encode_frame(msg, 0)?;
     w.write_all(&buf)?;
     w.flush()
+}
+
+/// Reads one frame's bytes; `Ok(None)` at a clean end of stream.
+pub fn read_frame_bytes<R: Read>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
+    let mut len = [0u8; 4];
+    match r.read_exact(&mut len) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let len = u32::from_le_bytes(len) as usize;
+    if len > MAX_FRAME {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "frame too large"));
+    }
+    let mut buf = vec![0u8; len];
+    r.read_exact(&mut buf)?;
+    Ok(Some(buf))
 }
 
 /// Reads one frame; `Ok(None)` at a clean end of stream.

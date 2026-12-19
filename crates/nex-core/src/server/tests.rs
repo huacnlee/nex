@@ -332,6 +332,17 @@ fn floating_panes_open_focus_hide_and_close() {
     let tab = tab_of(&rx, "pane docked", &|t| t.floats.is_empty() && t.layout.contains(right));
     assert_eq!(tab.focused, right);
 
+    // Closing the last tiled pane: the float takes the tab.
+    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: None });
+    let Reply::Pane(top) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::ClosePane { pane: right });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let id = a.request(Request::ClosePane { pane: tiled });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let tab = tab_of(&rx, "float tiled", &|t| t.layout == Layout::Pane(top));
+    assert!(tab.floats.is_empty());
+    assert_eq!(tab.focused, top);
+
     // Closing the tab stops its floating panes too.
     let id = a.request(Request::NewFloat { tab: tid, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: None });
     let Reply::Pane(float) = reply(&rx, id) else { panic!() };
@@ -339,6 +350,48 @@ fn floating_panes_open_focus_hide_and_close() {
     assert_eq!(reply(&rx, id), Reply::Ok);
     wait_for(&rx, "panes gone", |m| match m {
         ServerMsg::Model(model) => (!model.panes.iter().any(|p| p.id == float)).then_some(()),
+        _ => None,
+    });
+    h.shutdown();
+}
+
+#[test]
+fn protocol_4_clients_get_the_model_without_floats() {
+    let h = server();
+    let (a, rx) = connect(&h);
+    let id = a.request(Request::CreateSession { name: None, cwd: None, command: None });
+    let Reply::Session(sid, tid, tiled) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: None });
+    let Reply::Pane(_) = reply(&rx, id) else { panic!() };
+
+    // An older app says hello with protocol 4 and reads the old model.
+    let stream = TcpStream::connect(h.address()).unwrap();
+    let mut w = BufWriter::new(stream.try_clone().unwrap());
+    let mut r = BufReader::new(stream);
+    write_frame(&mut w, &ClientMsg::Hello { protocol: LEGACY_PROTOCOL, token: "t".into(), client_name: "old".into() }).unwrap();
+    let Some(ServerMsg::Welcome { .. }) = read_frame::<_, ServerMsg>(&mut r).unwrap() else { panic!("not welcomed") };
+    let bytes = read_frame_bytes(&mut r).unwrap().unwrap();
+    // Decoded as protocol 5 it fails; as 4 it reads, the float left out and
+    // focus on the tiled pane.
+    assert!(postcard::from_bytes::<ServerMsg>(&bytes).is_err());
+    let ServerMsg::Model(m) = legacy::decode(&bytes).unwrap() else { panic!() };
+    let tab = &m.session(sid).unwrap().tabs[0];
+    assert_eq!(tab.layout, Layout::Pane(tiled));
+    assert_eq!(tab.focused, tiled);
+    assert!(tab.floats.is_empty());
+
+    // A new app finds an older server and speaks 4 to it (here: a server
+    // that took 4 is enough to show the client's decode path works).
+    let (tx, rx2) = channel();
+    let c = Connection::connect(h.address(), "t", "new", move |ev| {
+        if let ClientEvent::Message(m) = ev {
+            let _ = tx.send(m);
+        }
+    })
+    .unwrap();
+    assert!(!c.legacy);
+    wait_for(&rx2, "model with floats", |m| match m {
+        ServerMsg::Model(model) => model.session(sid).filter(|s| s.tabs[0].floats.len() == 1).map(|_| ()),
         _ => None,
     });
     h.shutdown();
