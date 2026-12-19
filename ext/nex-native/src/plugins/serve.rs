@@ -197,9 +197,11 @@ pub fn handle(req: &Json, log: &mut dyn FnMut(&str), alive: &dyn Fn() -> bool) -
 /// The app's side of a Rex method, as `rex.call` maps it.
 fn call_kind(method: &str) -> Option<&'static str> {
     Some(match method {
-        "session.list" => "list_sessions",
+        "session.list" => "session_list",
         "session.describe_block" => "describe_block",
-        "session.view" => "session_view",
+        "session.view" => "view",
+        "session.create" => "session_create",
+        "session.close_window" => "close_window",
         "session.select" => "select",
         "session.attach" | "session.detach" => "",
         "client.list" => "client_list",
@@ -325,6 +327,22 @@ fn show(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `rex api call` and Lua's rex.call know the same methods.
+    #[test]
+    fn call_kind_matches_rex_lua_calls() {
+        let lua = include_str!("rex.lua");
+        let table = &lua[lua.find("local calls = {").unwrap()..];
+        let table = &table[..table.find("\n}").unwrap()];
+        let mut n = 0;
+        for line in table.lines().filter(|l| l.trim_start().starts_with("[\"")) {
+            let mut q = line.split('"');
+            let (method, kind) = (q.nth(1).unwrap(), q.nth(1).unwrap());
+            assert_eq!(call_kind(method), Some(kind), "{method}");
+            n += 1;
+        }
+        assert!(n > 10);
+    }
 
     fn script(code: &str, args: Json) -> (Result<Json, (String, i32)>, Vec<String>) {
         let mut logs = Vec::new();

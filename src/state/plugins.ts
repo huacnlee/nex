@@ -420,7 +420,8 @@ async function answer(id: number, kind: string, params: any) {
         if (kind === "client_perform" && params.action !== "session.select") return fail(id, `Nex does not support ${params.action} yet`);
         const tab = num(p.window_id) ?? model().sessions.find((s) => s.id === num(p.session_id))?.active_tab;
         if (tab == null) return fail(id, "which window?");
-        if (num(p.session_id) != null) currentSessionId.set(num(p.session_id)!);
+        const owner = model().sessions.find((s) => s.tabs.some((t) => t.id === tab));
+        if (owner) currentSessionId.set(owner.id);
         await A.selectTab(tab);
         return reply(id, {});
       }
