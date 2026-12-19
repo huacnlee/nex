@@ -32,7 +32,6 @@ test("a pane floats above the tab, docks back, and closes", async () => {
   expect(float.width > area.width * 0.7).toBe(true);
   expect(float.x > area.x + 10).toBe(true);
   expect(float.y > area.y + 10).toBe(true);
-  await app.screenshot("/Users/jason/.noop/work/T-J0819-logs/float-open.png");
 
   // It has the keyboard: Dock Pane is offered (only for a focused float).
   await command(app, "pane.dock", "dock pane");
@@ -41,6 +40,9 @@ test("a pane floats above the tab, docks back, and closes", async () => {
   // Float it again and close it: one tiled pane remains.
   await command(app, "pane.float", "float pane");
   await app.waitUntil(() => app.count("id:pane-float") === 1, { timeout: 10000 });
-  await app.keyboard.press("ctrl+shift+w");
+  await command(app, "pane.close", "close pane");
+  // A shell still starting asks first; one at its prompt closes at once.
+  await app.waitUntil(() => app.count("id:confirm-close-action") === 1 || app.count("id:pane-float") === 0, { timeout: 10000 });
+  if (app.count("id:confirm-close-action") === 1) await app.press("id:confirm-close-action");
   await app.waitUntil(() => app.count("id:pane-float") === 0 && app.count("id:pane-header") === 1, { timeout: 10000 });
 });
