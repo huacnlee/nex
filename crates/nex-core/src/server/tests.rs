@@ -555,3 +555,32 @@ fn size_queries_answer_the_owners_cell_size() {
     });
     h.shutdown();
 }
+
+#[cfg(unix)]
+#[test]
+fn an_owner_without_a_cell_size_gets_the_default() {
+    let h = server();
+    let (a, rx) = connect(&h);
+    let (b, _rx_b) = connect(&h);
+    let script = r"sleep 2; printf '\033[16t'; sleep 30";
+    let cmd = vec!["/bin/sh".to_owned(), "-c".to_owned(), script.to_owned()];
+    let id = a.request(Request::CreateSession { name: None, cwd: None, command: Some(cmd) });
+    let Reply::Session(_, _, pane) = reply(&rx, id) else { panic!() };
+    a.send(ClientMsg::ResizeWithCell { pane, cols: 100, rows: 30, cell_width: 14, cell_height: 30 });
+    // b speaks as a protocol 6 app: a size without a cell, then it types.
+    b.send(ClientMsg::Resize { pane, cols: 90, rows: 25 });
+    b.send(ClientMsg::Input { pane, data: vec![] });
+    a.send(ClientMsg::Attach { pane });
+    let mut emu = Emulator::new(100, 30, 100);
+    let text = wait_for(&rx, "the size answer", |m| {
+        match m {
+            ServerMsg::Snapshot { pane: p, data, .. } if *p == pane => emu = Emulator::from_snapshot(data, 100).unwrap(),
+            ServerMsg::Output { pane: p, data } if *p == pane => emu.feed(data),
+            _ => {}
+        }
+        let t = emu.text();
+        t.find("^[[6;").is_some_and(|i| t[i..].contains('t')).then_some(t)
+    });
+    assert!(text.contains("6;16;8t"), "{text}");
+    h.shutdown();
+}

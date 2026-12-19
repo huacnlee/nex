@@ -219,7 +219,8 @@ struct Pane {
     last_output: Instant,
     /// Each client's declared size, so ownership can move back.
     sizes: HashMap<ClientId, Size>,
-    /// The owner's cell size in pixels, once a client has given one.
+    /// The owner's cell size in pixels; `None` for an owner on protocol 6,
+    /// which gets the default.
     cell: Option<(u16, u16)>,
     command: Vec<String>,
     /// The initial executable name (shell) spawned for the pane; used as the
@@ -1152,8 +1153,8 @@ struct Size {
 }
 
 fn apply_size(p: &mut Pane, Size { cols, rows, cell }: Size) {
-    // A client without a cell size keeps the last one given.
-    let cell = cell.or(p.cell);
+    // A client without a cell size (protocol 6) reports the mouse in its own
+    // units, which the default cell matches, as before.
     if p.info.cols == cols && p.info.rows == rows && p.cell == cell {
         return;
     }
@@ -1235,9 +1236,8 @@ fn pane_emulator(
                 subscribers.remove(&client);
             }
             EmuCmd::Resize { cols, rows, cell } => {
-                if let Some((w, h)) = cell {
-                    emu.set_cell_size(w, h);
-                }
+                let (w, h) = cell.unwrap_or(crate::emu::DEFAULT_CELL);
+                emu.set_cell_size(w, h);
                 emu.resize(cols, rows);
                 let frame = encode(&ServerMsg::Resized { pane, cols, rows });
                 subscribers.retain(|_, tx| tx.send(frame.clone()));
@@ -1284,9 +1284,8 @@ fn handle_other(pane: PaneId, emu: &mut Emulator, subscribers: &mut HashMap<Clie
             subscribers.remove(&client);
         }
         EmuCmd::Resize { cols, rows, cell } => {
-            if let Some((w, h)) = cell {
-                emu.set_cell_size(w, h);
-            }
+            let (w, h) = cell.unwrap_or(crate::emu::DEFAULT_CELL);
+            emu.set_cell_size(w, h);
             emu.resize(cols, rows);
             let frame = encode(&ServerMsg::Resized { pane, cols, rows });
             subscribers.retain(|_, tx| tx.send(frame.clone()));

@@ -105,7 +105,7 @@ pub fn full_palette(p: &Palette) -> [(u8, u8, u8); 256] {
 const BYTES_PER_LINE: usize = 2048;
 
 /// The cell size, in pixels, until a client gives its own.
-const DEFAULT_CELL: (u16, u16) = (8, 16);
+pub const DEFAULT_CELL: (u16, u16) = (8, 16);
 
 pub struct Emulator {
     term: Terminal,
