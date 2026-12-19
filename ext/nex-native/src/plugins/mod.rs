@@ -852,6 +852,7 @@ mod catalog_tests {
 
     #[test]
     fn diffnote_opens_and_hides_a_floating_layer() {
+        let _serial = HOST.lock().unwrap_or_else(|e| e.into_inner());
         let lua = new_lua();
         install(&lua, std::path::Path::new("/cfg")).unwrap();
         load_plugin(&lua, "diffnote", DIFFNOTE);
@@ -890,6 +891,7 @@ mod catalog_tests {
 
     #[test]
     fn session_methods_reach_the_host() {
+        let _serial = HOST.lock().unwrap_or_else(|e| e.into_inner());
         let lua = new_lua();
         install(&lua, std::path::Path::new("/cfg")).unwrap();
         let (h, _) = answer_host(vec![
