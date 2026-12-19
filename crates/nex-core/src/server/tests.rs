@@ -531,3 +531,19 @@ fn a_new_app_speaks_5_to_a_server_of_protocol_5() {
     assert!(m.session(1).unwrap().hidden.is_empty());
     assert_eq!(old.join().unwrap(), vec![PROTOCOL_VERSION, 5]);
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn utf8_locale_falls_back_to_en_us() {
+    assert_eq!(utf8_locale(Some(("fr", "FR"))), "fr_FR.UTF-8");
+    assert_eq!(utf8_locale(Some(("zh", "CN"))), "zh_CN.UTF-8");
+    assert_eq!(utf8_locale(Some(("en", "FR"))), "en_US.UTF-8");
+    assert_eq!(utf8_locale(None), "en_US.UTF-8");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn system_locale_reads_language_and_region() {
+    let (lang, region) = system_locale().unwrap();
+    assert!(lang.len() >= 2 && region.len() >= 2, "{lang}_{region}");
+}
