@@ -144,6 +144,23 @@ fn option_value<'a>(more: &[&'a str], j: &mut usize, names: &[&str]) -> Option<O
     None
 }
 
+/// The block `-b BLOCK` or a bare word names (`-s SESSION` is skipped),
+/// else the pane the command runs in.
+fn named_block<'a>(more: &[&'a str], block: Option<&'a str>) -> Option<&'a str> {
+    let mut target = block;
+    let mut j = 0;
+    while j < more.len() {
+        if let Some(v) = option_value(more, &mut j, &["-b", "--block"]) {
+            target = v;
+        } else if option_value(more, &mut j, &["-s", "--session"]).is_some() {
+        } else if !more[j].starts_with('-') {
+            target = Some(more[j]);
+        }
+        j += 1;
+    }
+    target
+}
+
 fn block_json(block: Option<&str>) -> Json {
     match block {
         Some(b) => b
@@ -231,7 +248,7 @@ pub fn parse(
         }
         ["window", "new", more @ ..] => window_new(more, block),
         ["block", "close", more @ ..] => {
-            let target = more.iter().find(|a| !a.starts_with('-')).copied().or(block);
+            let target = named_block(more, block);
             let Some(target) = target else {
                 return usage("which block? (no REX_BLOCK here)");
             };
@@ -241,7 +258,7 @@ pub fn parse(
             })
         }
         ["block", "inspect", more @ ..] => {
-            let target = more.iter().find(|a| !a.starts_with('-')).copied().or(block);
+            let target = named_block(more, block);
             let Some(target) = target else {
                 return usage("which block? (no REX_BLOCK here)");
             };
@@ -726,6 +743,15 @@ mod tests {
         assert_eq!(a.request["params"]["focus"], true);
         assert!(a.request["params"].get("ratio").is_none());
         assert_eq!(p("split --split sideways", None).unwrap_err().1, 2);
+    }
+
+    #[test]
+    fn block_close_and_inspect_skip_the_session() {
+        assert_eq!(p("block close -s 2 -b 7", None).unwrap().request["params"]["block_id"], 7);
+        assert_eq!(p("block close 9", Some("3")).unwrap().request["params"]["block_id"], 9);
+        assert_eq!(p("block close", Some("3")).unwrap().request["params"]["block_id"], 3);
+        assert_eq!(p("block inspect -s 2 --json 5", None).unwrap().request, json!({ "inspect": 5 }));
+        assert_eq!(p("block inspect --session=2", Some("4")).unwrap().request, json!({ "inspect": 4 }));
     }
 
     #[test]
