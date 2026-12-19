@@ -500,7 +500,8 @@ mod end_to_end {
                rex.action{ name = "demo_fail", run = function() error("no ClickUp key", 0) end }
                -- A program the plugin thread waits on runs `rex do` itself.
                rex.action{ name = "demo_nested", run = function(ctx, args)
-                 local r = rex.exec({ args.rex, "do", "demo_list", "id=inner" }, { timeout = 10 })
+                 local r, why = rex.exec({ args.rex, "do", "demo_list", "id=inner" }, { timeout = 10 })
+                 if not r then return tostring(why) end
                  return r.ok and rex.json.decode(r.stdout) or r.stderr
                end }"#,
         )
@@ -509,6 +510,8 @@ mod end_to_end {
         unsafe {
             std::env::set_var("XDG_CONFIG_HOME", root.join("config"));
             std::env::set_var("NEX_HOME", root.join("home"));
+            // A plugin's `rex` runs the first on PATH: this test's.
+            std::env::set_var("PATH", nex_core::paths::path_with_first(&root.join("bin")));
         }
         let (tx, mut rx) = futures_channel::mpsc::unbounded::<Json>();
         super::super::start(tx);
@@ -548,7 +551,7 @@ mod end_to_end {
         let rex_path = format!("rex={}", bin.join("rex").display());
         let (code, out, err) = rex(&["do", "demo_nested", &rex_path]);
         assert_eq!(code, 0, "{err}");
-        assert_eq!(serde_json::from_str::<Json>(&out).unwrap()["tasks"][0]["id"], "inner");
+        assert_eq!(serde_json::from_str::<Json>(&out).unwrap()["tasks"][0]["id"], "inner", "{out}");
         let (code, _, err) = rex(&["do", "demo_fail"]);
         assert_eq!((code, err.trim()), (1, "rex: no ClickUp key"));
         let (code, out, err) = rex(&[

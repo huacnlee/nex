@@ -708,7 +708,7 @@ mod tests {
             .exec()
             .unwrap();
         run_action(&lua, "a", &json!({ "session_id": 4, "block_id": 9 }), &json!({ "x": "y" })).unwrap();
-        let ok: bool = lua.load(r#"return seen[1] == "y" and seen[2] == 4 and seen[3] == 9 and rex.args == nil and rex.block_id == nil"#).eval().unwrap();
+        let ok: bool = lua.load(r#"return seen[1] == "y" and seen[2] == "4" and seen[3] == "9" and rex.args == nil and rex.block_id == nil"#).eval().unwrap();
         assert!(ok);
         // Outside an action there is no client to queue for.
         let ok: bool = lua.load(r#"return not pcall(rex.client.queue, "session.select", {})"#).eval().unwrap();
@@ -824,11 +824,12 @@ mod catalog_tests {
         ]);
         run_action(&lua, "go", &json!({ "session_id": 1, "block_id": 7 }), &json!({})).unwrap();
         let seen = h.join().unwrap();
-        assert_eq!(seen[0]["params"]["session_id"], 1, "session filled in");
-        assert_eq!(seen[1]["params"]["block_id"], 7);
+        // Ids reach Lua as text, as Rex gives them.
+        assert_eq!(seen[0]["params"]["session_id"], "1", "session filled in");
+        assert_eq!(seen[1]["params"]["block_id"], "7");
         assert_eq!(seen[1]["params"]["method"], "process");
-        assert_eq!(seen[4]["params"]["session_id"], 1);
-        assert_eq!(seen[5]["params"], json!({ "name": "session.select", "args": { "session_id": 5 } }));
+        assert_eq!(seen[4]["params"]["session_id"], "1");
+        assert_eq!(seen[5]["params"], json!({ "name": "session.select", "args": { "session_id": "5" } }));
     }
 
     /// `rex ls` and `rex window new` from a plugin are answered by Nex.
@@ -855,7 +856,7 @@ mod catalog_tests {
         assert_eq!(seen[1]["params"]["session_id"], 3);
         assert_eq!(seen[1]["params"]["window_label"], "Fix it");
         assert_eq!(seen[1]["params"]["layout"]["options"], json!({ "cwd": "/src", "command": ["sh", "-c", "claude --resume x"] }));
-        let ok: bool = lua.load(r#"return result[1] == "src" and result[2] == 11 and result[3] and result[4]:find("could not run rex:") ~= nil"#).eval().unwrap();
+        let ok: bool = lua.load(r#"return result[1] == "src" and result[2] == "11" and result[3] and result[4]:find("could not run rex:") ~= nil"#).eval().unwrap();
         assert!(ok);
     }
 

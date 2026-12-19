@@ -221,7 +221,7 @@ function rex_command(argv)
   if a[1] == "window" and a[2] == "new" then
     local o, command = parse(3)
     local w, err = host("new_window", { session_id = tonumber(o.session) or o.session, window_label = o.words[1], focus = true, layout = layout(o, command) })
-    if w then w.session_id = tonumber(o.session) or o.session end
+    if w then w.session_id = o.session end
     return out(w, err)
   end
   if a[1] == "new" then
