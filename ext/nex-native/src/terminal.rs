@@ -1432,7 +1432,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
 
     // Sizes: the cells the layout fits, asked of the server once they hold
     // for a moment (a drag of a split's edge lays out every frame).
-    let pending_size: Rc<Cell<Option<(u16, u16)>>> = Rc::new(Cell::new(None));
+    let pending_size: Rc<Cell<Option<(u16, u16, (u16, u16))>>> = Rc::new(Cell::new(None));
     let size_timer: Rc<Cell<Option<Spawned<()>>>> = Rc::new(Cell::new(None));
     // The cells a size fits, with the font and padding as they are now.
     let fit: Rc<dyn Fn(f32, f32)> = {
@@ -1453,18 +1453,22 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             }
             let cols = (((w - 2.0 * px_) / m.cell_w).floor() as i32).clamp(2, 1000) as u16;
             let rows = (((h - 2.0 * py_) / m.line_h).floor() as i32).clamp(1, 500) as u16;
+            // In the units mouse reports use, so programs map them to cells.
+            let cell = (keys::whole_cell(m.cell_w) as u16, keys::whole_cell(m.line_h) as u16);
             let first = pending_size.get().is_none() && term().requested.get() == (0, 0);
-            let same = pending_size.replace(Some((cols, rows))) == Some((cols, rows));
-            if same && term().requested.get() == (cols, rows) {
+            let before = pending_size.replace(Some((cols, rows, cell)));
+            if before == Some((cols, rows, cell)) && term().requested.get() == (cols, rows) && term().requested_cell.get() == cell {
                 return;
             }
-            v.cx.emit(NexTerminalEvent::Resize(cols as f64, rows as f64));
+            if before.map(|(c, r, _)| (c, r)) != Some((cols, rows)) || term().requested.get() != (cols, rows) {
+                v.cx.emit(NexTerminalEvent::Resize(cols as f64, rows as f64));
+            }
             let apply = {
                 let pending = pending_size.clone();
                 let term = term.clone();
                 move || {
-                    if let Some((c, r)) = pending.get() {
-                        store().request_size(&term(), c, r);
+                    if let Some((c, r, cell)) = pending.get() {
+                        store().request_size(&term(), c, r, cell);
                     }
                 }
             };
