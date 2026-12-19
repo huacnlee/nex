@@ -245,20 +245,33 @@ pub fn run_script(
     setup
         .call::<()>((
             to_lua(&lua, args).map_err(fail)?,
-            to_lua(&lua, block).map_err(fail)?,
+            to_lua(&lua, &nex_core::rexid::ids_as_text(json!({ "block_id": block }))["block_id"]).map_err(fail)?,
         ))
         .map_err(fail)?;
-    let events = subscribe();
+    // Only a script that listens (`rex.on`) gets events.
+    let events = std::cell::RefCell::new(None);
     lua.scope(|scope| {
         // A script's logs go to the `rex do` that runs it.
         let rex: mlua::Table = g.get("rex")?;
         g.set("__nex_alive", scope.create_function(|_, ()| Ok(alive()))?)?;
-        // Waits up to `secs` for events, running their handlers.
         let events = &events;
+        g.set(
+            "__nex_subscribe",
+            scope.create_function(move |_, ()| {
+                events.borrow_mut().get_or_insert_with(subscribe);
+                Ok(())
+            })?,
+        )?;
+        // Waits up to `secs` for events, running their handlers.
         g.set(
             "__nex_poll",
             scope.create_function(move |lua, secs: f64| {
                 let wait = std::time::Duration::from_secs_f64(secs.clamp(0.0, 1.0));
+                let events = events.borrow();
+                let Some(events) = events.as_ref() else {
+                    std::thread::sleep(wait);
+                    return Ok(());
+                };
                 if let Ok((name, ctx, data)) = events.recv_timeout(wait) {
                     deliver(lua, &name, &ctx, &data)?;
                     while let Ok((name, ctx, data)) = events.try_recv() {
@@ -384,8 +397,9 @@ mod tests {
     #[test]
     fn wait_times_out_and_on_is_accepted() {
         let (r, _) = script(
-            r#"rex.on("terminal.title_changed", function() end)
+            r#"local h = rex.on("terminal.title_changed", function() end)
                local ev, why = rex.wait("terminal.title_changed", 0.01)
+               h.cancel()
                return why"#,
             json!({}),
         );
@@ -399,7 +413,7 @@ mod tests {
             2
         );
         assert!(
-            handle(&json!({ "call": "session.select" }), &mut |_| {}, &|| true)
+            handle(&json!({ "call": "session.new_layer" }), &mut |_| {}, &|| true)
                 .unwrap_err()
                 .0
                 .contains("does not support")
@@ -529,7 +543,7 @@ mod end_to_end {
         assert_eq!(code, 0);
         assert_eq!(
             serde_json::from_str::<Json>(&out).unwrap(),
-            json!({ "tasks": [{ "id": "86abc", "block": 7 }] })
+            json!({ "tasks": [{ "id": "86abc", "block": "7" }] })
         );
         let rex_path = format!("rex={}", bin.join("rex").display());
         let (code, out, err) = rex(&["do", "demo_nested", &rex_path]);
@@ -554,18 +568,32 @@ mod end_to_end {
         ]);
         assert_eq!(code, 0);
         let out: Json = serde_json::from_str(&out).unwrap();
-        assert_eq!(out["window_id"], 5);
+        // Ids are text, as Rex prints them.
+        assert_eq!(out["window_id"], "5");
         assert_eq!(
             out["asked"]["layout"]["options"]["command"],
             json!(["codex", "hi"])
         );
+        // rex-tree's split, and an API call.
+        let (code, out, err) = rex(&[
+            "split", "-s", "7", "-b", "7", "--split", "left", "--focus=false", "--ratio", "25",
+            "--label", "files", "-c", "/tmp", "--json", "--", "rextree", "/tmp",
+        ]);
+        assert_eq!(code, 0, "{err}");
+        let out: Json = serde_json::from_str(&out).unwrap();
+        assert_eq!(out["block_ids"], json!(["6"]));
+        assert_eq!(out["asked"]["anchor_id"], "7");
+        assert_eq!(out["asked"]["side"], "before");
+        let (code, out, err) = rex(&["api", "call", "-s", "7", "session.describe_block", r#"{"block_id":"7"}"#]);
+        assert_eq!(code, 0, "{err}");
+        assert_eq!(serde_json::from_str::<Json>(&out).unwrap()["asked"]["block_id"], "7");
         let (code, out, _) = rex(&["config", "check"]);
         assert_eq!(code, 0);
         assert!(
             out.starts_with(&format!("path: {}", config.join("init.lua").display())),
             "{out}"
         );
-        let (code, _, err) = rex(&["capture"]);
+        let (code, _, err) = rex(&["layer", "new"]);
         assert_eq!(code, 2, "{err}");
         let _ = std::fs::remove_dir_all(&root);
     }

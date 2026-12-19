@@ -19,6 +19,7 @@
 //! rex send [-s S] -b BLOCK <TEXT …>
 //! ```
 
+use nex_core::rexid::ids_as_text;
 use serde_json::{Map, Value as Json, json};
 use std::io::{BufRead, BufReader, Write};
 
@@ -55,10 +56,8 @@ pub struct Ask {
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Print {
-    /// The value as JSON, nothing for null.
-    Json,
-    /// The value as JSON with ids as text, as Rex's API answers
-    /// (`"block_id": "7"`): programs written for Rex read them so.
+    /// The value as JSON (nothing for null) with ids as text, as Rex
+    /// answers (`"block_id": "7"`): programs written for Rex read them so.
     Api,
     /// The value as it is, for text (`rex capture`).
     Text,
@@ -74,14 +73,7 @@ fn run(args: Vec<String>) -> Result<(), Fail> {
     let answer = send(&ask.request)?;
     match ask.print {
         Print::Nothing => {}
-        Print::Json => {
-            if !answer.is_null() {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&answer).unwrap_or_default()
-                );
-            }
-        }
+        Print::Api if answer.is_null() => {}
         Print::Api => {
             println!(
                 "{}",
@@ -115,6 +107,11 @@ fn run(args: Vec<String>) -> Result<(), Fail> {
 pub fn kv_args(items: &[String]) -> Result<Map<String, Json>, Fail> {
     let mut out = Map::new();
     for item in items {
+        // `--all`: a flag, as Rex's scripts read it (`rex.args.all`).
+        if let Some(flag) = item.strip_prefix("--").filter(|f| !f.is_empty() && !f.contains('=')) {
+            out.insert(flag.to_owned(), Json::Bool(true));
+            continue;
+        }
         let Some((k, v)) = item.split_once('=') else {
             return usage(&format!("expected key=value, got {item}"));
         };
@@ -129,33 +126,6 @@ pub fn kv_args(items: &[String]) -> Result<Map<String, Json>, Fail> {
         out.insert(k.to_owned(), value);
     }
     Ok(out)
-}
-
-/// Rex's ids are text: numbers under `*_id` / `*_ids` keys become text.
-pub fn ids_as_text(v: Json) -> Json {
-    fn text(v: Json) -> Json {
-        match v {
-            Json::Number(n) => Json::String(n.to_string()),
-            Json::Array(a) => Json::Array(a.into_iter().map(text).collect()),
-            v => v,
-        }
-    }
-    match v {
-        Json::Object(m) => Json::Object(
-            m.into_iter()
-                .map(|(k, v)| {
-                    let v = if k.ends_with("_id") || k.ends_with("_ids") {
-                        text(v)
-                    } else {
-                        ids_as_text(v)
-                    };
-                    (k, v)
-                })
-                .collect(),
-        ),
-        Json::Array(a) => Json::Array(a.into_iter().map(ids_as_text).collect()),
-        v => v,
-    }
 }
 
 /// The value after `-x`, `--x VALUE` or `--x=VALUE`, from `more[*j]`;
@@ -205,7 +175,7 @@ pub fn parse(
         } else if a == "-V" || a == "--version" {
             return Ok(Ask {
                 request: json!({ "version": true }),
-                print: Print::Json,
+                print: Print::Api,
             });
         } else {
             rest.extend(args[i..].iter().cloned());
@@ -225,7 +195,7 @@ pub fn parse(
                 .collect();
             Ok(Ask {
                 request: json!({ "script": code, "chunk": "=(rex do -e)", "args": kv_args(&more)?, "block_id": block_json(block) }),
-                print: Print::Json,
+                print: Print::Api,
             })
         }
         ["do", target, more @ ..] => {
@@ -240,7 +210,7 @@ pub fn parse(
                 let code = read(target).ok_or_else(|| (format!("could not read {target}"), 1))?;
                 return Ok(Ask {
                     request: json!({ "script": code, "chunk": format!("@{target}"), "args": args, "block_id": block_json(block) }),
-                    print: Print::Json,
+                    print: Print::Api,
                 });
             }
             if let Some(method) = target
@@ -251,12 +221,12 @@ pub fn parse(
                 // `rex do session.select …`: a server method, as `rex.call`.
                 return Ok(Ask {
                     request: json!({ "call": method, "params": args }),
-                    print: Print::Json,
+                    print: Print::Api,
                 });
             }
             Ok(Ask {
                 request: json!({ "do": target, "args": args, "ctx": { "block_id": block_json(block), "origin": "rex do" } }),
-                print: Print::Json,
+                print: Print::Api,
             })
         }
         ["window", "new", more @ ..] => window_new(more, block),
@@ -692,7 +662,9 @@ mod tests {
         let e = p("layer new", None).unwrap_err();
         assert_eq!(e.1, 2);
         assert!(e.0.contains("does not support `layer"), "{e:?}");
+        assert_eq!(p("do x", None).unwrap().print, Print::Api);
         assert_eq!(p("do clickup_list oops", None).unwrap_err().1, 2);
+        assert_eq!(p("do s.lua --all", None).unwrap().request["args"], json!({ "all": true }));
     }
 
     #[test]

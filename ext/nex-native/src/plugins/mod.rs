@@ -148,8 +148,8 @@ pub fn event(name: String, ctx: Json, data: Json) {
     }
 }
 
-/// Events from now on, for a script; it stops getting them once the
-/// receiver is dropped.
+/// Events from now on, for a script that listens (`rex.on`); it stops
+/// getting them once the receiver is dropped.
 fn subscribe() -> mpsc::Receiver<(String, Json, Json)> {
     let (tx, rx) = mpsc::channel();
     SUBSCRIBERS.lock().unwrap().push(tx);
@@ -159,8 +159,9 @@ fn subscribe() -> mpsc::Receiver<(String, Json, Json)> {
 /// Calls the Lua's `rex.on` handlers for an event. A handler's failure is
 /// logged; what comes back is a script's `rex.stop`.
 fn deliver(lua: &Lua, name: &str, ctx: &Json, data: &Json) -> mlua::Result<()> {
+    use nex_core::rexid::ids_as_text;
     let f: Function = lua.globals().get("__nex_event")?;
-    f.call::<()>((name, to_lua(lua, ctx)?, to_lua(lua, data)?))
+    f.call::<()>((name, to_lua(lua, &ids_as_text(ctx.clone()))?, to_lua(lua, &ids_as_text(data.clone()))?))
 }
 
 /// `rex do` requests that arrive while the plugin thread is in `rex.exec`.
@@ -264,7 +265,8 @@ fn run_action(lua: &Lua, name: &str, ctx: &Json, args: &Json) -> mlua::Result<()
 /// Runs an action and gives back what it returned.
 fn call_action(lua: &Lua, name: &str, ctx: &Json, args: &Json) -> mlua::Result<Value> {
     let run: Function = lua.globals().get("__nex_run")?;
-    run.call::<Value>((name, to_lua(lua, ctx)?, to_lua(lua, args)?))
+    let ctx = nex_core::rexid::ids_as_text(ctx.clone());
+    run.call::<Value>((name, to_lua(lua, &ctx)?, to_lua(lua, args)?))
 }
 
 /// Sets up `rex`, runs init.lua, loads the plugins Nex manages and reports
@@ -402,7 +404,7 @@ fn install(lua: &Lua, dir: &std::path::Path) -> mlua::Result<()> {
         "host",
         lua.create_function(|lua, (kind, params): (String, Value)| {
             let params = from_lua(lua, params)?;
-            let answer = host_call(&kind, params);
+            let answer = nex_core::rexid::ids_as_text(host_call(&kind, params));
             to_lua(lua, &answer)
         })?,
     )?;

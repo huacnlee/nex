@@ -244,6 +244,7 @@ function rex.on(event, fn)
   if type(event) ~= "string" or type(fn) ~= "function" then
     error("rex.on needs an event name and a function", 2)
   end
+  if __nex_subscribe then __nex_subscribe() end
   local h = { fn = fn }
   handlers[event] = handlers[event] or {}
   table.insert(handlers[event], h)
@@ -320,7 +321,9 @@ function __nex_script(args, block_id)
     local h = rex.on(event, function(ctx, ev)
       if got then return end
       for k, v in pairs(filter or {}) do
-        if ev[k] ~= v and ctx[k] ~= v then return end
+        -- Ids are text; a filter may give them as numbers.
+        local want = tostring(v)
+        if tostring(ev[k]) ~= want and tostring(ctx[k]) ~= want then return end
       end
       got = ev
     end)
