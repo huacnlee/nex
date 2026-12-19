@@ -323,7 +323,19 @@ function PaneCard(props: {
         onFocusChange={(e) => {
           if (e.focused) terminalFocused.set(props.id);
           else if (terminalFocused() === props.id) terminalFocused.set(null);
-          if (e.focused && !focused()) A.focusPane(props.id);
+          // The keyboard arrived here, but the tab's focused pane is
+          // another: a late focus event from an earlier `focus()`, or a
+          // restore after an overlay. The server's focused pane is the
+          // truth (a press moves it), so the keyboard goes back there.
+          // Moving the server's focus from here instead made a float and
+          // the tiled pane under it trade the keyboard back and forth
+          // without end (#113).
+          if (e.focused && !focused()) {
+            setTimeout(() => {
+              const p = focusedPaneId();
+              if (p != null && p !== props.id && overlay() == null && find() == null) terminalRef(p)?.focus();
+            }, 0);
+          }
         }}
         onContextMenu={async () => terminalMenu(props.id, !!(await ref?.hasSelection()))}
         onSelectionChange={(e) => selectedPanes.update((m) => ({ ...m, [props.id]: e.selected }))}
