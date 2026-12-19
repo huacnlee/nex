@@ -274,6 +274,11 @@ function PaneCard(props: {
         ref={(r) => {
           ref = r;
           registerTerminal(props.id, r);
+          // A pane focused before its terminal was made (a float just
+          // opened, a pane just floated): the area's focus effect found no
+          // terminal (or the one it left), so take the keyboard now.
+          const free = () => focused() && overlay() == null && find() == null;
+          if (r && untracked(free)) setTimeout(() => untracked(free) && r.focus(), 0);
         }}
         class="flex-1"
         pane={props.id}
