@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Settings' Plugins, Remote Hosts and Developer icons are drawn like the others, each in its own colour with its own detail: a puzzle piece lit pink to blue on graphite, a globe on magenta with a green connected light, and a hammer on amber. `docs/DESIGN.md` now says how a Settings icon is made, so new ones keep to it.
 - Program status reports use Rex's Program Status Protocol (OSC 7501): a program's root and child records (for example sub-agents and background commands) set the pane's activity, its latest brief shows in the Activity popover, and programs that ask whether the terminal supports the protocol get a reply.
 
 - Green Graphite is the app's icon unless you chose another: the green screen in a graphite case.
