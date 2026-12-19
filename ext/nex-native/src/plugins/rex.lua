@@ -97,7 +97,9 @@ end
 local rex_command
 local function run(argv, opts)
   if rex_command and type(argv) == "table" and type(argv[1]) == "string" and (argv[1] == "rex" or argv[1]:match("[/\\]rex$")) then
-    return rex_command(argv)
+    local answered, instead = rex_command(argv)
+    if answered then return answered end
+    argv = instead
   end
   return exec(argv, opts)
 end
@@ -176,8 +178,9 @@ function rex.server(label) error("there is no server named " .. tostring(label),
 local STOP = setmetatable({}, { __tostring = function() return "rex.stop works only in an action" end })
 function rex.stop(code) error(STOP, 0) end
 
--- `rex …` run by rex.exec: Nex answers the commands plugins use itself, so
--- they never reach a Rex installed beside it. The rest say what is missing.
+-- `rex …` run by rex.exec: Nex answers `ls`, `new`, `window new` and
+-- `version` itself (as Rex's CLI prints them); for the rest it gives the
+-- argv to run instead.
 function rex_command(argv)
   -- Global flags first (`--autostart=false`, `--autostart false`).
   local a, i = {}, 2
@@ -219,11 +222,91 @@ function rex_command(argv)
     local o, command = parse(2)
     return out(host("session_create", { label = o.words[1], initial_windows = { { window_label = o.window, layout = layout(o, command) } } }))
   end
-  return out(nil, "Nex does not support rex " .. table.concat(a, " ") .. " yet")
+  -- The rest go to Nex's `rex` command, first on the PATH of what plugins
+  -- run, even when the plugin named a Rex installed beside Nex.
+  local rest = { "rex" }
+  for k = 2, #argv do rest[#rest + 1] = argv[k] end
+  return nil, rest
+end
+
+-- rex.invoke runs an action here, or (in a script, which has none of
+-- init.lua's) the app's.
+function rex.invoke(name, args)
+  local a = actions[name]
+  if a then
+    local ok, r = pcall(a.spec.run, { session_id = rex.session_id, block_id = rex.block_id, origin = "invoke" }, args or {})
+    if ok then return r end
+    return nil, tostring(r)
+  end
+  if current.running or not rex.args then return nil, "There is no action named " .. tostring(name) end
+  local r = N.invoke(tostring(name), { session_id = rex.session_id, block_id = rex.block_id, origin = "invoke" }, args or {})
+  if r.error ~= nil then return nil, r.error end
+  return r.value
+end
+
+-- Scripts run with `rex do`: rex.args is set for them, and only they have
+-- timers, sleep and stop, as in Rex.
+local timers = {}
+
+local function timer(seconds, fn, every)
+  if type(seconds) ~= "number" or type(fn) ~= "function" then
+    error("needs a number of seconds and a function", 3)
+  end
+  local t = { at = N.now() + seconds, fn = fn, every = every and math.max(seconds, 0.01) or nil }
+  timers[#timers + 1] = t
+  return { cancel = function() t.dead = true end }
+end
+
+function __nex_script(args, block_id)
+  rex.args = args or {}
+  rex.block_id = block_id
+  rex.after = function(seconds, fn) return timer(seconds, fn, false) end
+  rex.every = function(seconds, fn) return timer(seconds, fn, true) end
+  rex.sleep = function(seconds) N.sleep(tonumber(seconds) or 0) end
+  rex.stop = function(code)
+    __nex_stopped = math.floor(tonumber(code) or 0)
+    error("__nex_stop__", 0)
+  end
+  local warned = {}
+  rex.on = function(event, fn)
+    if type(fn) ~= "function" then error("rex.on needs an event name and a function", 2) end
+    if not warned[event] then
+      warned[event] = true
+      N.log("warn", "Nex does not send " .. tostring(event) .. " events yet; this handler will not run")
+    end
+  end
+  rex.wait = function(event, filter, timeout)
+    if type(filter) == "number" then timeout = filter end
+    if type(timeout) ~= "number" then
+      return nil, "Nex does not send " .. tostring(event) .. " events yet"
+    end
+    N.sleep(timeout)
+    return nil, "timeout"
+  end
+end
+
+-- After the script's body: runs its timers, soonest first, until none is left.
+function __nex_loop()
+  while true do
+    local soonest
+    for i = #timers, 1, -1 do
+      local t = timers[i]
+      if t.dead then
+        table.remove(timers, i)
+      elseif not soonest or t.at < soonest.at then
+        soonest = t
+      end
+    end
+    if not soonest or (__nex_alive and not __nex_alive()) then return end
+    local wait = soonest.at - N.now()
+    if wait > 0 then N.sleep(wait) end
+    if soonest.every then soonest.at = soonest.at + soonest.every else soonest.dead = true end
+    soonest.fn()
+  end
 end
 
 -- Runs an action as Rex does: rex.args and the IDs are the run's, and what
--- it queued for the app is returned with its result.
+-- it queued is done once it returns.
 function __nex_run(name, ctx, args)
   local a = actions[name]
   if not a then error("There is no action named " .. tostring(name), 0) end
