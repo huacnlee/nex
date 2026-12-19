@@ -439,7 +439,7 @@ pub enum ClientMsg {
     /// 10/11/4 answers): `None` returns to the server's.
     Ping { nonce: u64 },
     /// [`ClientMsg::Resize`], with the size of a cell as this client draws
-    /// it, in the pixels it reports the mouse in (protocol 7).
+    /// it, in device pixels, as it reports the mouse (protocol 7).
     ResizeWithCell { pane: PaneId, cols: u16, rows: u16, cell_width: u16, cell_height: u16 },
 }
 

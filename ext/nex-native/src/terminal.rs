@@ -518,11 +518,13 @@ impl View_ {
         (col, row)
     }
 
+    /// In device pixels, the unit the cell size is given to programs in.
     fn geometry(&self) -> MouseGeometry {
         let m = self.metrics.get_untracked();
         let (px_, py_) = self.pad.get_untracked();
         let (w, h) = self.size.get();
-        MouseGeometry { width: w, height: h, cell_w: m.cell_w, cell_h: m.line_h, pad_x: px_, pad_y: py_ }
+        let r = pixel_ratio();
+        MouseGeometry { width: w * r, height: h * r, cell_w: m.cell_w * r, cell_h: m.line_h * r, pad_x: px_ * r, pad_y: py_ * r }
     }
 
     /// The surface the selection gesture measures drags against.
@@ -560,8 +562,8 @@ impl View_ {
                 action,
                 button,
                 mods_of(mods),
-                pos.x.0,
-                pos.y.0,
+                pos.x.0 * pixel_ratio(),
+                pos.y.0 * pixel_ratio(),
             )
         };
         if let Some(b) = bytes {
@@ -1453,8 +1455,9 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             }
             let cols = (((w - 2.0 * px_) / m.cell_w).floor() as i32).clamp(2, 1000) as u16;
             let rows = (((h - 2.0 * py_) / m.line_h).floor() as i32).clamp(1, 500) as u16;
-            // In the units mouse reports use, so programs map them to cells.
-            let cell = (keys::whole_cell(m.cell_w) as u16, keys::whole_cell(m.line_h) as u16);
+            // In device pixels, as mouse reports are, so programs map them to cells.
+            let r = pixel_ratio();
+            let cell = (keys::whole_cell(m.cell_w * r) as u16, keys::whole_cell(m.line_h * r) as u16);
             let first = pending_size.get().is_none() && term().requested.get() == (0, 0);
             let before = pending_size.replace(Some((cols, rows, cell)));
             if before == Some((cols, rows, cell)) && term().requested.get() == (cols, rows) && term().requested_cell.get() == cell {
@@ -1494,12 +1497,14 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         }
     };
     // A new font size, family or padding fits a different number of cells in
-    // the same bounds, and lays nothing out again: ask for them here.
+    // the same bounds, and lays nothing out again: ask for them here. So does
+    // a screen with another pixel ratio, for the cell size in pixels.
     {
         let v = v.clone();
         effect(move || {
             v.metrics.with(|_| ());
             v.pad.get();
+            pixel_ratio();
             let (w, h) = v.size.get();
             if w > 0.0 && h > 0.0 {
                 untracked(|| fit(w, h));
