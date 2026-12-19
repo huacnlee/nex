@@ -71,6 +71,10 @@ function terminalMenu(pane: number, hasSelection: boolean, at?: { x: number; y: 
   );
 }
 
+/** The pane a press (or a file drop) just went to: its terminal took the
+ * keyboard before the server moved the focus there, so it keeps it. */
+let pressedPane: number | null = null;
+
 function PaneCard(props: {
   id: number;
   tab: TabInfo;
@@ -317,6 +321,7 @@ function PaneCard(props: {
         onHover={(e: { hovered: boolean }) => overTerminal.set(e.hovered)}
         accessibilityLabel={`Terminal: ${paneTitle(info())}`}
         onPress={() => {
+          pressedPane = props.id;
           if (!focused()) A.focusPane(props.id);
           if (overlay()) overlay.set(null);
         }}
@@ -333,7 +338,8 @@ function PaneCard(props: {
           if (e.focused && !focused()) {
             setTimeout(() => {
               const p = focusedPaneId();
-              if (p != null && p !== props.id && overlay() == null && find() == null) terminalRef(p)?.focus();
+              if (p == null || p === props.id || pressedPane === props.id) return;
+              if (overlay() == null && find() == null) terminalRef(p)?.focus();
             }, 0);
           }
         }}
@@ -344,7 +350,13 @@ function PaneCard(props: {
         }}
         openLinks={settings().linkHandling !== "neverOpen"}
         onOpenLink={(e) => openLink(e.url)}
-        onFileDrag={(e: { over: boolean }) => filesOver.set(e.over)}
+        onFileDrag={(e: { over: boolean }) => {
+          filesOver.set(e.over);
+          if (e.over) {
+            pressedPane = props.id;
+            if (!focused()) A.focusPane(props.id);
+          }
+        }}
         onSearchResults={(e) => find.update((f) => (f && f.pane === props.id ? { ...f, count: e.count, current: e.current } : f))}
       />
       {/* Where files dragged in will go. */}
@@ -512,6 +524,9 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
   // and nothing else (an overlay, Settings) has it.
   effect(() => {
     const p = focusedPaneId();
+    // The server has answered (or moved the focus itself): a press waits
+    // no longer.
+    pressedPane = null;
     const busy = overlay() != null || find() != null;
     if (p == null || busy) return;
     untracked(() => {
