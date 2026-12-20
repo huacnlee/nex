@@ -274,11 +274,15 @@ fn program_status_reports_set_activity_and_brief() {
     h.shutdown();
 }
 
+#[cfg(unix)]
 #[test]
 fn floating_panes_open_focus_hide_and_close() {
     let h = server();
     let (a, rx) = connect(&h);
-    let id = a.request(Request::CreateSession { name: None, cwd: None, command: None });
+    // A program that outlives the test, so no pane goes away by itself (the
+    // default shell can exit early on CI and the last close then misses).
+    let long = || Some(vec!["/bin/sh".to_owned(), "-c".to_owned(), "sleep 120".to_owned()]);
+    let id = a.request(Request::CreateSession { name: None, cwd: None, command: long() });
     let Reply::Session(sid, tid, tiled) = reply(&rx, id) else { panic!() };
     let tab_of = |rx: &Receiver<ServerMsg>, what: &str, f: &dyn Fn(&TabInfo) -> bool| -> TabInfo {
         wait_for(rx, what, |m| match m {
@@ -288,7 +292,7 @@ fn floating_panes_open_focus_hide_and_close() {
     };
 
     // A new float opens above the tab, clamped inside it, and takes focus.
-    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.5, 0.5, 0.8, 0.8], cwd: None, command: None });
+    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.5, 0.5, 0.8, 0.8], cwd: None, command: long() });
     let Reply::Pane(float) = reply(&rx, id) else { panic!() };
     let tab = tab_of(&rx, "float opened", &|t| t.floats.len() == 1);
     assert_eq!(tab.focused, float);
@@ -333,7 +337,7 @@ fn floating_panes_open_focus_hide_and_close() {
     assert_eq!(tab.focused, right);
 
     // Closing the last tiled pane: the float takes the tab.
-    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: None });
+    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: long() });
     let Reply::Pane(top) = reply(&rx, id) else { panic!() };
     let id = a.request(Request::ClosePane { pane: right });
     assert_eq!(reply(&rx, id), Reply::Ok);
@@ -344,7 +348,7 @@ fn floating_panes_open_focus_hide_and_close() {
     assert_eq!(tab.focused, top);
 
     // Closing the tab stops its floating panes too.
-    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: None });
+    let id = a.request(Request::NewFloat { tab: tid, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: long() });
     let Reply::Pane(float) = reply(&rx, id) else { panic!() };
     let id = a.request(Request::CloseTab { tab: tid });
     assert_eq!(reply(&rx, id), Reply::Ok);
