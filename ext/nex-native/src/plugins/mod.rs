@@ -22,34 +22,18 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use futures_channel::mpsc::UnboundedSender;
-use mlua::{
-    DeserializeOptions, Function, Lua, LuaOptions, LuaSerdeExt, SerializeOptions, StdLib, Table,
-    Value,
-};
+use mlua::{DeserializeOptions, Function, Lua, LuaOptions, LuaSerdeExt, SerializeOptions, StdLib, Table, Value};
 use serde_json::{Value as Json, json};
 
 const PRELUDE: &str = include_str!("rex.lua");
 
 /// Messages to the plugin thread.
 enum Msg {
-    Run {
-        name: String,
-        ctx: Json,
-        args: Json,
-    },
+    Run { name: String, ctx: Json, args: Json },
     /// `rex do <action>`: runs it and answers with what it returned.
-    Do {
-        name: String,
-        ctx: Json,
-        args: Json,
-        reply: mpsc::Sender<Result<Json, String>>,
-    },
+    Do { name: String, ctx: Json, args: Json, reply: mpsc::Sender<Result<Json, String>> },
     /// A Rex event (`terminal.title_changed`, …) for `rex.on` handlers.
-    Event {
-        name: String,
-        ctx: Json,
-        data: Json,
-    },
+    Event { name: String, ctx: Json, data: Json },
     Reload,
 }
 
@@ -67,12 +51,7 @@ fn pending() -> &'static Mutex<HashMap<u64, mpsc::Sender<Json>>> {
 }
 
 fn emit(event: Json) {
-    if let Some(tx) = EVENTS
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap()
-        .as_ref()
-    {
+    if let Some(tx) = EVENTS.get_or_init(Default::default).lock().unwrap().as_ref() {
         let _ = tx.unbounded_send(event);
     }
 }
@@ -91,10 +70,7 @@ pub fn config_dir() -> PathBuf {
             return PathBuf::from(d).join("nex");
         }
     }
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     home.join(".config").join("nex")
 }
 
@@ -119,12 +95,7 @@ pub fn start(events: UnboundedSender<Json>) {
 }
 
 fn send(msg: Msg) {
-    if let Some(rt) = RUNTIME
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap()
-        .as_ref()
-    {
+    if let Some(rt) = RUNTIME.get_or_init(Default::default).lock().unwrap().as_ref() {
         let _ = rt.tx.send(msg);
     }
 }
@@ -152,24 +123,13 @@ pub fn invoke(name: String, ctx: Json, args: Json) -> Result<Json, String> {
     {
         let mut nested = NESTED.lock().unwrap();
         if nested.depth > 0 {
-            nested.queue.push(Msg::Do {
-                name,
-                ctx,
-                args,
-                reply,
-            });
+            nested.queue.push(Msg::Do { name, ctx, args, reply });
         } else {
             drop(nested);
-            send(Msg::Do {
-                name,
-                ctx,
-                args,
-                reply,
-            });
+            send(Msg::Do { name, ctx, args, reply });
         }
     }
-    rx.recv()
-        .unwrap_or_else(|_| Err("Nex's plugins are not running".into()))
+    rx.recv().unwrap_or_else(|_| Err("Nex's plugins are not running".into()))
 }
 
 /// Scripts (`rex do`) waiting for events, each with its own Lua.
@@ -201,11 +161,7 @@ fn subscribe() -> mpsc::Receiver<(String, Json, Json)> {
 fn deliver(lua: &Lua, name: &str, ctx: &Json, data: &Json) -> mlua::Result<()> {
     use nex_core::rexid::ids_as_text;
     let f: Function = lua.globals().get("__nex_event")?;
-    f.call::<()>((
-        name,
-        to_lua(lua, &ids_as_text(ctx.clone()))?,
-        to_lua(lua, &ids_as_text(data.clone()))?,
-    ))
+    f.call::<()>((name, to_lua(lua, &ids_as_text(ctx.clone()))?, to_lua(lua, &ids_as_text(data.clone()))?))
 }
 
 /// `rex do` requests that arrive while the plugin thread is in `rex.exec`.
@@ -215,10 +171,7 @@ struct Nested {
     queue: Vec<Msg>,
 }
 
-static NESTED: Mutex<Nested> = Mutex::new(Nested {
-    depth: 0,
-    queue: Vec::new(),
-});
+static NESTED: Mutex<Nested> = Mutex::new(Nested { depth: 0, queue: Vec::new() });
 
 fn is_plugin_thread() -> bool {
     std::thread::current().name() == Some("nex-plugins")
@@ -228,22 +181,14 @@ fn is_plugin_thread() -> bool {
 fn serve_nested(lua: &Lua) {
     let queue = std::mem::take(&mut NESTED.lock().unwrap().queue);
     for msg in queue {
-        if let Msg::Do {
-            name,
-            ctx,
-            args,
-            reply,
-        } = msg
-        {
+        if let Msg::Do { name, ctx, args, reply } = msg {
             let _ = reply.send(do_action(lua, &name, &ctx, &args));
         }
     }
 }
 
 fn do_action(lua: &Lua, name: &str, ctx: &Json, args: &Json) -> Result<Json, String> {
-    call_action(lua, name, ctx, args)
-        .and_then(|v| from_lua(lua, v))
-        .map_err(|e| message(&e))
+    call_action(lua, name, ctx, args).and_then(|v| from_lua(lua, v)).map_err(|e| message(&e))
 }
 
 /// The app's answer to host call `id`: `{ value }` or `{ error }`.
@@ -273,12 +218,7 @@ fn thread_main(rx: mpsc::Receiver<Msg>) {
                         emit(json!({ "type": "error", "action": name, "message": message(&e) }));
                     }
                 }
-                Ok(Msg::Do {
-                    name,
-                    ctx,
-                    args,
-                    reply,
-                }) => {
+                Ok(Msg::Do { name, ctx, args, reply }) => {
                     let _ = reply.send(do_action(&lua, &name, &ctx, &args));
                 }
                 Ok(Msg::Event { name, ctx, data }) => {
@@ -297,23 +237,17 @@ fn message(e: &mlua::Error) -> String {
     match e {
         mlua::Error::CallbackError { cause, .. } => message(cause),
         // What the person reads: the message, not Lua's stack traceback.
-        mlua::Error::RuntimeError(m) => {
-            m.split("\nstack traceback:").next().unwrap_or(m).to_owned()
-        }
+        mlua::Error::RuntimeError(m) => m.split("\nstack traceback:").next().unwrap_or(m).to_owned(),
         e => e.to_string(),
     }
 }
 
 fn ser() -> SerializeOptions {
-    SerializeOptions::new()
-        .serialize_none_to_null(false)
-        .serialize_unit_to_null(false)
+    SerializeOptions::new().serialize_none_to_null(false).serialize_unit_to_null(false)
 }
 
 fn de() -> DeserializeOptions {
-    DeserializeOptions::new()
-        .deny_unsupported_types(false)
-        .deny_recursive_tables(false)
+    DeserializeOptions::new().deny_unsupported_types(false).deny_recursive_tables(false)
 }
 
 fn to_lua(lua: &Lua, v: &Json) -> mlua::Result<Value> {
@@ -356,11 +290,7 @@ fn load_from(lua: &Lua, dir: &std::path::Path) -> Json {
     } else if init.is_file() {
         let loaded = std::fs::read_to_string(&init)
             .map_err(mlua::Error::external)
-            .and_then(|code| {
-                lua.load(code)
-                    .set_name(format!("@{}", init.display()))
-                    .exec()
-            });
+            .and_then(|code| lua.load(code).set_name(format!("@{}", init.display())).exec());
         if let Err(e) = loaded {
             errors.push(message(&e));
         }
@@ -375,9 +305,7 @@ fn load_from(lua: &Lua, dir: &std::path::Path) -> Json {
             let entry = manifest.get(&id).cloned().unwrap_or_default();
             // init.lua's own options win: loading it twice would undo them.
             let by_init = is_loaded(lua, &id);
-            let error = (entry.enabled && !by_init)
-                .then(|| set_up(lua, &id, &entry.options).err().map(|e| message(&e)))
-                .flatten();
+            let error = (entry.enabled && !by_init).then(|| set_up(lua, &id, &entry.options).err().map(|e| message(&e))).flatten();
             json!({
                 "id": id,
                 "enabled": entry.enabled || by_init,
@@ -407,21 +335,13 @@ fn load_from(lua: &Lua, dir: &std::path::Path) -> Json {
 }
 
 fn is_loaded(lua: &Lua, id: &str) -> bool {
-    let loaded = || {
-        lua.globals()
-            .get::<Table>("package")?
-            .get::<Table>("loaded")?
-            .get::<Value>(format!("plugins.{id}"))
-    };
+    let loaded = || lua.globals().get::<Table>("package")?.get::<Table>("loaded")?.get::<Value>(format!("plugins.{id}"));
     loaded().is_ok_and(|v: Value| !v.is_nil())
 }
 
 /// `require("plugins.<id>").setup(options)`.
 fn set_up(lua: &Lua, id: &str, options: &serde_json::Map<String, Json>) -> mlua::Result<()> {
-    let module: Value = lua
-        .globals()
-        .get::<Function>("require")?
-        .call(format!("plugins.{id}"))?;
+    let module: Value = lua.globals().get::<Function>("require")?.call(format!("plugins.{id}"))?;
     if let Value::Table(t) = module {
         if let Some(setup) = t.get::<Option<Function>>("setup")? {
             setup.call::<()>(to_lua(lua, &Json::Object(options.clone()))?)?;
@@ -570,14 +490,7 @@ fn host_call(kind: &str, params: Json) -> Json {
 
 fn command(argv: &Json, opts: &Json) -> Result<Command, String> {
     let args: Vec<String> = match argv {
-        Json::Array(a) => a
-            .iter()
-            .map(|v| {
-                v.as_str()
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| v.to_string())
-            })
-            .collect(),
+        Json::Array(a) => a.iter().map(|v| v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string())).collect(),
         Json::String(s) if cfg!(windows) => vec!["cmd".into(), "/C".into(), s.clone()],
         Json::String(s) => vec!["/bin/sh".into(), "-c".into(), s.clone()],
         _ => return Err("rex.exec needs a list such as { \"git\", \"status\" }".into()),
@@ -616,13 +529,9 @@ fn command(argv: &Json, opts: &Json) -> Result<Command, String> {
 /// no input, its output dropped, reaped on a thread of its own.
 pub fn spawn(argv: &Json, opts: &Json) -> Result<(), String> {
     let mut cmd = command(argv, opts)?;
-    cmd.stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     let program = cmd.get_program().to_string_lossy().into_owned();
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("could not run {program}: {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| format!("could not run {program}: {e}"))?;
     std::thread::spawn(move || child.wait());
     Ok(())
 }
@@ -637,18 +546,10 @@ pub fn exec(argv: &Json, opts: &Json) -> Result<Json, String> {
 /// [`exec`], calling `poll` while it waits.
 fn exec_polling(argv: &Json, opts: &Json, poll: &mut dyn FnMut()) -> Result<Json, String> {
     let mut cmd = command(argv, opts)?;
-    cmd.stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let program = cmd.get_program().to_string_lossy().into_owned();
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("could not run {program}: {e}"))?;
-    let input = opts
-        .get("stdin")
-        .and_then(Json::as_str)
-        .unwrap_or("")
-        .to_owned();
+    let mut child = cmd.spawn().map_err(|e| format!("could not run {program}: {e}"))?;
+    let input = opts.get("stdin").and_then(Json::as_str).unwrap_or("").to_owned();
     let mut stdin = child.stdin.take();
     let feeder = std::thread::spawn(move || {
         if let Some(s) = stdin.as_mut() {
@@ -667,10 +568,7 @@ fn exec_polling(argv: &Json, opts: &Json, poll: &mut dyn FnMut()) -> Result<Json
         let _ = err.read_to_end(&mut s);
         s
     });
-    let timeout = opts
-        .get("timeout")
-        .and_then(Json::as_f64)
-        .map(Duration::from_secs_f64);
+    let timeout = opts.get("timeout").and_then(Json::as_f64).map(Duration::from_secs_f64);
     let started = Instant::now();
     let mut timed_out = false;
     let status = loop {
@@ -713,22 +611,13 @@ mod tests {
             std::fs::create_dir_all(dir.join("plugins").join(id)).unwrap();
             std::fs::write(dir.join("plugins").join(id).join("init.lua"), code).unwrap();
         };
-        let greet = |id: &str| {
-            format!(
-                r#"return {{ setup = function(o) rex.action{{ name = "{id}", title = "Hi " .. (o.who or "?"), run = function() end }} end }}"#
-            )
-        };
+        let greet = |id: &str| format!(r#"return {{ setup = function(o) rex.action{{ name = "{id}", title = "Hi " .. (o.who or "?"), run = function() end }} end }}"#);
         for id in ["on", "off", "mine"] {
             plugin(id, &greet(id));
         }
         plugin("broken", r#"error("no luck", 0)"#);
-        std::fs::write(
-            dir.join("init.lua"),
-            r#"require("plugins.mine").setup{ who = "init" }"#,
-        )
-        .unwrap();
-        let options: serde_json::Map<String, Json> =
-            serde_json::from_str(r#"{"who":"Nex"}"#).unwrap();
+        std::fs::write(dir.join("init.lua"), r#"require("plugins.mine").setup{ who = "init" }"#).unwrap();
+        let options: serde_json::Map<String, Json> = serde_json::from_str(r#"{"who":"Nex"}"#).unwrap();
         for id in ["on", "mine", "broken"] {
             manage::set_options(&dir, id, options.clone()).unwrap();
             manage::set_enabled(&dir, id, true).unwrap();
@@ -736,23 +625,10 @@ mod tests {
 
         let s = load_from(&new_lua(), &dir);
         let _ = std::fs::remove_dir_all(&dir);
-        let titles: Vec<_> = s["actions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|a| a["title"].as_str().unwrap())
-            .collect();
+        let titles: Vec<_> = s["actions"].as_array().unwrap().iter().map(|a| a["title"].as_str().unwrap()).collect();
         // One that fails doesn't keep the next from loading.
         assert_eq!(titles, ["Hi init", "Hi Nex"]);
-        let by = |id: &str| {
-            s["plugins"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|p| p["id"] == id)
-                .unwrap()
-                .clone()
-        };
+        let by = |id: &str| s["plugins"].as_array().unwrap().iter().find(|p| p["id"] == id).unwrap().clone();
         assert_eq!(by("broken")["error"], "no luck");
         assert_eq!(by("mine")["byInit"], true);
         assert_eq!(by("off")["enabled"], false);
@@ -768,14 +644,12 @@ mod tests {
     #[test]
     fn registers_actions_and_binds_with_their_plugin() {
         let lua = lua_with_rex();
-        lua.load(
-            r#"rex.action{ name = "a", title = "Do A", run = function() end }
+        lua.load(r#"rex.action{ name = "a", title = "Do A", run = function() end }
                     rex.bind("alt+cmd+g", "a")
-                    rex.bind("ctrl+b", function() end)"#,
-        )
-        .set_name("@/home/x/.config/nex/plugins/diffdeck/init.lua")
-        .exec()
-        .unwrap();
+                    rex.bind("ctrl+b", function() end)"#)
+            .set_name("@/home/x/.config/nex/plugins/diffdeck/init.lua")
+            .exec()
+            .unwrap();
         let f: Function = lua.globals().get("__nex_state").unwrap();
         let s = from_lua(&lua, f.call::<Value>(()).unwrap()).unwrap();
         assert_eq!(s["actions"][0]["name"], "a");
@@ -810,12 +684,10 @@ mod tests {
     fn exec_reports_output_stdin_and_timeout() {
         let lua = lua_with_rex();
         let ok: bool = lua
-            .load(
-                r#"local r = rex.exec({ "cat" }, { stdin = "hi" })
+            .load(r#"local r = rex.exec({ "cat" }, { stdin = "hi" })
                      local t = rex.exec({ "sleep", "5" }, { timeout = 0.2 })
                      local _, err = rex.exec({ "/no/such/program" })
-                     return r.ok and r.stdout == "hi" and not t.ok and err ~= nil"#,
-            )
+                     return r.ok and r.stdout == "hi" and not t.ok and err ~= nil"#)
             .eval()
             .unwrap();
         assert!(ok);
@@ -834,30 +706,19 @@ mod tests {
     #[test]
     fn actions_see_their_args_and_ids_and_can_stop() {
         let lua = lua_with_rex();
-        lua.load(
-            r#"rex.action{ name = "a", run = function(ctx, args)
+        lua.load(r#"rex.action{ name = "a", run = function(ctx, args)
                       seen = { rex.args.x, rex.session_id, rex.block_id }
                       rex.stop()
                       seen = "not stopped"
                     end }
-                    rex.action{ name = "b", run = function() return rex.args end }"#,
-        )
-        .exec()
-        .unwrap();
-        run_action(
-            &lua,
-            "a",
-            &json!({ "session_id": 4, "block_id": 9 }),
-            &json!({ "x": "y" }),
-        )
-        .unwrap();
+                    rex.action{ name = "b", run = function() return rex.args end }"#)
+            .exec()
+            .unwrap();
+        run_action(&lua, "a", &json!({ "session_id": 4, "block_id": 9 }), &json!({ "x": "y" })).unwrap();
         let ok: bool = lua.load(r#"return seen[1] == "y" and seen[2] == "4" and seen[3] == "9" and rex.args == nil and rex.block_id == nil"#).eval().unwrap();
         assert!(ok);
         // Outside an action there is no client to queue for.
-        let ok: bool = lua
-            .load(r#"return not pcall(rex.client.queue, "session.select", {})"#)
-            .eval()
-            .unwrap();
+        let ok: bool = lua.load(r#"return not pcall(rex.client.queue, "session.select", {})"#).eval().unwrap();
         assert!(ok);
     }
 
@@ -916,11 +777,7 @@ mod catalog_tests {
     fn load_plugin(lua: &Lua, name: &str, code: &str) {
         let package: Table = lua.globals().get("package").unwrap();
         let preload: Table = package.get("preload").unwrap();
-        let f = lua
-            .load(code)
-            .set_name(format!("@/cfg/plugins/{name}/init.lua"))
-            .into_function()
-            .unwrap();
+        let f = lua.load(code).set_name(format!("@/cfg/plugins/{name}/init.lua")).into_function().unwrap();
         preload.set(format!("plugins.{name}"), f).unwrap();
     }
 
@@ -966,39 +823,21 @@ mod catalog_tests {
             .exec()
             .unwrap();
         let (h, _) = answer_host(vec![
-            (
-                "view",
-                json!({ "value": { "windows": [{ "window_id": 2 }] } }),
-            ),
-            (
-                "block_method",
-                json!({ "value": { "foreground": { "cwd": "/tmp" } } }),
-            ),
-            (
-                "session_list",
-                json!({ "value": { "sessions": [{ "session_id": 1, "label": "a" }] } }),
-            ),
+            ("view", json!({ "value": { "windows": [{ "window_id": 2 }] } })),
+            ("block_method", json!({ "value": { "foreground": { "cwd": "/tmp" } } })),
+            ("session_list", json!({ "value": { "sessions": [{ "session_id": 1, "label": "a" }] } })),
             ("session_create", json!({ "value": { "session_id": 5 } })),
             ("close_window", json!({ "value": {} })),
             ("client_queue", json!({ "value": {} })),
         ]);
-        run_action(
-            &lua,
-            "go",
-            &json!({ "session_id": 1, "block_id": 7 }),
-            &json!({}),
-        )
-        .unwrap();
+        run_action(&lua, "go", &json!({ "session_id": 1, "block_id": 7 }), &json!({})).unwrap();
         let seen = h.join().unwrap();
         // Ids reach Lua as text, as Rex gives them.
         assert_eq!(seen[0]["params"]["session_id"], "1", "session filled in");
         assert_eq!(seen[1]["params"]["block_id"], "7");
         assert_eq!(seen[1]["params"]["method"], "process");
         assert_eq!(seen[4]["params"]["session_id"], "1");
-        assert_eq!(
-            seen[5]["params"],
-            json!({ "name": "session.select", "args": { "session_id": "5" } })
-        );
+        assert_eq!(seen[5]["params"], json!({ "name": "session.select", "args": { "session_id": "5" } }));
     }
 
     /// `rex ls` and `rex window new` from a plugin are answered by Nex.
@@ -1017,23 +856,14 @@ mod catalog_tests {
             .exec()
             .unwrap();
         let (h, _) = answer_host(vec![
-            (
-                "session_list",
-                json!({ "value": { "sessions": [{ "session_id": 3, "label": "src" }] } }),
-            ),
-            (
-                "new_window",
-                json!({ "value": { "window_id": 11, "block_ids": [12] } }),
-            ),
+            ("session_list", json!({ "value": { "sessions": [{ "session_id": 3, "label": "src" }] } })),
+            ("new_window", json!({ "value": { "window_id": 11, "block_ids": [12] } })),
         ]);
         run_action(&lua, "go", &json!({}), &json!({})).unwrap();
         let seen = h.join().unwrap();
         assert_eq!(seen[1]["params"]["session_id"], 3);
         assert_eq!(seen[1]["params"]["window_label"], "Fix it");
-        assert_eq!(
-            seen[1]["params"]["layout"]["options"],
-            json!({ "cwd": "/src", "command": ["sh", "-c", "claude --resume x"] })
-        );
+        assert_eq!(seen[1]["params"]["layout"]["options"], json!({ "cwd": "/src", "command": ["sh", "-c", "claude --resume x"] }));
         let ok: bool = lua.load(r#"return result[1] == "src" and result[2] == "11" and result[3] and result[4]:find("could not run rex:") ~= nil"#).eval().unwrap();
         assert!(ok);
     }
@@ -1045,60 +875,25 @@ mod catalog_tests {
         install(&lua, std::path::Path::new("/cfg")).unwrap();
         load_plugin(&lua, "diffdeck", DIFFDECK);
         load_plugin(&lua, "linear", LINEAR);
-        lua.load(
-            r#"require("plugins.diffdeck").setup{ key = "alt+cmd+g" }
-                    require("plugins.linear").setup()"#,
-        )
-        .set_name("@/cfg/init.lua")
-        .exec()
-        .unwrap();
-        let state = from_lua(
-            &lua,
-            lua.globals()
-                .get::<Function>("__nex_state")
-                .unwrap()
-                .call::<Value>(())
-                .unwrap(),
-        )
-        .unwrap();
-        let names: Vec<_> = state["actions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|a| {
-                (
-                    a["name"].as_str().unwrap().to_owned(),
-                    a["plugin"].as_str().unwrap().to_owned(),
-                )
-            })
-            .collect();
-        assert!(
-            names.contains(&("diffdeck_toggle".into(), "diffdeck".into())),
-            "{names:?}"
-        );
-        assert!(
-            names.contains(&("linear_start".into(), "linear".into())),
-            "{names:?}"
-        );
+        lua.load(r#"require("plugins.diffdeck").setup{ key = "alt+cmd+g" }
+                    require("plugins.linear").setup()"#)
+            .set_name("@/cfg/init.lua")
+            .exec()
+            .unwrap();
+        let state = from_lua(&lua, lua.globals().get::<Function>("__nex_state").unwrap().call::<Value>(()).unwrap()).unwrap();
+        let names: Vec<_> = state["actions"].as_array().unwrap().iter().map(|a| (a["name"].as_str().unwrap().to_owned(), a["plugin"].as_str().unwrap().to_owned())).collect();
+        assert!(names.contains(&("diffdeck_toggle".into(), "diffdeck".into())), "{names:?}");
+        assert!(names.contains(&("linear_start".into(), "linear".into())), "{names:?}");
         assert_eq!(state["binds"][0]["key"], "alt+cmd+g");
 
         // Toggle with no DiffDeck pane open: lists panes, asks the pane's
         // directory, then (diffdeck not installed here) asks how to install
         // — cancelled — so nothing opens.
         let (h, _) = answer_host(vec![
-            (
-                "list_blocks",
-                json!({ "value": { "blocks": [{ "block_id": 7, "window_id": 3, "label": null }] } }),
-            ),
+            ("list_blocks", json!({ "value": { "blocks": [{ "block_id": 7, "window_id": 3, "label": null }] } })),
             ("pick", json!({ "error": "cancelled" })),
         ]);
-        run_action(
-            &lua,
-            "diffdeck_toggle",
-            &json!({ "session_id": 1, "block_id": 7 }),
-            &json!({}),
-        )
-        .unwrap();
+        run_action(&lua, "diffdeck_toggle", &json!({ "session_id": 1, "block_id": 7 }), &json!({})).unwrap();
         let seen = h.join().unwrap();
         assert_eq!(seen[1]["params"]["title"], "DiffDeck is not installed");
     }
@@ -1117,59 +912,26 @@ mod catalog_tests {
         // No diffnote yet: it opens one in a floating layer over the window.
         let tmp = std::env::temp_dir().to_string_lossy().into_owned();
         let (h, _) = answer_host(vec![
-            (
-                "list_blocks",
-                json!({ "value": { "blocks": [{ "block_id": 7, "window_id": 3, "label": null }] } }),
-            ),
-            (
-                "view",
-                json!({ "value": { "windows": [{ "window_id": 3, "layers": [{ "layer_id": "tiled-3", "kind": "tiled", "blocks": [{ "block_id": 7 }] }] }] } }),
-            ),
-            (
-                "block_method",
-                json!({ "value": { "foreground": { "cwd": tmp } } }),
-            ),
-            (
-                "new_layer",
-                json!({ "value": { "layer_id": 9, "block_ids": [9] } }),
-            ),
+            ("list_blocks", json!({ "value": { "blocks": [{ "block_id": 7, "window_id": 3, "label": null }] } })),
+            ("view", json!({ "value": { "windows": [{ "window_id": 3, "layers": [{ "layer_id": "tiled-3", "kind": "tiled", "blocks": [{ "block_id": 7 }] }] }] } })),
+            ("block_method", json!({ "value": { "foreground": { "cwd": tmp } } })),
+            ("new_layer", json!({ "value": { "layer_id": 9, "block_ids": [9] } })),
         ]);
-        run_action(
-            &lua,
-            "diffnote_open",
-            &json!({ "session_id": 1, "block_id": 7 }),
-            &json!({}),
-        )
-        .unwrap();
+        run_action(&lua, "diffnote_open", &json!({ "session_id": 1, "block_id": 7 }), &json!({})).unwrap();
         let seen = h.join().unwrap();
         let p = &seen[3]["params"];
         assert_eq!(p["window_id"], "3");
         assert_eq!(p["bounds"], json!([0, 0, 1, 1]));
         assert_eq!(p["layout"]["block"]["label"], "diffnote:7");
-        assert_eq!(
-            p["layout"]["block"]["options"]["command"][0],
-            "/usr/bin/true"
-        );
+        assert_eq!(p["layout"]["block"]["options"]["command"][0], "/usr/bin/true");
 
         // Toggled from the diffnote pane: its floating layer is minimized.
         let (h, _) = answer_host(vec![
-            (
-                "list_blocks",
-                json!({ "value": { "blocks": [{ "block_id": 9, "window_id": 3, "label": "diffnote:7" }] } }),
-            ),
-            (
-                "view",
-                json!({ "value": { "windows": [{ "window_id": 3, "layers": [{ "layer_id": 9, "kind": "floating", "state": "normal", "blocks": [{ "block_id": 9 }] }] }] } }),
-            ),
+            ("list_blocks", json!({ "value": { "blocks": [{ "block_id": 9, "window_id": 3, "label": "diffnote:7" }] } })),
+            ("view", json!({ "value": { "windows": [{ "window_id": 3, "layers": [{ "layer_id": 9, "kind": "floating", "state": "normal", "blocks": [{ "block_id": 9 }] }] }] } })),
             ("set_layer_state", json!({ "value": {} })),
         ]);
-        run_action(
-            &lua,
-            "diffnote_open",
-            &json!({ "session_id": 1, "block_id": 9 }),
-            &json!({}),
-        )
-        .unwrap();
+        run_action(&lua, "diffnote_open", &json!({ "session_id": 1, "block_id": 9 }), &json!({})).unwrap();
         let seen = h.join().unwrap();
         assert_eq!(seen[2]["params"]["layer_id"], "9");
         assert_eq!(seen[2]["params"]["state"], "minimized");
@@ -1184,14 +946,12 @@ mod catalog_tests {
             ("close_layer", json!({ "value": {} })),
             ("float_block", json!({ "value": { "layer_id": 4 } })),
         ]);
-        lua.load(
-            r#"assert(rex.session.close_layer{ layer_id = 5 })
+        lua.load(r#"assert(rex.session.close_layer{ layer_id = 5 })
                     assert(assert(rex.session.float_block{ block_id = 4 }).layer_id == "4")
                     local ok, err = rex.session.swap_blocks{ block_id = 4 }
-                    assert(ok == nil and err:find("does not support"))"#,
-        )
-        .exec()
-        .unwrap();
+                    assert(ok == nil and err:find("does not support"))"#)
+            .exec()
+            .unwrap();
         let seen = h.join().unwrap();
         assert_eq!(seen[0]["params"]["layer_id"], 5);
     }

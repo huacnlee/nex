@@ -35,8 +35,7 @@ fn manifest_path(dir: &Path) -> PathBuf {
 /// The plugins Nex manages; none when there is no plugins.json.
 pub fn read(dir: &Path) -> Result<Manifest, String> {
     match std::fs::read(manifest_path(dir)) {
-        Ok(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|e| format!("plugins.json could not be read: {e}")),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("plugins.json could not be read: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Manifest::new()),
         Err(e) => Err(format!("plugins.json could not be read: {e}")),
     }
@@ -54,15 +53,8 @@ fn write(dir: &Path, manifest: &Manifest) -> Result<(), String> {
 
 /// An id names a folder and a Lua module: nothing that could leave plugins/.
 fn check_id(id: &str) -> Result<(), String> {
-    let ok = !id.is_empty()
-        && id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if ok {
-        Ok(())
-    } else {
-        Err(format!("“{id}” is not a plugin's name"))
-    }
+    let ok = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if ok { Ok(()) } else { Err(format!("“{id}” is not a plugin's name")) }
 }
 
 /// What `install` puts in place.
@@ -84,11 +76,7 @@ pub fn install(dir: &Path, package: &Package) -> Result<(), String> {
     let mut manifest = read(dir)?;
     let plugins = dir.join("plugins");
     let target = plugins.join(package.id);
-    if target.exists()
-        && manifest
-            .get(package.id)
-            .is_none_or(|e| e.repository.is_none())
-    {
+    if target.exists() && manifest.get(package.id).is_none_or(|e| e.repository.is_none()) {
         // Someone's own folder (a git clone, their edits): not ours to replace.
         return Err(format!("{} already exists", target.display()));
     }
@@ -97,8 +85,7 @@ pub fn install(dir: &Path, package: &Package) -> Result<(), String> {
     let old = plugins.join(format!(".{}.old", package.id));
     let _ = std::fs::remove_dir_all(&staged);
     let _ = std::fs::remove_dir_all(&old);
-    std::fs::create_dir_all(&staged)
-        .map_err(|e| format!("could not write to {}: {e}", plugins.display()))?;
+    std::fs::create_dir_all(&staged).map_err(|e| format!("could not write to {}: {e}", plugins.display()))?;
 
     let placed = unpack(package.archive, &staged).and_then(|commit| {
         entry_file(&staged, package.entry)?;
@@ -116,12 +103,7 @@ pub fn install(dir: &Path, package: &Package) -> Result<(), String> {
     let commit = placed?;
     let _ = std::fs::remove_dir_all(&old);
 
-    let entry = manifest
-        .entry(package.id.to_owned())
-        .or_insert_with(|| Entry {
-            enabled: true,
-            ..Entry::default()
-        });
+    let entry = manifest.entry(package.id.to_owned()).or_insert_with(|| Entry { enabled: true, ..Entry::default() });
     entry.repository = Some(package.repository.to_owned());
     entry.commit = commit;
     write(dir, &manifest)
@@ -133,10 +115,7 @@ fn entry_file(folder: &Path, entry: Option<&str>) -> Result<(), String> {
     if init.is_file() {
         return Ok(());
     }
-    let file = entry
-        .map(|e| folder.join(e))
-        .filter(|f| f.is_file())
-        .ok_or("the download has no plugin in it")?;
+    let file = entry.map(|e| folder.join(e)).filter(|f| f.is_file()).ok_or("the download has no plugin in it")?;
     std::fs::rename(file, init).map_err(|e| e.to_string())
 }
 
@@ -152,17 +131,9 @@ fn own_programs(staged: &Path, target: &Path) -> Result<(), String> {
         return Ok(());
     }
     let bin = target.join("bin");
-    std::fs::write(
-        &init,
-        code.replace("@BINDIR@", &bin.to_string_lossy().replace('\\', "/")),
-    )
-    .map_err(|e| e.to_string())?;
+    std::fs::write(&init, code.replace("@BINDIR@", &bin.to_string_lossy().replace('\\', "/"))).map_err(|e| e.to_string())?;
     #[cfg(unix)]
-    for file in std::fs::read_dir(staged.join("bin"))
-        .into_iter()
-        .flatten()
-        .flatten()
-    {
+    for file in std::fs::read_dir(staged.join("bin")).into_iter().flatten().flatten() {
         use std::os::unix::fs::PermissionsExt;
         if file.path().is_file() {
             let _ = std::fs::set_permissions(file.path(), std::fs::Permissions::from_mode(0o755));
@@ -183,9 +154,7 @@ fn unpack(archive: &[u8], into: &Path) -> Result<Option<String>, String> {
         if kind.is_pax_global_extensions() {
             let mut text = String::new();
             file.read_to_string(&mut text).map_err(bad)?;
-            commit = text
-                .split_once("comment=")
-                .map(|(_, c)| c.trim().to_owned());
+            commit = text.split_once("comment=").map(|(_, c)| c.trim().to_owned());
             continue;
         }
         if !kind.is_file() && !kind.is_dir() {
@@ -196,10 +165,7 @@ fn unpack(archive: &[u8], into: &Path) -> Result<Option<String>, String> {
         if inner.as_os_str().is_empty() {
             continue;
         }
-        if !inner
-            .components()
-            .all(|c| matches!(c, Component::Normal(_)))
-        {
+        if !inner.components().all(|c| matches!(c, Component::Normal(_))) {
             return Err("the download has a file outside its folder".into());
         }
         let to = into.join(inner);
@@ -223,9 +189,7 @@ pub fn remove(dir: &Path, id: &str) -> Result<(), String> {
         return Err(format!("{id} was not installed by Nex"));
     }
     match std::fs::remove_dir_all(dir.join("plugins").join(id)) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            return Err(format!("{id} could not be deleted: {e}"));
-        }
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("{id} could not be deleted: {e}")),
         _ => {}
     }
     manifest.remove(id);
@@ -254,9 +218,7 @@ pub fn head_commit(refs: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(refs);
     let at = text.find(" HEAD")?;
     let sha = text.get(at.checked_sub(40)?..at)?;
-    sha.chars()
-        .all(|c| c.is_ascii_hexdigit())
-        .then(|| sha.to_owned())
+    sha.chars().all(|c| c.is_ascii_hexdigit()).then(|| sha.to_owned())
 }
 
 #[cfg(test)]
@@ -279,10 +241,7 @@ mod tests {
 
     /// An archive as GitHub makes them: the commit, then one top folder.
     fn archive(commit: &str, files: &[(&str, &str)]) -> Vec<u8> {
-        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
-            Vec::new(),
-            flate2::Compression::fast(),
-        ));
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
         let mut add = |kind: tar::EntryType, path: &str, body: &str| {
             let mut h = tar::Header::new_ustar();
             h.set_entry_type(kind);
@@ -293,11 +252,7 @@ mod tests {
             h.set_cksum();
             tar.append(&h, body.as_bytes()).unwrap();
         };
-        add(
-            tar::EntryType::XGlobalHeader,
-            "pax_global_header",
-            &format!("52 comment={commit}\n"),
-        );
+        add(tar::EntryType::XGlobalHeader, "pax_global_header", &format!("52 comment={commit}\n"));
         for (path, body) in files {
             add(tar::EntryType::Regular, &format!("repo-HEAD/{path}"), body);
         }
@@ -305,86 +260,42 @@ mod tests {
     }
 
     fn package<'a>(archive: &'a [u8], entry: Option<&'a str>) -> Package<'a> {
-        Package {
-            id: "demo",
-            repository: "me/demo",
-            entry,
-            archive,
-        }
+        Package { id: "demo", repository: "me/demo", entry, archive }
     }
 
     #[test]
     fn fills_in_the_plugins_own_bin_folder() {
         let d = Dir::new("bindir");
-        let files = [
-            ("lua/init.lua", "local BINDIR = \"@BINDIR@\""),
-            ("bin/rex-wt", "#!/bin/sh"),
-        ];
-        install(
-            &d.0,
-            &package(&archive("aaa", &files), Some("lua/init.lua")),
-        )
-        .unwrap();
+        let files = [("lua/init.lua", "local BINDIR = \"@BINDIR@\""), ("bin/rex-wt", "#!/bin/sh")];
+        install(&d.0, &package(&archive("aaa", &files), Some("lua/init.lua"))).unwrap();
         let folder = d.0.join("plugins/demo");
         let code = std::fs::read_to_string(folder.join("init.lua")).unwrap();
-        assert_eq!(
-            code,
-            format!(
-                "local BINDIR = \"{}\"",
-                folder.join("bin").to_string_lossy().replace('\\', "/")
-            )
-        );
+        assert_eq!(code, format!("local BINDIR = \"{}\"", folder.join("bin").to_string_lossy().replace('\\', "/")));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(
-                std::fs::metadata(folder.join("bin/rex-wt"))
-                    .unwrap()
-                    .permissions()
-                    .mode()
-                    & 0o111,
-                0o111
-            );
+            assert_eq!(std::fs::metadata(folder.join("bin/rex-wt")).unwrap().permissions().mode() & 0o111, 0o111);
         }
     }
 
     #[test]
     fn installs_updates_and_removes() {
         let d = Dir::new("install");
-        install(
-            &d.0,
-            &package(
-                &archive("aaa", &[("init.lua", "return 1"), ("old.lua", "")]),
-                None,
-            ),
-        )
-        .unwrap();
+        install(&d.0, &package(&archive("aaa", &[("init.lua", "return 1"), ("old.lua", "")]), None)).unwrap();
         let e = &read(&d.0).unwrap()["demo"];
         assert!(e.enabled);
         assert_eq!(e.commit.as_deref(), Some("aaa"));
 
         // An update keeps what the person chose, and drops files that went.
         set_enabled(&d.0, "demo", false).unwrap();
-        set_options(
-            &d.0,
-            "demo",
-            serde_json::from_str(r#"{"site":"x"}"#).unwrap(),
-        )
-        .unwrap();
-        install(
-            &d.0,
-            &package(&archive("bbb", &[("init.lua", "return 2")]), None),
-        )
-        .unwrap();
+        set_options(&d.0, "demo", serde_json::from_str(r#"{"site":"x"}"#).unwrap()).unwrap();
+        install(&d.0, &package(&archive("bbb", &[("init.lua", "return 2")]), None)).unwrap();
         let e = &read(&d.0).unwrap()["demo"];
         assert!(!e.enabled);
         assert_eq!(e.options["site"], "x");
         assert_eq!(e.commit.as_deref(), Some("bbb"));
         let folder = d.0.join("plugins/demo");
-        assert_eq!(
-            std::fs::read_to_string(folder.join("init.lua")).unwrap(),
-            "return 2"
-        );
+        assert_eq!(std::fs::read_to_string(folder.join("init.lua")).unwrap(), "return 2");
         assert!(!folder.join("old.lua").exists());
 
         remove(&d.0, "demo").unwrap();
@@ -395,11 +306,7 @@ mod tests {
     #[test]
     fn a_single_file_plugin_becomes_init_lua() {
         let d = Dir::new("entry");
-        install(
-            &d.0,
-            &package(&archive("a", &[("demo.lua", "return 1")]), Some("demo.lua")),
-        )
-        .unwrap();
+        install(&d.0, &package(&archive("a", &[("demo.lua", "return 1")]), Some("demo.lua"))).unwrap();
         assert!(d.0.join("plugins/demo/init.lua").is_file());
     }
 
@@ -407,17 +314,10 @@ mod tests {
     fn a_bad_download_changes_nothing() {
         let d = Dir::new("bad");
         install(&d.0, &package(&archive("a", &[("init.lua", "good")]), None)).unwrap();
-        for bad in [
-            archive("b", &[("README.md", "")]),
-            archive("b", &[("../../evil.lua", "x")]),
-            b"<html>".to_vec(),
-        ] {
+        for bad in [archive("b", &[("README.md", "")]), archive("b", &[("../../evil.lua", "x")]), b"<html>".to_vec()] {
             assert!(install(&d.0, &package(&bad, None)).is_err());
         }
-        assert_eq!(
-            std::fs::read_to_string(d.0.join("plugins/demo/init.lua")).unwrap(),
-            "good"
-        );
+        assert_eq!(std::fs::read_to_string(d.0.join("plugins/demo/init.lua")).unwrap(), "good");
         assert_eq!(read(&d.0).unwrap()["demo"].commit.as_deref(), Some("a"));
         assert!(!d.0.join("evil.lua").exists());
     }
@@ -428,18 +328,9 @@ mod tests {
         std::fs::create_dir_all(d.0.join("plugins/demo")).unwrap();
         std::fs::write(d.0.join("plugins/demo/init.lua"), "mine").unwrap();
         set_enabled(&d.0, "demo", true).unwrap();
-        assert!(
-            install(
-                &d.0,
-                &package(&archive("a", &[("init.lua", "theirs")]), None)
-            )
-            .is_err()
-        );
+        assert!(install(&d.0, &package(&archive("a", &[("init.lua", "theirs")]), None)).is_err());
         assert!(remove(&d.0, "demo").is_err());
-        assert_eq!(
-            std::fs::read_to_string(d.0.join("plugins/demo/init.lua")).unwrap(),
-            "mine"
-        );
+        assert_eq!(std::fs::read_to_string(d.0.join("plugins/demo/init.lua")).unwrap(), "mine");
     }
 
     #[test]
@@ -453,9 +344,7 @@ mod tests {
     #[test]
     fn reads_head_from_the_ref_listing() {
         let sha = "138c686aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-        let refs = format!(
-            "001e# service=git-upload-pack\n0000015a{sha} HEAD\0multi_ack\n003f{sha} refs/heads/main\n0000"
-        );
+        let refs = format!("001e# service=git-upload-pack\n0000015a{sha} HEAD\0multi_ack\n003f{sha} refs/heads/main\n0000");
         assert_eq!(head_commit(refs.as_bytes()).as_deref(), Some(sha));
         assert_eq!(head_commit(b"<html>Not Found HEAD"), None);
     }

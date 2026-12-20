@@ -3,11 +3,12 @@
 
 #![allow(dead_code)]
 
+
 use nsh_core::canvas::{CanvasTextAlign, CanvasTextBaseline};
 use nsh_core::prelude::*;
 
+use crate::paint::{RowPaint, Rgb, UnderlineKind};
 use crate::draw::Metrics;
-use crate::paint::{Rgb, RowPaint, UnderlineKind};
 
 pub fn hsla(c: Rgb, alpha: f32) -> Hsla {
     let rgba: Rgba = nsh_core::color::rgb(((c.r as u32) << 16) | ((c.g as u32) << 8) | c.b as u32);
@@ -24,9 +25,7 @@ pub fn draw(paint: &RowPaint, m: &Metrics) -> Painter {
         // Snap to whole points so neighbouring cells meet without seams.
         let x0 = (*col as f32 * cw).floor();
         let x1 = ((*col + *n) as f32 * cw).ceil();
-        p = p
-            .fill_color(hsla(*color, 1.0))
-            .fill_rect(px(x0), px(0.0), px(x1 - x0), px(lh));
+        p = p.fill_color(hsla(*color, 1.0)).fill_rect(px(x0), px(0.0), px(x1 - x0), px(lh));
     }
     p = p.text_baseline(CanvasTextBaseline::Alphabetic);
     let mut current_font = "";
@@ -37,11 +36,7 @@ pub fn draw(paint: &RowPaint, m: &Metrics) -> Painter {
             p = p.font(font);
             current_font = font;
         }
-        let align = if r.centred {
-            CanvasTextAlign::Center
-        } else {
-            CanvasTextAlign::Left
-        };
+        let align = if r.centred { CanvasTextAlign::Center } else { CanvasTextAlign::Left };
         if current_align != Some(align) {
             p = p.text_align(align);
             current_align = Some(align);
@@ -70,18 +65,11 @@ pub fn draw(paint: &RowPaint, m: &Metrics) -> Painter {
                 p = p.fill_rect(px(x), px(y), px(w), px(thin));
             }
             Some(kind) => {
-                let y = (m.baseline + (lh - m.baseline) * 0.45)
-                    .round()
-                    .min(lh - thin);
+                let y = (m.baseline + (lh - m.baseline) * 0.45).round().min(lh - thin);
                 match kind {
                     UnderlineKind::Single => p = p.fill_rect(px(x), px(y), px(w), px(thin)),
                     UnderlineKind::Double => {
-                        p = p.fill_rect(px(x), px(y - thin), px(w), px(thin)).fill_rect(
-                            px(x),
-                            px(y + thin),
-                            px(w),
-                            px(thin),
-                        )
+                        p = p.fill_rect(px(x), px(y - thin), px(w), px(thin)).fill_rect(px(x), px(y + thin), px(w), px(thin))
                     }
                     UnderlineKind::Dotted => {
                         let mut xx = x;
@@ -107,17 +95,11 @@ pub fn draw(paint: &RowPaint, m: &Metrics) -> Painter {
                         while xx < x + w {
                             let next = (xx + period / 2.0).min(x + w);
                             let cy = if up { y - amp * 2.0 } else { y + amp * 2.0 };
-                            path = path.quadratic_curve_to(
-                                point(px((xx + next) / 2.0), px(cy)),
-                                point(px(next), px(y)),
-                            );
+                            path = path.quadratic_curve_to(point(px((xx + next) / 2.0), px(cy)), point(px(next), px(y)));
                             xx = next;
                             up = !up;
                         }
-                        p = path
-                            .stroke_color(hsla(d.color, 1.0))
-                            .line_width(px(thin))
-                            .stroke();
+                        p = path.stroke_color(hsla(d.color, 1.0)).line_width(px(thin)).stroke();
                     }
                 }
             }
@@ -220,9 +202,7 @@ fn arms(c: char) -> Option<[u8; 4]> {
 
 fn draw_box(mut p: Painter, c: char, x: f32, cw: f32, lh: f32, color: Hsla, thin: f32) -> Painter {
     p = p.fill_color(color);
-    let r = |p: Painter, x0: f32, y0: f32, w: f32, h: f32| {
-        p.fill_rect(px(x0), px(y0), px(w.max(0.0)), px(h.max(0.0)))
-    };
+    let r = |p: Painter, x0: f32, y0: f32, w: f32, h: f32| p.fill_rect(px(x0), px(y0), px(w.max(0.0)), px(h.max(0.0)));
     // Block elements.
     let full = |p: Painter, fx0: f32, fy0: f32, fx1: f32, fy1: f32| {
         let x0 = (x + cw * fx0).floor();
@@ -259,9 +239,7 @@ fn draw_box(mut p: Painter, c: char, x: f32, cw: f32, lh: f32, color: Hsla, thin
             };
             let mut faded = color;
             faded.a *= a;
-            return p
-                .fill_color(faded)
-                .fill_rect(px(x), px(0.0), px(cw), px(lh));
+            return p.fill_color(faded).fill_rect(px(x), px(0.0), px(cw), px(lh));
         }
         '▖' | '▗' | '▘' | '▙' | '▚' | '▛' | '▜' | '▝' | '▞' | '▟' => {
             // Quadrants: upper-left, upper-right, lower-left, lower-right.
@@ -314,11 +292,9 @@ fn draw_box(mut p: Painter, c: char, x: f32, cw: f32, lh: f32, color: Hsla, thin
     }
     let Some([up, right, down, left]) = arms(c) else {
         // Dashed and diagonal lines: the font's glyph.
-        return p.text_align(CanvasTextAlign::Center).fill_text(
-            &c.to_string(),
-            px(x + cw / 2.0),
-            px(lh * 0.75),
-        );
+        return p
+            .text_align(CanvasTextAlign::Center)
+            .fill_text(&c.to_string(), px(x + cw / 2.0), px(lh * 0.75));
     };
     let heavy = thin * 2.0;
     let w = |k: u8| if k == 2 { heavy } else { thin };
@@ -326,22 +302,13 @@ fn draw_box(mut p: Painter, c: char, x: f32, cw: f32, lh: f32, color: Hsla, thin
     let cy = (lh / 2.0).floor();
     let gap = thin * 2.0; // between the strokes of a double line
     // Horizontal arms.
-    for (k, from, to) in [
-        (left, x, cx + w(up.max(down)).max(thin)),
-        (right, cx, x + cw),
-    ] {
+    for (k, from, to) in [(left, x, cx + w(up.max(down)).max(thin)), (right, cx, x + cw)] {
         if k == 0 {
             continue;
         }
         if k == 3 {
             p = r(p, from, cy - gap / 2.0 - thin / 2.0, to - from, thin);
-            p = r(
-                p,
-                from,
-                cy + gap / 2.0 - thin / 2.0 + thin / 2.0,
-                to - from,
-                thin,
-            );
+            p = r(p, from, cy + gap / 2.0 - thin / 2.0 + thin / 2.0, to - from, thin);
         } else {
             let t = w(k);
             p = r(p, from, cy - (t / 2.0).floor(), to - from, t);
@@ -361,3 +328,4 @@ fn draw_box(mut p: Painter, c: char, x: f32, cw: f32, lh: f32, color: Hsla, thin
     }
     p
 }
+

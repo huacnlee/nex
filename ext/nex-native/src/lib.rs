@@ -17,41 +17,35 @@ mod keys;
 mod launch;
 mod omarchy;
 mod paint;
-mod plugins;
 mod rows;
+mod plugins;
 mod stats;
 mod store;
 mod superkeys;
 mod terminal;
 
-use nex_core::proto::Request;
 use nsh_core::JsonValue;
 use nsh_core::prelude::*;
+use nex_core::proto::Request;
 
 pub use terminal::{NexTerminal, NexTerminalApi, NexTerminalEvent, NexTerminalProps};
 
 /// What the nshm exports to TSX.
 #[native_module("nex-native")]
 fn native(registry: &mut Registry) {
-    registry
-        .register::<NexTerminal>()
-        .module::<Nex>()
-        .module::<stats::Diagnostics>();
+    registry.register::<NexTerminal>().module::<Nex>().module::<stats::Diagnostics>();
 }
 
 /// Changes the plugins' files off the engine's thread, then loads them
 /// again.
-async fn change_plugins(
-    change: impl FnOnce(&std::path::Path) -> Result<(), String> + Send + 'static,
-) -> Result<(), String> {
+async fn change_plugins(change: impl FnOnce(&std::path::Path) -> Result<(), String> + Send + 'static) -> Result<(), String> {
     // One at a time: each reads plugins.json, changes it and writes it back.
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     blocking(move || {
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         change(&plugins::config_dir())
     })
-    .await
-    .map_err(|e| e.to_string())??;
+    .await.map_err(|e| e.to_string())??;
     plugins::reload();
     Ok(())
 }
@@ -89,8 +83,7 @@ impl Nex {
     /// resolves with its reply (`"Ok"`, `{ "Tab": [tab, pane] }`, ...).
     /// A request the server refuses rejects with its reason.
     pub async fn request(request: JsonValue) -> Result<JsonValue, String> {
-        let request: Request =
-            serde_json::from_value(request).map_err(|e| format!("not a request: {e}"))?;
+        let request: Request = serde_json::from_value(request).map_err(|e| format!("not a request: {e}"))?;
         let s = store::store();
         match s.request(request).await {
             nex_core::proto::Reply::Error(e) => Err(e),
@@ -127,11 +120,7 @@ impl Nex {
     /// a focused window of the app, where the keymap's bindings take them,
     /// and an empty one gives them back; `listener` is not called and the
     /// returned function does nothing there. Elsewhere it takes nothing.
-    pub fn capture_super_keys(
-        keystrokes: JsonValue,
-        #[args(keystroke)] listener: Callback<String>,
-        _cx: &mut ModuleCx,
-    ) -> Stop {
+    pub fn capture_super_keys(keystrokes: JsonValue, #[args(keystroke)] listener: Callback<String>, _cx: &mut ModuleCx) -> Stop {
         let keys: Vec<String> = serde_json::from_value(keystrokes).unwrap_or_default();
         superkeys::set_taken(&keys);
         #[cfg(windows)]
@@ -163,9 +152,7 @@ impl Nex {
     /// Windows (call again as a window opens), the Dock's on macOS; nothing
     /// elsewhere. Rejects when it isn't a PNG or no window took it.
     pub async fn set_app_icon(png: Vec<u8>) -> Result<(), String> {
-        run_on_main_thread(move || app_icon::set(&png))
-            .await
-            .map_err(|e| format!("{e:?}"))?
+        run_on_main_thread(move || app_icon::set(&png)).await.map_err(|e| format!("{e:?}"))?
     }
 
     /// Demo mode's scene player (`nex-demo`): `NEX_DEMO`'s path, or null
@@ -197,10 +184,7 @@ impl Nex {
     /// background, foreground, cursor, cursorText, selection, selectionText,
     /// ansi }`, or null where there is none) now and each time `omarchy
     /// theme set` changes it, until the returned function is called.
-    pub fn watch_omarchy_theme(
-        #[args(theme)] listener: Callback<JsonValue>,
-        _cx: &mut ModuleCx,
-    ) -> Stop {
+    pub fn watch_omarchy_theme(#[args(theme)] listener: Callback<JsonValue>, _cx: &mut ModuleCx) -> Stop {
         use futures_util::StreamExt;
         use std::sync::Arc;
         use std::sync::atomic::{AtomicBool, Ordering};
@@ -226,29 +210,13 @@ impl Nex {
     /// Downloads plugin `id` from the GitHub repository `repository`
     /// (`owner/repo`) and loads it, or updates it. `entry` is the plugin's
     /// Lua file where the repository has no init.lua.
-    pub async fn install_plugin(
-        id: String,
-        repository: String,
-        entry: Option<String>,
-    ) -> Result<(), String> {
-        let response = fetch(format!(
-            "https://codeload.github.com/{repository}/tar.gz/HEAD"
-        ))
-        .await
-        .map_err(|e| format!("could not reach GitHub: {e}"))?;
+    pub async fn install_plugin(id: String, repository: String, entry: Option<String>) -> Result<(), String> {
+        let response = fetch(format!("https://codeload.github.com/{repository}/tar.gz/HEAD")).await.map_err(|e| format!("could not reach GitHub: {e}"))?;
         if !response.ok() {
-            return Err(format!(
-                "GitHub answered {} for {repository}",
-                response.status()
-            ));
+            return Err(format!("GitHub answered {} for {repository}", response.status()));
         }
         change_plugins(move |dir| {
-            let package = plugins::manage::Package {
-                id: &id,
-                repository: &repository,
-                entry: entry.as_deref(),
-                archive: &response.body,
-            };
+            let package = plugins::manage::Package { id: &id, repository: &repository, entry: entry.as_deref(), archive: &response.body };
             plugins::manage::install(dir, &package)
         })
         .await
@@ -256,13 +224,8 @@ impl Nex {
 
     /// The commit the repository `owner/repo` is at now.
     pub async fn latest_plugin_commit(repository: String) -> Result<String, String> {
-        let response = fetch(format!(
-            "https://github.com/{repository}.git/info/refs?service=git-upload-pack"
-        ))
-        .await
-        .map_err(|e| e.to_string())?;
-        plugins::manage::head_commit(&response.body)
-            .ok_or_else(|| format!("GitHub answered {} for {repository}", response.status()))
+        let response = fetch(format!("https://github.com/{repository}.git/info/refs?service=git-upload-pack")).await.map_err(|e| e.to_string())?;
+        plugins::manage::head_commit(&response.body).ok_or_else(|| format!("GitHub answered {} for {repository}", response.status()))
     }
 
     /// Deletes a plugin `installPlugin` installed.
@@ -277,25 +240,19 @@ impl Nex {
 
     /// Sets what the plugin's `setup` is called with (an object).
     pub async fn set_plugin_options(id: String, options: JsonValue) -> Result<(), String> {
-        let JsonValue::Object(options) = options else {
-            return Err("options are an object".into());
-        };
+        let JsonValue::Object(options) = options else { return Err("options are an object".into()) };
         change_plugins(move |dir| plugins::manage::set_options(dir, &id, options)).await
     }
 
     /// Whether the macOS Keychain has an item for `service`, where plugins
     /// look for their API keys. It never reads the key.
     pub async fn has_plugin_secret(service: String) -> bool {
-        blocking(move || plugins::secret::exists(&service))
-            .await
-            .unwrap_or(false)
+        blocking(move || plugins::secret::exists(&service)).await.unwrap_or(false)
     }
 
     /// Saves `secret` as the Keychain's item for `service`.
     pub async fn set_plugin_secret(service: String, secret: String) -> Result<(), String> {
-        blocking(move || plugins::secret::save(&service, &secret, None))
-            .await
-            .map_err(|e| e.to_string())?
+        blocking(move || plugins::secret::save(&service, &secret, None)).await.map_err(|e| e.to_string())?
     }
 
     /// Runs plugin action `name` with `ctx` (`{ session_id, window_id,
@@ -328,11 +285,7 @@ impl Nex {
     /// `{ command, cwd, title }`, or null for the usual window.
     pub fn launch() -> Option<JsonValue> {
         let l = launch::parse(std::env::args().skip(1));
-        if l.is_empty() {
-            None
-        } else {
-            serde_json::to_value(&l).ok()
-        }
+        if l.is_empty() { None } else { serde_json::to_value(&l).ok() }
     }
 
     /// Ends the app: a window opened to run one program closes with it.
@@ -342,9 +295,7 @@ impl Nex {
 
     /// This build's version.
     pub fn version() -> String {
-        option_env!("NEX_VERSION")
-            .unwrap_or(env!("CARGO_PKG_VERSION"))
-            .to_owned()
+        option_env!("NEX_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")).to_owned()
     }
 
     /// Whether the app has Full Disk Access (see `disk_access`): null off
@@ -372,8 +323,7 @@ impl Nex {
     /// A typed command line's arguments, as JSON (`["bash", "--login"]`):
     /// double quotes group, as on Windows.
     pub fn split_command(line: String) -> String {
-        serde_json::to_string(&nex_core::shells::split_command_line(&line))
-            .unwrap_or_else(|_| "[]".into())
+        serde_json::to_string(&nex_core::shells::split_command_line(&line)).unwrap_or_else(|_| "[]".into())
     }
 
     /// The font families installed here, sorted, without hidden ones;
@@ -397,8 +347,6 @@ impl Nex {
 
     /// The user's name.
     pub fn user_name() -> String {
-        std::env::var("USERNAME")
-            .or_else(|_| std::env::var("USER"))
-            .unwrap_or_default()
+        std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default()
     }
 }

@@ -32,12 +32,7 @@ pub fn parse(keystroke: &str) -> Option<Combo> {
     let lower = keystroke.to_ascii_lowercase();
     let parts: Vec<&str> = lower.split('+').collect();
     let (key, mods) = parts.split_last()?;
-    let mut combo = Combo {
-        vk: 0,
-        shift: false,
-        ctrl: false,
-        alt: false,
-    };
+    let mut combo = Combo { vk: 0, shift: false, ctrl: false, alt: false };
     let mut sup = false;
     for m in mods {
         match *m {
@@ -90,11 +85,7 @@ fn vk_of(key: &str) -> Option<u16> {
                 (Some(c), None) if c.is_ascii_digit() => c as u16,
                 _ => {
                     let n: u16 = key.strip_prefix('f')?.parse().ok()?;
-                    if (1..=24).contains(&n) {
-                        0x70 + n - 1
-                    } else {
-                        return None;
-                    }
+                    if (1..=24).contains(&n) { 0x70 + n - 1 } else { return None }
                 }
             }
         }
@@ -107,20 +98,12 @@ static TAKEN: Mutex<Vec<(Combo, String)>> = Mutex::new(Vec::new());
 
 /// Sets the combinations to take; an empty list takes none.
 pub fn set_taken(keystrokes: &[String]) {
-    let list = keystrokes
-        .iter()
-        .filter_map(|k| parse(k).map(|c| (c, k.clone())))
-        .collect();
+    let list = keystrokes.iter().filter_map(|k| parse(k).map(|c| (c, k.clone()))).collect();
     *TAKEN.lock().unwrap_or_else(|e| e.into_inner()) = list;
 }
 
 fn taken(c: Combo) -> Option<String> {
-    TAKEN
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .iter()
-        .find(|(t, _)| *t == c)
-        .map(|(_, k)| k.clone())
+    TAKEN.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(t, _)| *t == c).map(|(_, k)| k.clone())
 }
 
 #[cfg(windows)]
@@ -128,21 +111,19 @@ pub use imp::start;
 
 #[cfg(windows)]
 mod imp {
-    use super::{Combo, taken};
+    use super::{taken, Combo};
     use futures_channel::mpsc::UnboundedSender;
-    use std::sync::atomic::{AtomicU8, Ordering};
     use std::sync::{Mutex, OnceLock};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VK_CONTROL,
-        VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RMENU, VK_RSHIFT,
-        VK_RWIN, VK_SHIFT,
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN,
+        VK_MENU, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT,
     };
+    use std::sync::atomic::{AtomicU8, Ordering};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
-        KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, SetWindowsHookExW, WH_KEYBOARD_LL, WM_KEYDOWN,
-        WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
+        CallNextHookEx, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, SetWindowsHookExW, KBDLLHOOKSTRUCT,
+        LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
     };
 
     /// Where taken keystrokes go (the app's engine thread reads them).
@@ -175,18 +156,15 @@ mod imp {
             // A thread of its own with a message loop: a low-level hook runs
             // on the thread that set it, which must keep pumping messages,
             // and the app's main thread must never delay it.
-            let _ = std::thread::Builder::new()
-                .name("nex-superkeys".into())
-                .spawn(|| unsafe {
-                    let hook =
-                        SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), std::ptr::null_mut(), 0);
-                    if hook.is_null() {
-                        log::warn!("superkeys: no keyboard hook");
-                        return;
-                    }
-                    let mut msg: MSG = std::mem::zeroed();
-                    while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
-                });
+            let _ = std::thread::Builder::new().name("nex-superkeys".into()).spawn(|| unsafe {
+                let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), std::ptr::null_mut(), 0);
+                if hook.is_null() {
+                    log::warn!("superkeys: no keyboard hook");
+                    return;
+                }
+                let mut msg: MSG = std::mem::zeroed();
+                while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
+            });
         });
     }
 
@@ -208,15 +186,7 @@ mod imp {
     fn mask_start() {
         let key = |flags| INPUT {
             r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: 0xE8,
-                    wScan: 0,
-                    dwFlags: flags,
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
+            Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: 0xE8, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
         };
         let inputs = [key(0), key(KEYEVENTF_KEYUP)];
         // SAFETY: two well-formed keyboard inputs.
@@ -267,15 +237,8 @@ mod imp {
         if mods & WIN == 0 || !ours_in_front() {
             return false;
         }
-        let combo = Combo {
-            vk: vk as u16,
-            shift: mods & SHIFT != 0,
-            ctrl: mods & CTRL != 0,
-            alt: mods & ALT != 0,
-        };
-        let Some(keystroke) = taken(combo) else {
-            return false;
-        };
+        let combo = Combo { vk: vk as u16, shift: mods & SHIFT != 0, ctrl: mods & CTRL != 0, alt: mods & ALT != 0 };
+        let Some(keystroke) = taken(combo) else { return false };
         if !held.contains(&vk) {
             held.push(vk);
         }
@@ -294,14 +257,7 @@ mod tests {
 
     #[test]
     fn parses_the_omarchy_keys() {
-        let c = |vk, shift| {
-            Some(Combo {
-                vk,
-                shift,
-                ctrl: false,
-                alt: false,
-            })
-        };
+        let c = |vk, shift| Some(Combo { vk, shift, ctrl: false, alt: false });
         assert_eq!(parse("super+enter"), c(0x0D, false));
         assert_eq!(parse("super+w"), c(0x57, false));
         assert_eq!(parse("super+shift+left"), c(0x25, true));
@@ -363,11 +319,7 @@ mod wayland {
 
     #[link(name = "glib-2.0")]
     unsafe extern "C" {
-        fn g_timeout_add_seconds(
-            interval: u32,
-            function: extern "C" fn(*mut c_void) -> i32,
-            data: *mut c_void,
-        ) -> u32;
+        fn g_timeout_add_seconds(interval: u32, function: extern "C" fn(*mut c_void) -> i32, data: *mut c_void) -> u32;
     }
 
     /// Whether the app wants the shortcuts now.
@@ -412,9 +364,7 @@ mod wayland {
                     continue;
                 }
                 let surface = gtk_native_get_surface(window);
-                if !surface.is_null()
-                    && g_type_check_instance_is_a(surface, gdk_toplevel_get_type()) != 0
-                {
+                if !surface.is_null() && g_type_check_instance_is_a(surface, gdk_toplevel_get_type()) != 0 {
                     if on {
                         gdk_toplevel_inhibit_system_shortcuts(surface, std::ptr::null_mut());
                     } else {

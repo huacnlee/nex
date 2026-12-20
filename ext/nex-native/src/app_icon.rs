@@ -13,8 +13,8 @@ pub fn set(png: &[u8]) -> Result<(), String> {
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
     use windows_sys::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CreateIconFromResourceEx, DestroyIcon, EnumWindows, GetWindowThreadProcessId, HICON,
-        ICON_BIG, ICON_SMALL, LR_DEFAULTCOLOR, SM_CXICON, SM_CXSMICON, SendMessageW, WM_SETICON,
+        CreateIconFromResourceEx, DestroyIcon, EnumWindows, GetWindowThreadProcessId, HICON, ICON_BIG, ICON_SMALL,
+        LR_DEFAULTCOLOR, SM_CXICON, SM_CXSMICON, SendMessageW, WM_SETICON,
     };
 
     thread_local! {
@@ -48,17 +48,7 @@ pub fn set(png: &[u8]) -> Result<(), String> {
                 return h;
             }
             // A PNG is a valid icon resource since Vista; it is scaled to `size`.
-            let h = unsafe {
-                CreateIconFromResourceEx(
-                    png.as_ptr(),
-                    png.len() as u32,
-                    1,
-                    0x0003_0000,
-                    size,
-                    size,
-                    LR_DEFAULTCOLOR,
-                )
-            };
+            let h = unsafe { CreateIconFromResourceEx(png.as_ptr(), png.len() as u32, 1, 0x0003_0000, size, size, LR_DEFAULTCOLOR) };
             if !h.is_null() {
                 m.push((size, h));
             }
@@ -83,11 +73,7 @@ pub fn set(png: &[u8]) -> Result<(), String> {
     for (_, h) in old {
         unsafe { DestroyIcon(h) };
     }
-    if set_any {
-        Ok(())
-    } else {
-        Err("no window took the icon".into())
-    }
+    if set_any { Ok(()) } else { Err("no window took the icon".into()) }
 }
 
 #[cfg(target_os = "macos")]
@@ -101,29 +87,18 @@ pub fn set(png: &[u8]) -> Result<(), String> {
         fn objc_msgSend();
     }
     unsafe {
-        let send0: unsafe extern "C" fn(Id, Id) -> Id =
-            std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-        let send1: unsafe extern "C" fn(Id, Id, Id) -> Id =
-            std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+        let send0: unsafe extern "C" fn(Id, Id) -> Id = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+        let send1: unsafe extern "C" fn(Id, Id, Id) -> Id = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
         let send_bytes: unsafe extern "C" fn(Id, Id, *const c_void, usize) -> Id =
             std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
         let class = |n: &[u8]| objc_getClass(n.as_ptr() as *const c_char);
         let sel = |n: &[u8]| sel_registerName(n.as_ptr() as *const c_char);
 
-        let data = send_bytes(
-            class(b"NSData\0"),
-            sel(b"dataWithBytes:length:\0"),
-            png.as_ptr() as *const c_void,
-            png.len(),
-        );
+        let data = send_bytes(class(b"NSData\0"), sel(b"dataWithBytes:length:\0"), png.as_ptr() as *const c_void, png.len());
         if data.is_null() {
             return Err("no data".into());
         }
-        let image = send1(
-            send0(class(b"NSImage\0"), sel(b"alloc\0")),
-            sel(b"initWithData:\0"),
-            data,
-        );
+        let image = send1(send0(class(b"NSImage\0"), sel(b"alloc\0")), sel(b"initWithData:\0"), data);
         if image.is_null() {
             return Err("not an image".into());
         }

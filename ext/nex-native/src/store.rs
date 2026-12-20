@@ -14,10 +14,10 @@ use std::rc::Rc;
 
 use futures_channel::{mpsc, oneshot};
 use futures_util::StreamExt;
-use nex_core::client::{self, ClientEvent, Connection, Origin};
-use nex_core::emu::{EmuEvent, Emulator};
 use nsh_core::JsonValue;
 use nsh_core::prelude::*;
+use nex_core::client::{self, ClientEvent, Connection, Origin};
+use nex_core::emu::{EmuEvent, Emulator};
 
 use crate::paint::{CursorPaint, Highlights, Renderer, RowPaint, Theme};
 use crate::rows::{Drawn, place};
@@ -104,11 +104,7 @@ impl RowSlot {
         thread_local! {
             static NEXT: Cell<u64> = const { Cell::new(0) };
         }
-        RowSlot {
-            id: NEXT.replace(NEXT.get() + 1),
-            paint: signal(paint),
-            at: signal(at),
-        }
+        RowSlot { id: NEXT.replace(NEXT.get() + 1), paint: signal(paint), at: signal(at) }
     }
 }
 
@@ -144,10 +140,7 @@ pub fn store() -> Rc<Store> {
     let s = owner.run(|| {
         Rc::new(Store {
             conn: RefCell::new(None),
-            status: signal(Status {
-                state: "idle".into(),
-                ..Status::default()
-            }),
+            status: signal(Status { state: "idle".into(), ..Status::default() }),
             model: signal(JsonValue::Null),
             raw: RefCell::new(Model::default()),
             terms: RefCell::new(HashMap::new()),
@@ -189,38 +182,21 @@ impl Store {
             let Some(c) = conn.as_ref() else {
                 return Reply::Error("Not connected to the Nex server.".into());
             };
-            if c.protocol < 5
-                && matches!(
-                    request,
-                    Request::NewFloat { .. }
-                        | Request::FloatPane { .. }
-                        | Request::MinimizeFloat { .. }
-                )
-            {
+            if c.protocol < 5 && matches!(request, Request::NewFloat { .. } | Request::FloatPane { .. } | Request::MinimizeFloat { .. }) {
                 return Reply::Error("The running Nex server is older and has no floating panes: restart it to use them.".into());
             }
-            if c.protocol < 6
-                && matches!(
-                    request,
-                    Request::NewHiddenPane { .. } | Request::HidePane { .. }
-                )
-            {
+            if c.protocol < 6 && matches!(request, Request::NewHiddenPane { .. } | Request::HidePane { .. }) {
                 return Reply::Error("The running Nex server is older and cannot take a pane out of its tab: restart it to use this.".into());
             }
             let id = crate::stats::request(c, request);
             self.replies.borrow_mut().insert(id, tx);
         }
-        rx.await.unwrap_or_else(|_| {
-            Reply::Error("The connection closed before the server answered.".into())
-        })
+        rx.await.unwrap_or_else(|_| Reply::Error("The connection closed before the server answered.".into()))
     }
 
     /// The text of `pane`'s terminal, if this window has it.
     pub fn text_of(&self, pane: PaneId) -> Option<String> {
-        self.terms
-            .borrow()
-            .get(&pane)
-            .map(|t| t.emu.borrow().text())
+        self.terms.borrow().get(&pane).map(|t| t.emu.borrow().text())
     }
 
     /// The terminal of `pane`, made (and attached) on first use.
@@ -277,11 +253,7 @@ impl Store {
             return;
         }
         t.requested.set((cols, rows));
-        self.send(ClientMsg::Resize {
-            pane: t.id,
-            cols,
-            rows,
-        });
+        self.send(ClientMsg::Resize { pane: t.id, cols, rows });
     }
 
     pub fn input(&self, pane: PaneId, data: Vec<u8>) {
@@ -450,23 +422,15 @@ impl Store {
                     let _ = tx.send(reply);
                 }
             }
-            ServerMsg::Snapshot {
-                pane,
-                cols,
-                rows,
-                data,
-            } => {
-                let Some(t) = self.terms.borrow().get(&pane).cloned() else {
-                    return;
-                };
+            ServerMsg::Snapshot { pane, cols, rows, data } => {
+                let Some(t) = self.terms.borrow().get(&pane).cloned() else { return };
                 {
                     // libghostty rebuilds the whole terminal from it.
                     let palette = t.emu.borrow().palette().clone();
-                    let mut fresh =
-                        Emulator::from_snapshot(&data, SCROLLBACK).unwrap_or_else(|e| {
-                            log::warn!("pane {pane}: {e}");
-                            Emulator::new(cols, rows, SCROLLBACK)
-                        });
+                    let mut fresh = Emulator::from_snapshot(&data, SCROLLBACK).unwrap_or_else(|e| {
+                        log::warn!("pane {pane}: {e}");
+                        Emulator::new(cols, rows, SCROLLBACK)
+                    });
                     fresh.set_palette(palette);
                     *t.emu.borrow_mut() = fresh;
                     *t.renderer.borrow_mut() = Renderer::new();
@@ -479,17 +443,13 @@ impl Store {
                 self.mark_dirty(pane);
             }
             ServerMsg::Output { pane, data } => {
-                let Some(t) = self.terms.borrow().get(&pane).cloned() else {
-                    return;
-                };
+                let Some(t) = self.terms.borrow().get(&pane).cloned() else { return };
                 t.emu.borrow_mut().feed(&data);
                 self.drain_events(&t);
                 self.mark_dirty(pane);
             }
             ServerMsg::Resized { pane, cols, rows } => {
-                let Some(t) = self.terms.borrow().get(&pane).cloned() else {
-                    return;
-                };
+                let Some(t) = self.terms.borrow().get(&pane).cloned() else { return };
                 t.emu.borrow_mut().resize(cols, rows);
                 self.mark_dirty(pane);
             }
@@ -505,9 +465,7 @@ impl Store {
                     PaneEvent::Clipboard { text } => {
                         serde_json::json!({ "type": "clipboard", "pane": pane, "text": text })
                     }
-                    PaneEvent::Exited { code } => {
-                        serde_json::json!({ "type": "exited", "pane": pane, "code": code })
-                    }
+                    PaneEvent::Exited { code } => serde_json::json!({ "type": "exited", "pane": pane, "code": code }),
                     PaneEvent::CommandFinished { code, millis } => serde_json::json!({
                         "type": "commandFinished", "pane": pane, "code": code, "millis": millis
                     }),
@@ -547,14 +505,8 @@ impl PaneTerm {
         let highlights = self.highlights.borrow().clone();
         let (frame, scroll) = {
             let emu = self.emu.borrow();
-            let frame = self
-                .renderer
-                .borrow_mut()
-                .frame(emu.terminal(), &theme, &highlights, full);
-            (
-                frame,
-                (emu.display_offset(), emu.history(), emu.rows() as usize),
-            )
+            let frame = self.renderer.borrow_mut().frame(emu.terminal(), &theme, &highlights, full);
+            (frame, (emu.display_offset(), emu.history(), emu.rows() as usize))
         };
         batch(|| self.show(frame.rows as usize, frame.changed));
         if self.cols.get_untracked() != frame.cols {
@@ -581,9 +533,7 @@ impl PaneTerm {
         }
         let (old, slots): (Vec<Drawn>, Vec<RowSlot>) = self.rows.take().into_iter().unzip();
         let blank = Drawn::new(Rc::default());
-        let mut new: Vec<Drawn> = (0..count)
-            .map(|y| old.get(y).unwrap_or(&blank).clone())
-            .collect();
+        let mut new: Vec<Drawn> = (0..count).map(|y| old.get(y).unwrap_or(&blank).clone()).collect();
         for (y, paint) in changed {
             if let Some(row) = new.get_mut(y as usize) {
                 let drawn = Drawn::new(Rc::new(paint));
@@ -597,34 +547,34 @@ impl PaneTerm {
         if top.abs() > STRIP {
             top = 0;
         }
-        let rows: Vec<(Drawn, RowSlot)> =
-            new.into_iter()
-                .zip(placed.from)
-                .enumerate()
-                .map(|(y, (mut row, from))| {
-                    let at = top + y as i32;
-                    let slot = match from {
-                        Some(i) => slots[i],
-                        None => self.spare.borrow_mut().pop().unwrap_or_else(|| {
-                            self.owner.run(|| RowSlot::new(row.paint.clone(), at))
-                        }),
-                    };
-                    match from.map(|i| &old[i]) {
-                        Some(was) if was.same(&row) => row = was.clone(),
-                        _ => slot.paint.set(row.paint.clone()),
-                    }
-                    if slot.at.get_untracked() != at {
-                        slot.at.set(at);
-                    }
-                    (row, slot)
-                })
-                .collect();
+        let rows: Vec<(Drawn, RowSlot)> = new
+            .into_iter()
+            .zip(placed.from)
+            .enumerate()
+            .map(|(y, (mut row, from))| {
+                let at = top + y as i32;
+                let slot = match from {
+                    Some(i) => slots[i],
+                    None => self
+                        .spare
+                        .borrow_mut()
+                        .pop()
+                        .unwrap_or_else(|| self.owner.run(|| RowSlot::new(row.paint.clone(), at))),
+                };
+                match from.map(|i| &old[i]) {
+                    Some(was) if was.same(&row) => row = was.clone(),
+                    _ => slot.paint.set(row.paint.clone()),
+                }
+                if slot.at.get_untracked() != at {
+                    slot.at.set(at);
+                }
+                (row, slot)
+            })
+            .collect();
         if slots.len() != rows.len() {
             let mut all: Vec<RowSlot> = rows.iter().map(|(_, s)| *s).collect();
             all.sort_unstable_by_key(|s| s.id);
-            self.spare
-                .borrow_mut()
-                .extend(slots.iter().filter(|s| !all.contains(s)));
+            self.spare.borrow_mut().extend(slots.iter().filter(|s| !all.contains(s)));
             self.slots.set(all);
         }
         *self.rows.borrow_mut() = rows;
@@ -635,11 +585,7 @@ impl PaneTerm {
 
     /// What screen row `y` shows.
     pub fn row(&self, y: usize) -> Rc<RowPaint> {
-        self.rows
-            .borrow()
-            .get(y)
-            .map(|(d, _)| d.paint.clone())
-            .unwrap_or_default()
+        self.rows.borrow().get(y).map(|(d, _)| d.paint.clone()).unwrap_or_default()
     }
 
     /// Draw with `theme` from the next frame on.

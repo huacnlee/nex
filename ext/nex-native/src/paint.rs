@@ -8,16 +8,12 @@
 //! characters, fallback fonts and symbols never push the rest of the line
 //! off the grid.
 
-use nex_core::emu::Palette;
-use nex_core::emu::ghostty_vt::Terminal;
-use nex_core::emu::ghostty_vt::render::{
-    CellIteration, CellIterator, CursorVisualStyle, Dirty, RenderState, RowIterator,
-};
-use nex_core::emu::ghostty_vt::screen::{CellContentTag, CellWide};
-use nex_core::emu::ghostty_vt::style::{
-    Id as StyleId, PaletteIndex, RgbColor, Style, StyleColor, Underline,
-};
 use nsh_core::JsonValue;
+use nex_core::emu::ghostty_vt::render::{CellIteration, CellIterator, CursorVisualStyle, Dirty, RenderState, RowIterator};
+use nex_core::emu::ghostty_vt::screen::{CellContentTag, CellWide};
+use nex_core::emu::ghostty_vt::style::{Id as StyleId, PaletteIndex, RgbColor, Style, StyleColor, Underline};
+use nex_core::emu::ghostty_vt::Terminal;
+use nex_core::emu::Palette;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Rgb {
@@ -28,11 +24,7 @@ pub struct Rgb {
 
 impl From<RgbColor> for Rgb {
     fn from(c: RgbColor) -> Self {
-        Rgb {
-            r: c.r,
-            g: c.g,
-            b: c.b,
-        }
+        Rgb { r: c.r, g: c.g, b: c.b }
     }
 }
 
@@ -48,11 +40,7 @@ pub fn hex(s: &str) -> Option<Rgb> {
         return None;
     }
     let v = u32::from_str_radix(s, 16).ok()?;
-    Some(Rgb {
-        r: (v >> 16) as u8,
-        g: (v >> 8) as u8,
-        b: v as u8,
-    })
+    Some(Rgb { r: (v >> 16) as u8, g: (v >> 8) as u8, b: v as u8 })
 }
 
 /// Whether bold text promotes standard ANSI colours (0–7) to their bright
@@ -88,28 +76,12 @@ impl Default for Theme {
     fn default() -> Self {
         let palette = Palette::default();
         Theme {
-            selection_bg: Rgb {
-                r: 0x26,
-                g: 0x4a,
-                b: 0x78,
-            },
+            selection_bg: Rgb { r: 0x26, g: 0x4a, b: 0x78 },
             selection_fg: None,
             cursor_text: palette.background.into(),
-            match_bg: Rgb {
-                r: 0x5c,
-                g: 0x4f,
-                b: 0x12,
-            },
-            current_match_bg: Rgb {
-                r: 0xf4,
-                g: 0xd7,
-                b: 0x22,
-            },
-            match_fg: Rgb {
-                r: 0x14,
-                g: 0x16,
-                b: 0x1a,
-            },
+            match_bg: Rgb { r: 0x5c, g: 0x4f, b: 0x12 },
+            current_match_bg: Rgb { r: 0xf4, g: 0xd7, b: 0x22 },
+            match_fg: Rgb { r: 0x14, g: 0x16, b: 0x1a },
             minimum_contrast: 1.0,
             force_palette: false,
             bold_is_bright: BoldBright::Off,
@@ -165,23 +137,14 @@ impl Theme {
                 }
             }
         }
-        t.minimum_contrast = v
-            .get("minimumContrast")
-            .and_then(|b| b.as_f64())
-            .unwrap_or(1.0) as f32;
-        t.force_palette = v
-            .get("forceThemePalette")
-            .and_then(|b| b.as_bool())
-            .unwrap_or(false);
+        t.minimum_contrast = v.get("minimumContrast").and_then(|b| b.as_f64()).unwrap_or(1.0) as f32;
+        t.force_palette = v.get("forceThemePalette").and_then(|b| b.as_bool()).unwrap_or(false);
         t.bold_is_bright = match v.get("boldBrightColors").and_then(|s| s.as_str()) {
             Some("ansi") => BoldBright::Ansi,
             Some("always") => BoldBright::Always,
             Some("off") => BoldBright::Off,
             _ => {
-                if v.get("boldIsBright")
-                    .and_then(|b| b.as_bool())
-                    .unwrap_or(false)
-                {
+                if v.get("boldIsBright").and_then(|b| b.as_bool()).unwrap_or(false) {
                     BoldBright::Ansi
                 } else {
                     BoldBright::Off
@@ -245,17 +208,8 @@ impl RowPaint {
     /// Whether both draw the same: all but how wide the screen is, so a
     /// resize leaves the rows it does not wrap anew alone.
     pub fn draws_as(&self, other: &RowPaint) -> bool {
-        let RowPaint {
-            cols: _,
-            bgs,
-            texts,
-            decorations,
-            boxes,
-        } = self;
-        *texts == other.texts
-            && *bgs == other.bgs
-            && *decorations == other.decorations
-            && *boxes == other.boxes
+        let RowPaint { cols: _, bgs, texts, decorations, boxes } = self;
+        *texts == other.texts && *bgs == other.bgs && *decorations == other.decorations && *boxes == other.boxes
     }
 }
 
@@ -290,29 +244,18 @@ pub fn is_box(c: char) -> bool {
 /// (``), the half circles (``) and the solid triangles
 /// (``).
 pub fn is_powerline(c: char) -> bool {
-    matches!(
-        c as u32,
-        0xE0B0..=0xE0B7 | 0xE0B8 | 0xE0BA | 0xE0BC | 0xE0BE
-    )
+    matches!(c as u32, 0xE0B0..=0xE0B7 | 0xE0B8 | 0xE0BA | 0xE0BC | 0xE0BE)
 }
 
 fn blend(a: Rgb, b: Rgb, t: f32) -> Rgb {
     let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
-    Rgb {
-        r: m(a.r, b.r),
-        g: m(a.g, b.g),
-        b: m(a.b, b.b),
-    }
+    Rgb { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b) }
 }
 
 fn luminance(c: Rgb) -> f32 {
     let ch = |v: u8| {
         let v = v as f32 / 255.0;
-        if v <= 0.03928 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
+        if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
     };
     0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b)
 }
@@ -327,15 +270,7 @@ pub fn ensure_contrast(fg: Rgb, bg: Rgb, min: f32) -> Rgb {
     if min <= 1.0 || contrast(fg, bg) >= min {
         return fg;
     }
-    let target = if luminance(bg) > 0.5 {
-        Rgb::default()
-    } else {
-        Rgb {
-            r: 255,
-            g: 255,
-            b: 255,
-        }
-    };
+    let target = if luminance(bg) > 0.5 { Rgb::default() } else { Rgb { r: 255, g: 255, b: 255 } };
     let (mut lo, mut hi) = (0.0f32, 1.0f32);
     for _ in 0..8 {
         let mid = (lo + hi) / 2.0;
@@ -422,30 +357,16 @@ impl Renderer {
     }
 
     /// Reads what changed since the last frame (everything with `full`).
-    pub fn frame(
-        &mut self,
-        term: &Terminal,
-        theme: &Theme,
-        highlights: &Highlights,
-        full: bool,
-    ) -> Frame {
+    pub fn frame(&mut self, term: &Terminal, theme: &Theme, highlights: &Highlights, full: bool) -> Frame {
         let Ok(snapshot) = self.state.update(term) else {
             return Frame::default();
         };
         let cols = snapshot.cols().unwrap_or(0);
         let rows = snapshot.rows().unwrap_or(0);
         let colors = snapshot.colors().ok();
-        let default_fg: Rgb = colors
-            .as_ref()
-            .map(|c| c.foreground.into())
-            .unwrap_or(theme.fg());
-        let default_bg: Rgb = colors
-            .as_ref()
-            .map(|c| c.background.into())
-            .unwrap_or(theme.bg());
-        let all = full
-            || matches!(snapshot.dirty(), Ok(Dirty::Full))
-            || *highlights != self.last_highlights;
+        let default_fg: Rgb = colors.as_ref().map(|c| c.foreground.into()).unwrap_or(theme.fg());
+        let default_bg: Rgb = colors.as_ref().map(|c| c.background.into()).unwrap_or(theme.bg());
+        let all = full || matches!(snapshot.dirty(), Ok(Dirty::Full)) || *highlights != self.last_highlights;
         let mut changed = Vec::new();
         let row_hl = &mut self.row_highlights;
         if let Ok(mut row_iter) = self.rows.update(&snapshot) {
@@ -456,27 +377,16 @@ impl Renderer {
                     if changed.capacity() == 0 {
                         changed.reserve(rows as usize);
                     }
-                    let mut paint = RowPaint {
-                        cols,
-                        ..RowPaint::default()
-                    };
+                    let mut paint = RowPaint { cols, ..RowPaint::default() };
                     row_hl.clear();
-                    row_hl.extend(
-                        highlights
-                            .iter()
-                            .filter(|h| h.0 == y)
-                            .map(|h| (h.1, h.2, h.3)),
-                    );
+                    row_hl.extend(highlights.iter().filter(|h| h.0 == y).map(|h| (h.1, h.2, h.3)));
                     let ctx = RowCtx {
                         theme,
                         default_fg,
                         default_bg,
                         highlights: row_hl,
                         selection: row.selection().ok().flatten().map(|s| (s.start_x, s.end_x)),
-                        links: row
-                            .raw_row()
-                            .and_then(|r| r.has_hyperlink())
-                            .unwrap_or(true),
+                        links: row.raw_row().and_then(|r| r.has_hyperlink()).unwrap_or(true),
                     };
                     if let Ok(mut cell_iter) = self.cells.update(row) {
                         let mut cache = StyleCache::default();
@@ -526,11 +436,7 @@ impl Renderer {
             // (TUIs hide it and draw their own): the input method follows it.
             Some(c) if c.viewport.is_some() => {
                 let v = c.viewport.unwrap();
-                CursorPaint {
-                    x: v.x,
-                    y: v.y,
-                    ..CursorPaint::default()
-                }
+                CursorPaint { x: v.x, y: v.y, ..CursorPaint::default() }
             }
             _ => CursorPaint::default(),
         };
@@ -538,13 +444,7 @@ impl Renderer {
         if self.last_highlights != *highlights {
             self.last_highlights.clone_from(highlights);
         }
-        Frame {
-            cols,
-            rows,
-            changed,
-            cursor,
-            background: default_bg,
-        }
+        Frame { cols, rows, changed, cursor, background: default_bg }
     }
 }
 
@@ -552,13 +452,7 @@ impl Renderer {
 /// codepoints than fit fall back to a heap read).
 const GRAPHEME_BUF: usize = 8;
 
-fn paint_cell(
-    paint: &mut RowPaint,
-    cell: &CellIteration<'_>,
-    x: u16,
-    ctx: &RowCtx<'_>,
-    cache: &mut StyleCache,
-) {
+fn paint_cell(paint: &mut RowPaint, cell: &CellIteration<'_>, x: u16, ctx: &RowCtx<'_>, cache: &mut StyleCache) {
     let theme = ctx.theme;
     let raw = cell.raw_cell().ok();
     let wide = raw.and_then(|r| r.wide().ok()).unwrap_or(CellWide::Narrow);
@@ -580,11 +474,7 @@ fn paint_cell(
     // A text cell's background is its style's; a cell without text may
     // carry one of its own (libghostty's background-only cells).
     let tag = raw.and_then(|r| r.content_tag().ok());
-    let text_cell = id.is_some()
-        && matches!(
-            tag,
-            Some(CellContentTag::Codepoint | CellContentTag::CodepointGrapheme)
-        );
+    let text_cell = id.is_some() && matches!(tag, Some(CellContentTag::Codepoint | CellContentTag::CodepointGrapheme));
     let mut bg_opt: Option<Rgb> = match cache.bg {
         Some(bg) if text_cell => bg,
         _ => {
@@ -596,26 +486,8 @@ fn paint_cell(
         }
     };
     let (bold, italic, faint, invisible, inverse, strike, overline, underline) = match &style {
-        Some(s) => (
-            s.bold,
-            s.italic,
-            s.faint,
-            s.invisible,
-            s.inverse,
-            s.strikethrough,
-            s.overline,
-            s.underline,
-        ),
-        None => (
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-            Underline::None,
-        ),
+        Some(s) => (s.bold, s.italic, s.faint, s.invisible, s.inverse, s.strikethrough, s.overline, s.underline),
+        None => (false, false, false, false, false, false, false, Underline::None),
     };
     if bold && theme.bold_is_bright != BoldBright::Off {
         let ansi_idx = style.and_then(|s| match s.fg_color {
@@ -642,18 +514,10 @@ fn paint_cell(
     }
     let hl = ctx.highlights.iter().find(|(a, b, _)| x >= *a && x <= *b);
     if let Some((_, _, current)) = hl {
-        bg_opt = Some(if *current {
-            theme.current_match_bg
-        } else {
-            theme.match_bg
-        });
+        bg_opt = Some(if *current { theme.current_match_bg } else { theme.match_bg });
         fg = theme.match_fg;
         if !*current {
-            fg = Rgb {
-                r: 0xf4,
-                g: 0xf4,
-                b: 0xf4,
-            };
+            fg = Rgb { r: 0xf4, g: 0xf4, b: 0xf4 };
         }
         alpha = 1.0;
     } else if ctx.selection.is_some_and(|(a, b)| x >= a && x <= b) {
@@ -693,40 +557,13 @@ fn paint_cell(
         _ => None,
     };
     if let Some(k) = kind {
-        push_decoration(
-            &mut paint.decorations,
-            Decoration {
-                col: x,
-                cells,
-                color: fg,
-                underline: Some(k),
-                overline: false,
-            },
-        );
+        push_decoration(&mut paint.decorations, Decoration { col: x, cells, color: fg, underline: Some(k), overline: false });
     }
     if strike {
-        push_decoration(
-            &mut paint.decorations,
-            Decoration {
-                col: x,
-                cells,
-                color: fg,
-                underline: None,
-                overline: false,
-            },
-        );
+        push_decoration(&mut paint.decorations, Decoration { col: x, cells, color: fg, underline: None, overline: false });
     }
     if overline {
-        push_decoration(
-            &mut paint.decorations,
-            Decoration {
-                col: x,
-                cells,
-                color: fg,
-                underline: None,
-                overline: true,
-            },
-        );
+        push_decoration(&mut paint.decorations, Decoration { col: x, cells, color: fg, underline: None, overline: true });
     }
 
     let mut buf = ['\0'; GRAPHEME_BUF];
@@ -778,43 +615,18 @@ fn paint_cell(
     }
     if graphemes.len() == 1 && c.is_ascii() {
         match paint.texts.last_mut() {
-            Some(r)
-                if !r.centred
-                    && r.fg == fg
-                    && r.bold == bold
-                    && r.italic == italic
-                    && r.alpha == alpha
-                    && r.col + r.cells == x =>
-            {
+            Some(r) if !r.centred && r.fg == fg && r.bold == bold && r.italic == italic && r.alpha == alpha && r.col + r.cells == x => {
                 r.text.push(c);
                 r.cells += 1;
             }
             _ => {
                 let mut text = String::with_capacity(16);
                 text.push(c);
-                paint.texts.push(TextRun {
-                    col: x,
-                    cells: 1,
-                    text,
-                    fg,
-                    bold,
-                    italic,
-                    centred: false,
-                    alpha,
-                })
+                paint.texts.push(TextRun { col: x, cells: 1, text, fg, bold, italic, centred: false, alpha })
             }
         }
     } else {
-        paint.texts.push(TextRun {
-            col: x,
-            cells,
-            text: graphemes.iter().collect(),
-            fg,
-            bold,
-            italic,
-            centred: true,
-            alpha,
-        });
+        paint.texts.push(TextRun { col: x, cells, text: graphemes.iter().collect(), fg, bold, italic, centred: true, alpha });
     }
 }
 
@@ -834,20 +646,8 @@ mod tests {
         e.feed("ab \x1b[31mcd\x1b[0m 中e".as_bytes());
         let f = frame(&e);
         let row0 = &f.changed.iter().find(|(y, _)| *y == 0).unwrap().1;
-        let texts: Vec<(u16, &str, bool)> = row0
-            .texts
-            .iter()
-            .map(|r| (r.col, r.text.as_str(), r.centred))
-            .collect();
-        assert_eq!(
-            texts,
-            vec![
-                (0, "ab", false),
-                (3, "cd", false),
-                (6, "中", true),
-                (8, "e", false)
-            ]
-        );
+        let texts: Vec<(u16, &str, bool)> = row0.texts.iter().map(|r| (r.col, r.text.as_str(), r.centred)).collect();
+        assert_eq!(texts, vec![(0, "ab", false), (3, "cd", false), (6, "中", true), (8, "e", false)]);
         assert_eq!(row0.texts[2].cells, 2);
     }
 
@@ -895,11 +695,7 @@ mod tests {
         let row0 = &f.changed[0].1;
         let boxes: Vec<(u16, char)> = row0.boxes.iter().map(|b| (b.col, b.c)).collect();
         assert_eq!(boxes, vec![(2, '\u{E0B0}'), (3, '\u{E0B4}')]);
-        let texts: Vec<(u16, &str)> = row0
-            .texts
-            .iter()
-            .map(|r| (r.col, r.text.as_str()))
-            .collect();
+        let texts: Vec<(u16, &str)> = row0.texts.iter().map(|r| (r.col, r.text.as_str())).collect();
         assert_eq!(texts, vec![(0, "\u{F179}"), (1, "a")]);
     }
 
@@ -928,29 +724,8 @@ mod tests {
 
     #[test]
     fn contrast_is_raised_when_asked() {
-        let out = ensure_contrast(
-            Rgb {
-                r: 40,
-                g: 40,
-                b: 40,
-            },
-            Rgb {
-                r: 20,
-                g: 20,
-                b: 20,
-            },
-            4.5,
-        );
-        assert!(
-            contrast(
-                out,
-                Rgb {
-                    r: 20,
-                    g: 20,
-                    b: 20
-                }
-            ) >= 4.4
-        );
+        let out = ensure_contrast(Rgb { r: 40, g: 40, b: 40 }, Rgb { r: 20, g: 20, b: 20 }, 4.5);
+        assert!(contrast(out, Rgb { r: 20, g: 20, b: 20 }) >= 4.4);
     }
 
     #[test]
@@ -963,18 +738,8 @@ mod tests {
         let mut r = Renderer::new();
         let f = r.frame(e.terminal(), &theme, &Vec::new(), true);
         let run = &f.changed[0].1.texts[0];
-        let allowed: Vec<Rgb> = theme
-            .palette
-            .ansi
-            .iter()
-            .map(|&c| Rgb::from(c))
-            .chain(std::iter::once(theme.fg()))
-            .collect();
-        assert!(
-            allowed.contains(&run.fg),
-            "expected a theme palette colour, got {:?}",
-            run.fg
-        );
+        let allowed: Vec<Rgb> = theme.palette.ansi.iter().map(|&c| Rgb::from(c)).chain(std::iter::once(theme.fg())).collect();
+        assert!(allowed.contains(&run.fg), "expected a theme palette colour, got {:?}", run.fg);
     }
 
     #[test]
@@ -1018,24 +783,15 @@ fn color_dist(a: Rgb, b: Rgb) -> i64 {
 
 /// Lifts a colour gently toward bright white for "Bold text uses bright colors: Always".
 fn brighten(c: Rgb) -> Rgb {
-    let lift = |v: u8| {
-        ((v as f32 * 1.25)
-            .min(255.0)
-            .max((v as f32) + 28.0)
-            .min(255.0)) as u8
-    };
-    Rgb {
-        r: lift(c.r),
-        g: lift(c.g),
-        b: lift(c.b),
-    }
+    let lift = |v: u8| ((v as f32 * 1.25).min(255.0).max((v as f32) + 28.0).min(255.0)) as u8;
+    Rgb { r: lift(c.r), g: lift(c.g), b: lift(c.b) }
 }
 
 /// Frame and draw timings: `cargo test --release -- --ignored --nocapture bench_`.
 #[cfg(test)]
 mod bench {
     use super::*;
-    use crate::draw::{Metrics, draw};
+    use crate::draw::{draw, Metrics};
     use nex_core::emu::Emulator;
     use std::hint::black_box;
     use std::time::{Duration, Instant};
@@ -1052,26 +808,13 @@ mod bench {
             *seed ^= *seed << 17;
             *seed
         };
-        const WORDS: &[&str] = &[
-            "src",
-            "target",
-            "Cargo.toml",
-            "README.md",
-            "main.rs",
-            "node_modules",
-            "index.ts",
-            "server",
-            "paint",
-            "terminal",
-        ];
+        const WORDS: &[&str] = &["src", "target", "Cargo.toml", "README.md", "main.rs", "node_modules", "index.ts", "server", "paint", "terminal"];
         let w = |n: &mut dyn FnMut() -> u64| WORDS[(n() % WORDS.len() as u64) as usize];
         match next() % 6 {
             0 => {
                 for _ in 0..12 {
                     let word = w(&mut next);
-                    out.push_str(&format!(
-                        "\x1b[01;34m{word}\x1b[0m  \x1b[01;32mrun.sh\x1b[0m  "
-                    ));
+                    out.push_str(&format!("\x1b[01;34m{word}\x1b[0m  \x1b[01;32mrun.sh\x1b[0m  "));
                 }
             }
             1 => {
@@ -1086,9 +829,7 @@ mod bench {
                 for _ in 0..14 {
                     let (r, g, b) = (next() % 256, next() % 256, next() % 256);
                     let word = w(&mut next);
-                    out.push_str(&format!(
-                        "\x1b[1;38;2;{r};{g};{b};48;2;20;30;40m{word}\x1b[0m \x1b[4mlink\x1b[0m "
-                    ));
+                    out.push_str(&format!("\x1b[1;38;2;{r};{g};{b};48;2;20;30;40m{word}\x1b[0m \x1b[4mlink\x1b[0m "));
                 }
             }
             3 => {
@@ -1141,33 +882,15 @@ mod bench {
 
     /// The renderer under test, and the reference it replaced.
     trait Frames {
-        fn frame(
-            &mut self,
-            term: &nex_core::emu::ghostty_vt::Terminal,
-            theme: &Theme,
-            hl: &Highlights,
-            full: bool,
-        ) -> Frame;
+        fn frame(&mut self, term: &nex_core::emu::ghostty_vt::Terminal, theme: &Theme, hl: &Highlights, full: bool) -> Frame;
     }
     impl Frames for Renderer {
-        fn frame(
-            &mut self,
-            term: &nex_core::emu::ghostty_vt::Terminal,
-            theme: &Theme,
-            hl: &Highlights,
-            full: bool,
-        ) -> Frame {
+        fn frame(&mut self, term: &nex_core::emu::ghostty_vt::Terminal, theme: &Theme, hl: &Highlights, full: bool) -> Frame {
             Renderer::frame(self, term, theme, hl, full)
         }
     }
     impl Frames for super::reference::Reference {
-        fn frame(
-            &mut self,
-            term: &nex_core::emu::ghostty_vt::Terminal,
-            theme: &Theme,
-            hl: &Highlights,
-            full: bool,
-        ) -> Frame {
+        fn frame(&mut self, term: &nex_core::emu::ghostty_vt::Terminal, theme: &Theme, hl: &Highlights, full: bool) -> Frame {
             super::reference::Reference::frame(self, term, theme, hl, full)
         }
     }
@@ -1223,15 +946,7 @@ mod bench {
             e.feed(lines[0].as_bytes());
             r.frame(e.terminal(), &theme, &hl, false).changed.len()
         };
-        Timings {
-            full,
-            with_hl,
-            idle,
-            one,
-            scroll,
-            scroll_feed: feed_time / 1000,
-            scrolled,
-        }
+        Timings { full, with_hl, idle, one, scroll, scroll_feed: feed_time / 1000, scrolled }
     }
 
     #[test]
@@ -1286,56 +1001,24 @@ mod bench {
         let ops = |old: bool| -> Vec<usize> {
             f.changed
                 .iter()
-                .map(|(_, p)| {
-                    if old {
-                        crate::draw::reference::draw(p, &m)
-                    } else {
-                        draw(p, &m)
-                    }
-                    .finish()
-                    .ops
-                    .len()
-                })
+                .map(|(_, p)| if old { crate::draw::reference::draw(p, &m) } else { draw(p, &m) }.finish().ops.len())
                 .collect()
         };
         let (ops_b, ops_a) = (ops(true), ops(false));
         let avg = |v: &[usize]| v.iter().sum::<usize>() as f64 / v.len() as f64;
         let runs: usize = f.changed.iter().map(|(_, p)| p.texts.len()).sum();
 
-        println!(
-            "== native render benches: {COLS}x{ROWS}, mixed content (best of 3, per frame) =="
-        );
+        println!("== native render benches: {COLS}x{ROWS}, mixed content (best of 3, per frame) ==");
         println!("{:<40} {:>10} {:>10}", "", "before", "after");
-        let row = |name: &str, b: Duration, a: Duration| {
-            println!("{name:<40} {:>8.1}us {:>8.1}us", us(b), us(a))
-        };
+        let row = |name: &str, b: Duration, a: Duration| println!("{name:<40} {:>8.1}us {:>8.1}us", us(b), us(a));
         row("Renderer::frame full", before.full, after.full);
-        row(
-            "Renderer::frame full + highlights",
-            before.with_hl,
-            after.with_hl,
-        );
+        row("Renderer::frame full + highlights", before.with_hl, after.with_hl);
         row("Renderer::frame nothing changed", before.idle, after.idle);
-        row(
-            "Renderer::frame one row (incl. feed)",
-            before.one,
-            after.one,
-        );
-        row(
-            "Renderer::frame full scroll (incl. feed)",
-            before.scroll,
-            after.scroll,
-        );
+        row("Renderer::frame one row (incl. feed)", before.one, after.one);
+        row("Renderer::frame full scroll (incl. feed)", before.scroll, after.scroll);
         row("  of which feed", before.scroll_feed, after.scroll_feed);
-        row(
-            &format!("draw::draw all {} rows", f.changed.len()),
-            draw_before,
-            draw_after,
-        );
-        println!(
-            "rows rebuilt on a scroll: {} / {}",
-            after.scrolled, before.scrolled
-        );
+        row(&format!("draw::draw all {} rows", f.changed.len()), draw_before, draw_after);
+        println!("rows rebuilt on a scroll: {} / {}", after.scrolled, before.scrolled);
         println!(
             "draw ops per row: avg {:.1} -> {:.1}, max {} -> {}; text runs per row avg {:.1}",
             avg(&ops_b),
@@ -1370,45 +1053,25 @@ mod reference {
             }
         }
 
-        pub fn frame(
-            &mut self,
-            term: &Terminal,
-            theme: &Theme,
-            highlights: &Highlights,
-            full: bool,
-        ) -> Frame {
+        pub fn frame(&mut self, term: &Terminal, theme: &Theme, highlights: &Highlights, full: bool) -> Frame {
             let Ok(snapshot) = self.state.update(term) else {
                 return Frame::default();
             };
             let cols = snapshot.cols().unwrap_or(0);
             let rows = snapshot.rows().unwrap_or(0);
             let colors = snapshot.colors().ok();
-            let default_fg: Rgb = colors
-                .as_ref()
-                .map(|c| c.foreground.into())
-                .unwrap_or(theme.fg());
-            let default_bg: Rgb = colors
-                .as_ref()
-                .map(|c| c.background.into())
-                .unwrap_or(theme.bg());
-            let all = full
-                || matches!(snapshot.dirty(), Ok(Dirty::Full))
-                || *highlights != self.last_highlights;
+            let default_fg: Rgb = colors.as_ref().map(|c| c.foreground.into()).unwrap_or(theme.fg());
+            let default_bg: Rgb = colors.as_ref().map(|c| c.background.into()).unwrap_or(theme.bg());
+            let all = full || matches!(snapshot.dirty(), Ok(Dirty::Full)) || *highlights != self.last_highlights;
             let mut changed = Vec::new();
             if let Ok(mut row_iter) = self.rows.update(&snapshot) {
                 let mut y: u16 = 0;
                 while let Some(row) = row_iter.next() {
                     let dirty = all || row.dirty().unwrap_or(true);
                     if dirty {
-                        let mut paint = RowPaint {
-                            cols,
-                            ..RowPaint::default()
-                        };
-                        let hl: Vec<(u16, u16, bool)> = highlights
-                            .iter()
-                            .filter(|h| h.0 == y)
-                            .map(|h| (h.1, h.2, h.3))
-                            .collect();
+                        let mut paint = RowPaint { cols, ..RowPaint::default() };
+                        let hl: Vec<(u16, u16, bool)> =
+                            highlights.iter().filter(|h| h.0 == y).map(|h| (h.1, h.2, h.3)).collect();
                         if let Ok(mut cell_iter) = self.cells.update(row) {
                             let mut x: u16 = 0;
                             while let Some(cell) = cell_iter.next() {
@@ -1433,13 +1096,7 @@ mod reference {
             }
             let _ = snapshot.clean();
             self.last_highlights = highlights.clone();
-            Frame {
-                cols,
-                rows,
-                changed,
-                cursor: CursorPaint::default(),
-                background: default_bg,
-            }
+            Frame { cols, rows, changed, cursor: CursorPaint::default(), background: default_bg }
         }
     }
 
@@ -1459,34 +1116,11 @@ mod reference {
         }
         let cells: u16 = if matches!(wide, CellWide::Wide) { 2 } else { 1 };
         let style = cell.style().ok();
-        let mut fg: Rgb = cell
-            .fg_color()
-            .ok()
-            .flatten()
-            .map(Into::into)
-            .unwrap_or(default_fg);
+        let mut fg: Rgb = cell.fg_color().ok().flatten().map(Into::into).unwrap_or(default_fg);
         let mut bg_opt: Option<Rgb> = cell.bg_color().ok().flatten().map(Into::into);
         let (bold, italic, faint, invisible, inverse, strike, overline, underline) = match &style {
-            Some(s) => (
-                s.bold,
-                s.italic,
-                s.faint,
-                s.invisible,
-                s.inverse,
-                s.strikethrough,
-                s.overline,
-                s.underline,
-            ),
-            None => (
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                Underline::None,
-            ),
+            Some(s) => (s.bold, s.italic, s.faint, s.invisible, s.inverse, s.strikethrough, s.overline, s.underline),
+            None => (false, false, false, false, false, false, false, Underline::None),
         };
         if inverse {
             let bg = bg_opt.unwrap_or(default_bg);
@@ -1499,18 +1133,10 @@ mod reference {
         }
         let hl = highlights.iter().find(|(a, b, _)| x >= *a && x <= *b);
         if let Some((_, _, current)) = hl {
-            bg_opt = Some(if *current {
-                theme.current_match_bg
-            } else {
-                theme.match_bg
-            });
+            bg_opt = Some(if *current { theme.current_match_bg } else { theme.match_bg });
             fg = theme.match_fg;
             if !*current {
-                fg = Rgb {
-                    r: 0xf4,
-                    g: 0xf4,
-                    b: 0xf4,
-                };
+                fg = Rgb { r: 0xf4, g: 0xf4, b: 0xf4 };
             }
             alpha = 1.0;
         } else if cell.is_selected().unwrap_or(false) {
@@ -1539,40 +1165,13 @@ mod reference {
             _ => None,
         };
         if let Some(k) = kind {
-            push_decoration(
-                &mut paint.decorations,
-                Decoration {
-                    col: x,
-                    cells,
-                    color: fg,
-                    underline: Some(k),
-                    overline: false,
-                },
-            );
+            push_decoration(&mut paint.decorations, Decoration { col: x, cells, color: fg, underline: Some(k), overline: false });
         }
         if strike {
-            push_decoration(
-                &mut paint.decorations,
-                Decoration {
-                    col: x,
-                    cells,
-                    color: fg,
-                    underline: None,
-                    overline: false,
-                },
-            );
+            push_decoration(&mut paint.decorations, Decoration { col: x, cells, color: fg, underline: None, overline: false });
         }
         if overline {
-            push_decoration(
-                &mut paint.decorations,
-                Decoration {
-                    col: x,
-                    cells,
-                    color: fg,
-                    underline: None,
-                    overline: true,
-                },
-            );
+            push_decoration(&mut paint.decorations, Decoration { col: x, cells, color: fg, underline: None, overline: true });
         }
         let graphemes = cell.graphemes().unwrap_or_default();
         let Some(&c) = graphemes.first() else { return };
@@ -1595,39 +1194,14 @@ mod reference {
         }
         if graphemes.len() == 1 && c.is_ascii() {
             match paint.texts.last_mut() {
-                Some(r)
-                    if !r.centred
-                        && r.fg == fg
-                        && r.bold == bold
-                        && r.italic == italic
-                        && r.alpha == alpha
-                        && r.col + r.cells == x =>
-                {
+                Some(r) if !r.centred && r.fg == fg && r.bold == bold && r.italic == italic && r.alpha == alpha && r.col + r.cells == x => {
                     r.text.push(c);
                     r.cells += 1;
                 }
-                _ => paint.texts.push(TextRun {
-                    col: x,
-                    cells: 1,
-                    text: c.to_string(),
-                    fg,
-                    bold,
-                    italic,
-                    centred: false,
-                    alpha,
-                }),
+                _ => paint.texts.push(TextRun { col: x, cells: 1, text: c.to_string(), fg, bold, italic, centred: false, alpha }),
             }
         } else {
-            paint.texts.push(TextRun {
-                col: x,
-                cells,
-                text: graphemes.iter().collect(),
-                fg,
-                bold,
-                italic,
-                centred: true,
-                alpha,
-            });
+            paint.texts.push(TextRun { col: x, cells, text: graphemes.iter().collect(), fg, bold, italic, centred: true, alpha });
         }
     }
 
@@ -1637,9 +1211,9 @@ mod reference {
     /// renderer's frames equal the reference's, full and incremental.
     #[test]
     fn optimized_frames_equal_the_reference() {
-        use nex_core::emu::Emulator;
         use nex_core::emu::ghostty_vt::selection::Selection;
         use nex_core::emu::ghostty_vt::terminal::{Point, PointCoordinate};
+        use nex_core::emu::Emulator;
         let make = || {
             let mut e = Emulator::new(60, 16, 100);
             let mut s = String::new();
@@ -1655,12 +1229,8 @@ mod reference {
             s.push_str("\x1b[44m\x1b[2K   tail  \x1b[0m");
             e.feed(s.as_bytes());
             let t = e.terminal();
-            let a = t
-                .grid_ref(Point::Viewport(PointCoordinate { x: 5, y: 2 }))
-                .unwrap();
-            let b = t
-                .grid_ref(Point::Viewport(PointCoordinate { x: 20, y: 6 }))
-                .unwrap();
+            let a = t.grid_ref(Point::Viewport(PointCoordinate { x: 5, y: 2 })).unwrap();
+            let b = t.grid_ref(Point::Viewport(PointCoordinate { x: 20, y: 6 })).unwrap();
             let sel = Selection::new(a, b, false);
             t.set_selection(Some(&sel)).unwrap();
             e
@@ -1683,10 +1253,7 @@ mod reference {
                 assert_eq!(fa.changed.len(), 16);
                 assert_eq!(fa.changed, fb.changed);
                 // Incremental: a typed character, then scrolling output.
-                for step in [
-                    &b"\x1b[3;3Hx\x1b[16;1H"[..],
-                    "\r\n\x1b[1;31mmore\x1b[0m 中\r\nlines\r\n".as_bytes(),
-                ] {
+                for step in [&b"\x1b[3;3Hx\x1b[16;1H"[..], "\r\n\x1b[1;31mmore\x1b[0m 中\r\nlines\r\n".as_bytes()] {
                     ea.feed(step);
                     eb.feed(step);
                     let fa = a.frame(ea.terminal(), theme, hl, false);

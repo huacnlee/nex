@@ -11,10 +11,10 @@ use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::sync::{LazyLock, Mutex};
 
-use nex_core::client::Connection;
-use nex_core::proto::{ClientMsg, Reply, Request, ServerMsg};
 use nsh_core::JsonValue;
 use nsh_core::prelude::*;
+use nex_core::client::Connection;
+use nex_core::proto::{ClientMsg, Reply, Request, ServerMsg};
 use serde::ser::{self, Serialize, Serializer};
 use serde_json::json;
 
@@ -128,14 +128,7 @@ impl Recorder {
         self.recording = recording;
     }
 
-    fn record(
-        &mut self,
-        dir: Dir,
-        kind: &'static str,
-        detail: Option<String>,
-        pane: Option<u64>,
-        bytes: usize,
-    ) -> f64 {
+    fn record(&mut self, dir: Dir, kind: &'static str, detail: Option<String>, pane: Option<u64>, bytes: usize) -> f64 {
         let t = now_ms();
         self.seq += 1;
         match dir {
@@ -153,10 +146,7 @@ impl Recorder {
         k.1 += bytes as u64;
         let sec = (t / 1000.0) as u64;
         if self.seconds.back().is_none_or(|s| s.sec != sec) {
-            self.seconds.push_back(Second {
-                sec,
-                ..Second::default()
-            });
+            self.seconds.push_back(Second { sec, ..Second::default() });
             while self.seconds.len() > SECONDS {
                 self.seconds.pop_front();
             }
@@ -173,15 +163,7 @@ impl Recorder {
                 }
             }
         }
-        self.recent.push_back(Entry {
-            seq: self.seq,
-            t,
-            dir,
-            kind,
-            detail,
-            pane,
-            bytes,
-        });
+        self.recent.push_back(Entry { seq: self.seq, t, dir, kind, detail, pane, bytes });
         while self.recent.len() > RECENT {
             self.recent.pop_front();
         }
@@ -189,9 +171,7 @@ impl Recorder {
     }
 
     fn call(&mut self, index: usize) -> Option<&mut Call> {
-        index
-            .checked_sub(self.calls_base)
-            .and_then(|i| self.calls.get_mut(i))
+        index.checked_sub(self.calls_base).and_then(|i| self.calls.get_mut(i))
     }
 
     fn snapshot(&self) -> JsonValue {
@@ -202,16 +182,12 @@ impl Recorder {
             .map(|((dir, kind), (count, bytes))| json!({ "dir": dir.word(), "kind": kind, "count": count, "bytes": bytes }))
             .collect();
         kinds.sort_by_key(|k| std::cmp::Reverse(k["bytes"].as_u64().unwrap_or(0)));
-        let waiting_by: HashMap<&'static str, u64> =
-            self.pending.values().fold(HashMap::new(), |mut m, &i| {
-                if let Some(c) = i
-                    .checked_sub(self.calls_base)
-                    .and_then(|i| self.calls.get(i))
-                {
-                    *m.entry(c.method).or_default() += 1;
-                }
-                m
-            });
+        let waiting_by: HashMap<&'static str, u64> = self.pending.values().fold(HashMap::new(), |mut m, &i| {
+            if let Some(c) = i.checked_sub(self.calls_base).and_then(|i| self.calls.get(i)) {
+                *m.entry(c.method).or_default() += 1;
+            }
+            m
+        });
         let mut methods: Vec<_> = self
             .methods
             .iter()
@@ -343,31 +319,14 @@ pub fn incoming(msg: &ServerMsg) {
             r.record(Dir::In, kind, Some(detail), m.pane, m.bytes);
         }
         ServerMsg::Event { .. } => {
-            r.record(
-                Dir::In,
-                kind,
-                m.variants[1].map(str::to_owned),
-                m.pane,
-                m.bytes,
-            );
+            r.record(Dir::In, kind, m.variants[1].map(str::to_owned), m.pane, m.bytes);
         }
         ServerMsg::Model(model) => {
-            let detail = format!(
-                "v{} · {} sessions · {} panes",
-                model.version,
-                model.sessions.len(),
-                model.panes.len()
-            );
+            let detail = format!("v{} · {} sessions · {} panes", model.version, model.sessions.len(), model.panes.len());
             r.record(Dir::In, kind, Some(detail), None, m.bytes);
         }
         ServerMsg::Snapshot { cols, rows, .. } | ServerMsg::Resized { cols, rows, .. } => {
-            r.record(
-                Dir::In,
-                kind,
-                Some(format!("{cols}×{rows}")),
-                m.pane,
-                m.bytes,
-            );
+            r.record(Dir::In, kind, Some(format!("{cols}×{rows}")), m.pane, m.bytes);
         }
         _ => {
             r.record(Dir::In, kind, None, m.pane, m.bytes);
@@ -402,13 +361,7 @@ pub fn request(c: &Connection, request: Request) -> u64 {
     let m = measure(&msg);
     let method = m.variants[1].unwrap_or("?");
     with(|r| {
-        let sent = r.record(
-            Dir::Out,
-            "Request",
-            Some(method.to_owned()),
-            m.pane,
-            m.bytes,
-        );
+        let sent = r.record(Dir::Out, "Request", Some(method.to_owned()), m.pane, m.bytes);
         let s = r.methods.entry(method).or_default();
         s.count += 1;
         s.bytes_out += m.bytes as u64;
@@ -480,31 +433,18 @@ struct Measure {
 }
 
 fn measure<T: Serialize>(msg: &T) -> Measure {
-    let mut m = Measure {
-        bytes: 0,
-        variants: [None, None],
-        seen: 0,
-        pane: None,
-    };
+    let mut m = Measure { bytes: 0, variants: [None, None], seen: 0, pane: None };
     let _ = msg.serialize(&mut m);
     m.bytes += 4;
     m
 }
 
 fn varint(v: u64) -> usize {
-    if v == 0 {
-        1
-    } else {
-        (64 - v.leading_zeros() as usize).div_ceil(7)
-    }
+    if v == 0 { 1 } else { (64 - v.leading_zeros() as usize).div_ceil(7) }
 }
 
 fn varint128(v: u128) -> usize {
-    if v == 0 {
-        1
-    } else {
-        (128 - v.leading_zeros() as usize).div_ceil(7)
-    }
+    if v == 0 { 1 } else { (128 - v.leading_zeros() as usize).div_ceil(7) }
 }
 
 fn zigzag(v: i64) -> u64 {
@@ -646,13 +586,7 @@ impl<'a> Serializer for &'a mut Measure {
     fn serialize_newtype_struct<T: ?Sized + Serialize>(self, _: &'static str, v: &T) -> Done {
         v.serialize(self)
     }
-    fn serialize_newtype_variant<T: ?Sized + Serialize>(
-        self,
-        _: &'static str,
-        index: u32,
-        name: &'static str,
-        v: &T,
-    ) -> Done {
+    fn serialize_newtype_variant<T: ?Sized + Serialize>(self, _: &'static str, index: u32, name: &'static str, v: &T) -> Done {
         self.variant(index, name);
         v.serialize(self)
     }
@@ -666,13 +600,7 @@ impl<'a> Serializer for &'a mut Measure {
     fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self, Never> {
         Ok(self)
     }
-    fn serialize_tuple_variant(
-        self,
-        _: &'static str,
-        index: u32,
-        name: &'static str,
-        _: usize,
-    ) -> Result<Self, Never> {
+    fn serialize_tuple_variant(self, _: &'static str, index: u32, name: &'static str, _: usize) -> Result<Self, Never> {
         self.variant(index, name);
         Ok(self)
     }
@@ -683,13 +611,7 @@ impl<'a> Serializer for &'a mut Measure {
     fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Never> {
         Ok(self)
     }
-    fn serialize_struct_variant(
-        self,
-        _: &'static str,
-        index: u32,
-        name: &'static str,
-        _: usize,
-    ) -> Result<Self, Never> {
+    fn serialize_struct_variant(self, _: &'static str, index: u32, name: &'static str, _: usize) -> Result<Self, Never> {
         self.variant(index, name);
         Ok(self)
     }
@@ -794,21 +716,9 @@ mod tests {
     #[test]
     fn sizes_match_the_wire() {
         let msgs = [
-            ServerMsg::Output {
-                pane: 300,
-                data: vec![b'x'; 1000],
-            },
-            ServerMsg::Event {
-                pane: 2,
-                event: PaneEvent::Notify {
-                    title: Some("hi".into()),
-                    body: "body".into(),
-                },
-            },
-            ServerMsg::Reply {
-                id: 7,
-                reply: Reply::Tab(1, 2),
-            },
+            ServerMsg::Output { pane: 300, data: vec![b'x'; 1000] },
+            ServerMsg::Event { pane: 2, event: PaneEvent::Notify { title: Some("hi".into()), body: "body".into() } },
+            ServerMsg::Reply { id: 7, reply: Reply::Tab(1, 2) },
             ServerMsg::Model(Default::default()),
         ];
         for msg in &msgs {
@@ -817,10 +727,7 @@ mod tests {
         let m = measure(&msgs[1]);
         assert_eq!(m.variants, [Some("Event"), Some("Notify")]);
         assert_eq!(m.pane, Some(2));
-        let req = ClientMsg::Request {
-            id: 1,
-            request: Request::ClosePane { pane: 9 },
-        };
+        let req = ClientMsg::Request { id: 1, request: Request::ClosePane { pane: 9 } };
         let m = measure(&req);
         assert_eq!(m.bytes, wire(&req));
         assert_eq!(m.variants, [Some("Request"), Some("ClosePane")]);

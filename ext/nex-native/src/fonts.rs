@@ -23,11 +23,7 @@ fn tidy(names: Vec<String>) -> Vec<String> {
         .map(|n| n.trim().to_owned())
         .filter(|n| !n.is_empty() && !n.starts_with('.') && !n.starts_with('@'))
         .collect();
-    names.sort_by(|a, b| {
-        a.to_lowercase()
-            .cmp(&b.to_lowercase())
-            .then_with(|| a.cmp(b))
-    });
+    names.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
     names.dedup();
     names
 }
@@ -46,16 +42,10 @@ mod macos {
         fn CFArrayGetCount(array: *const c_void) -> CFIndex;
         fn CFArrayGetValueAtIndex(array: *const c_void, index: CFIndex) -> *const c_void;
         fn CFDictionaryGetValue(dict: *const c_void, key: *const c_void) -> *const c_void;
-        fn CFNumberGetValue(number: *const c_void, the_type: CFIndex, value_ptr: *mut c_void)
-        -> u8;
+        fn CFNumberGetValue(number: *const c_void, the_type: CFIndex, value_ptr: *mut c_void) -> u8;
         fn CFStringGetLength(string: *const c_void) -> CFIndex;
         fn CFStringGetMaximumSizeForEncoding(length: CFIndex, encoding: u32) -> CFIndex;
-        fn CFStringGetCString(
-            string: *const c_void,
-            buffer: *mut c_char,
-            size: CFIndex,
-            encoding: u32,
-        ) -> u8;
+        fn CFStringGetCString(string: *const c_void, buffer: *mut c_char, size: CFIndex, encoding: u32) -> u8;
         fn CFRelease(cf: *const c_void);
     }
 
@@ -66,13 +56,8 @@ mod macos {
         static kCTFontSymbolicTrait: *const c_void;
         fn CTFontManagerCopyAvailableFontFamilyNames() -> *const c_void;
         fn CTFontCollectionCreateFromAvailableFonts(options: *const c_void) -> *const c_void;
-        fn CTFontCollectionCreateMatchingFontDescriptors(
-            collection: *const c_void,
-        ) -> *const c_void;
-        fn CTFontDescriptorCopyAttribute(
-            descriptor: *const c_void,
-            attribute: *const c_void,
-        ) -> *const c_void;
+        fn CTFontCollectionCreateMatchingFontDescriptors(collection: *const c_void) -> *const c_void;
+        fn CTFontDescriptorCopyAttribute(descriptor: *const c_void, attribute: *const c_void) -> *const c_void;
     }
 
     unsafe fn cf_string_to_string(s: *const c_void) -> Option<String> {
@@ -134,11 +119,7 @@ mod macos {
                     let symbolic_num = CFDictionaryGetValue(traits, kCTFontSymbolicTrait);
                     let mut symbolic: i64 = 0;
                     let is_mono = !symbolic_num.is_null()
-                        && CFNumberGetValue(
-                            symbolic_num,
-                            CF_NUMBER_SINT64_TYPE,
-                            (&mut symbolic as *mut i64).cast(),
-                        ) != 0
+                        && CFNumberGetValue(symbolic_num, CF_NUMBER_SINT64_TYPE, (&mut symbolic as *mut i64).cast()) != 0
                         && (symbolic & CT_FONT_TRAIT_MONO_SPACE) != 0;
                     CFRelease(traits);
                     if !is_mono {
@@ -173,21 +154,14 @@ fn platform_monospaced_families() -> Vec<String> {
 #[cfg(windows)]
 fn enum_windows_families(monospaced_only: bool) -> Vec<String> {
     use windows_sys::Win32::Foundation::LPARAM;
-    use windows_sys::Win32::Graphics::Gdi::{
-        DEFAULT_CHARSET, EnumFontFamiliesExW, FIXED_PITCH, GetDC, LOGFONTW, ReleaseDC, TEXTMETRICW,
-    };
+    use windows_sys::Win32::Graphics::Gdi::{DEFAULT_CHARSET, EnumFontFamiliesExW, FIXED_PITCH, GetDC, LOGFONTW, ReleaseDC, TEXTMETRICW};
 
     struct State {
         names: Vec<String>,
         monospaced_only: bool,
     }
 
-    unsafe extern "system" fn each(
-        font: *const LOGFONTW,
-        _: *const TEXTMETRICW,
-        _: u32,
-        lparam: LPARAM,
-    ) -> i32 {
+    unsafe extern "system" fn each(font: *const LOGFONTW, _: *const TEXTMETRICW, _: u32, lparam: LPARAM) -> i32 {
         // SAFETY: GDI passes a valid LOGFONTW; `state` is the State below,
         // alive for the whole enumeration.
         unsafe {
@@ -202,10 +176,7 @@ fn enum_windows_families(monospaced_only: bool) -> Vec<String> {
         1
     }
 
-    let mut state = State {
-        names: Vec::new(),
-        monospaced_only,
-    };
+    let mut state = State { names: Vec::new(), monospaced_only };
     // SAFETY: the screen DC is released after use; a zeroed LOGFONTW with
     // DEFAULT_CHARSET and no face name enumerates every family; the
     // callback only writes into `state`, which outlives the call.
@@ -234,10 +205,7 @@ fn platform_monospaced_families() -> Vec<String> {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn platform_families() -> Vec<String> {
-    let Ok(out) = std::process::Command::new("fc-list")
-        .args([":", "family"])
-        .output()
-    else {
+    let Ok(out) = std::process::Command::new("fc-list").args([":", "family"]).output() else {
         return Vec::new();
     };
     fc_list_names(&String::from_utf8_lossy(&out.stdout))
@@ -245,10 +213,7 @@ fn platform_families() -> Vec<String> {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn platform_monospaced_families() -> Vec<String> {
-    let Ok(out) = std::process::Command::new("fc-list")
-        .args([":", "family", "spacing"])
-        .output()
-    else {
+    let Ok(out) = std::process::Command::new("fc-list").args([":", "family", "spacing"]).output() else {
         return Vec::new();
     };
     fc_list_monospaced(&String::from_utf8_lossy(&out.stdout))
@@ -284,9 +249,7 @@ fn fc_list_monospaced(output: &str) -> Vec<String> {
         let Some((families, spacing)) = line.rsplit_once(":spacing=") else {
             continue;
         };
-        let is_mono = spacing
-            .split(',')
-            .any(|v| v.trim().parse::<u32>().is_ok_and(|n| n >= 90));
+        let is_mono = spacing.split(',').any(|v| v.trim().parse::<u32>().is_ok_and(|n| n >= 90));
         if is_mono {
             mono_lines.push_str(families);
             mono_lines.push('\n');
@@ -311,35 +274,16 @@ mod tests {
 
     #[test]
     fn tidy_sorts_dedupes_and_drops_hidden() {
-        let names = [
-            "Menlo",
-            ".SF NS",
-            "",
-            "PingFang SC",
-            "menlo",
-            "@MS Gothic",
-            "Menlo",
-            " Hiragino Sans ",
-        ];
-        assert_eq!(
-            tidy(names.map(String::from).to_vec()),
-            ["Hiragino Sans", "Menlo", "menlo", "PingFang SC"]
-        );
+        let names = ["Menlo", ".SF NS", "", "PingFang SC", "menlo", "@MS Gothic", "Menlo", " Hiragino Sans "];
+        assert_eq!(tidy(names.map(String::from).to_vec()), ["Hiragino Sans", "Menlo", "menlo", "PingFang SC"]);
     }
 
     #[test]
     fn fc_list_splits_names_and_unescapes() {
-        let out =
-            "DejaVu Sans,DejaVu Sans Light\nNoto Sans CJK SC,Noto Sans CJK SC Regular\nFoo\\-Bar\n";
+        let out = "DejaVu Sans,DejaVu Sans Light\nNoto Sans CJK SC,Noto Sans CJK SC Regular\nFoo\\-Bar\n";
         assert_eq!(
             tidy(fc_list_names(out)),
-            [
-                "DejaVu Sans",
-                "DejaVu Sans Light",
-                "Foo-Bar",
-                "Noto Sans CJK SC",
-                "Noto Sans CJK SC Regular"
-            ]
+            ["DejaVu Sans", "DejaVu Sans Light", "Foo-Bar", "Noto Sans CJK SC", "Noto Sans CJK SC Regular"]
         );
     }
 
@@ -355,13 +299,7 @@ JetBrains Mono,JetBrains Mono NL:spacing=100
 ";
         assert_eq!(
             tidy(fc_list_monospaced(out)),
-            [
-                "DejaVu Sans Mono",
-                "Iosevka Term",
-                "JetBrains Mono",
-                "JetBrains Mono NL",
-                "Terminus"
-            ]
+            ["DejaVu Sans Mono", "Iosevka Term", "JetBrains Mono", "JetBrains Mono NL", "Terminus"]
         );
     }
 
@@ -369,13 +307,7 @@ JetBrains Mono,JetBrains Mono NL:spacing=100
     #[test]
     fn macos_enumerates_monospaced_families() {
         let mono = installed_monospaced_families();
-        assert!(
-            mono.iter().any(|f| f == "Menlo"),
-            "expected Menlo in {mono:?}"
-        );
-        assert!(
-            !mono.iter().any(|f| f == "Helvetica"),
-            "Helvetica is not monospaced: {mono:?}"
-        );
+        assert!(mono.iter().any(|f| f == "Menlo"), "expected Menlo in {mono:?}");
+        assert!(!mono.iter().any(|f| f == "Helvetica"), "Helvetica is not monospaced: {mono:?}");
     }
 }

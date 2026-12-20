@@ -7,25 +7,16 @@
 pub fn has_children(pid: u32) -> bool {
     let mut found = [0 as libc::pid_t; 8];
     // SAFETY: the buffer and its size in bytes belong together.
-    let n = unsafe {
-        libc::proc_listchildpids(
-            pid as libc::pid_t,
-            found.as_mut_ptr().cast(),
-            std::mem::size_of_val(&found) as i32,
-        )
-    };
+    let n = unsafe { libc::proc_listchildpids(pid as libc::pid_t, found.as_mut_ptr().cast(), std::mem::size_of_val(&found) as i32) };
     n > 0
 }
 
 /// Whether the process `pid` has a child process.
 #[cfg(all(unix, not(target_vendor = "apple")))]
 pub fn has_children(pid: u32) -> bool {
-    let Ok(processes) = std::fs::read_dir("/proc") else {
-        return false;
-    };
+    let Ok(processes) = std::fs::read_dir("/proc") else { return false };
     processes.flatten().any(|p| {
-        std::fs::read_to_string(p.path().join("stat"))
-            .is_ok_and(|stat| parent_in_stat(&stat) == Some(pid))
+        std::fs::read_to_string(p.path().join("stat")).is_ok_and(|stat| parent_in_stat(&stat) == Some(pid))
     })
 }
 
@@ -33,12 +24,7 @@ pub fn has_children(pid: u32) -> bool {
 /// where the name may hold spaces and parentheses.
 #[cfg(any(test, all(unix, not(target_vendor = "apple"))))]
 fn parent_in_stat(stat: &str) -> Option<u32> {
-    stat.rsplit_once(')')?
-        .1
-        .split_whitespace()
-        .nth(1)?
-        .parse()
-        .ok()
+    stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()
 }
 
 /// Whether the process `pid` has a child process.
@@ -46,8 +32,7 @@ fn parent_in_stat(stat: &str) -> Option<u32> {
 pub fn has_children(pid: u32) -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
-        TH32CS_SNAPPROCESS,
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
     };
     // SAFETY: the snapshot is checked, walked with an entry of the stated
     // size, and closed once.
@@ -87,11 +72,7 @@ mod tests {
         let (program, args) = ("ping", ["-n", "30", "127.0.0.1"].as_slice());
         #[cfg(not(windows))]
         let (program, args) = ("sleep", ["30"].as_slice());
-        std::process::Command::new(program)
-            .args(args)
-            .stdout(std::process::Stdio::null())
-            .spawn()
-            .unwrap()
+        std::process::Command::new(program).args(args).stdout(std::process::Stdio::null()).spawn().unwrap()
     }
 
     #[test]
