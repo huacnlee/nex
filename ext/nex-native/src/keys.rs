@@ -38,13 +38,17 @@ fn mods_of(prefix: &str) -> Mods {
 
 fn letter_key(c: char) -> Key {
     use Key::*;
-    const LETTERS: [Key; 26] = [A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z];
+    const LETTERS: [Key; 26] = [
+        A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    ];
     LETTERS[(c as u8 - b'a') as usize]
 }
 
 fn digit_key(c: char) -> Key {
     use Key::*;
-    const DIGITS: [Key; 10] = [Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9];
+    const DIGITS: [Key; 10] = [
+        Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+    ];
     DIGITS[(c as u8 - b'0') as usize]
 }
 
@@ -56,7 +60,14 @@ pub fn bindings(apple: bool, option_as_alt: bool) -> Vec<(String, Binding)> {
     let mut add = |stroke: String, key: Key, codepoint: Option<char>| {
         let (prefix, _) = stroke.rsplit_once('+').unwrap_or(("", &stroke));
         let mods = mods_of(prefix);
-        out.push((stroke, Binding { key, mods, codepoint }));
+        out.push((
+            stroke,
+            Binding {
+                key,
+                mods,
+                codepoint,
+            },
+        ));
     };
     let named: [(&str, Key); 14] = [
         ("enter", Key::Enter),
@@ -74,8 +85,30 @@ pub fn bindings(apple: bool, option_as_alt: bool) -> Vec<(String, Binding)> {
         ("pageup", Key::PageUp),
         ("pagedown", Key::PageDown),
     ];
-    let function: [Key; 12] = [Key::F1, Key::F2, Key::F3, Key::F4, Key::F5, Key::F6, Key::F7, Key::F8, Key::F9, Key::F10, Key::F11, Key::F12];
-    let prefixes = ["", "shift+", "alt+", "shift+alt+", "ctrl+", "ctrl+shift+", "ctrl+alt+", "ctrl+shift+alt+"];
+    let function: [Key; 12] = [
+        Key::F1,
+        Key::F2,
+        Key::F3,
+        Key::F4,
+        Key::F5,
+        Key::F6,
+        Key::F7,
+        Key::F8,
+        Key::F9,
+        Key::F10,
+        Key::F11,
+        Key::F12,
+    ];
+    let prefixes = [
+        "",
+        "shift+",
+        "alt+",
+        "shift+alt+",
+        "ctrl+",
+        "ctrl+shift+",
+        "ctrl+alt+",
+        "ctrl+shift+alt+",
+    ];
     for prefix in prefixes {
         // Ctrl+Shift belongs to the app off Apple platforms.
         if !apple && prefix.starts_with("ctrl+shift+") {
@@ -152,7 +185,9 @@ pub fn encode(encoder: &mut key::Encoder, term: &Terminal, b: &Binding) -> Vec<u
     // That turns Option back into a compose key on macOS, which sends nothing
     // here: what is bound with Alt means Alt (composing strokes aren't bound).
     encoder.set_macos_option_as_alt(key::OptionAsAlt::True);
-    let Ok(mut ev) = key::Event::new() else { return Vec::new() };
+    let Ok(mut ev) = key::Event::new() else {
+        return Vec::new();
+    };
     ev.set_action(Action::Press).set_key(b.key).set_mods(b.mods);
     if let Some(c) = b.codepoint {
         ev.set_unshifted_codepoint(c);
@@ -187,7 +222,11 @@ pub fn whole_cell(cell: f32) -> f32 {
 /// and as far across it. The padding before the cells keeps its size.
 pub fn in_whole_cells(v: f32, pad: f32, cell: f32) -> f32 {
     let along = v - pad;
-    if along <= 0.0 { v } else { pad.floor() + along * whole_cell(cell) / cell }
+    if along <= 0.0 {
+        v
+    } else {
+        pad.floor() + along * whole_cell(cell) / cell
+    }
 }
 
 /// A mouse report for a program that tracks the mouse, `None` when it does
@@ -207,8 +246,12 @@ pub fn mouse_report(
     }
     encoder.set_options_from_terminal(term);
     encoder.set_size(mouse::EncoderSize {
-        screen_width: in_whole_cells(geom.width, geom.pad_x, geom.cell_w).ceil().max(1.0) as u32,
-        screen_height: in_whole_cells(geom.height, geom.pad_y, geom.cell_h).ceil().max(1.0) as u32,
+        screen_width: in_whole_cells(geom.width, geom.pad_x, geom.cell_w)
+            .ceil()
+            .max(1.0) as u32,
+        screen_height: in_whole_cells(geom.height, geom.pad_y, geom.cell_h)
+            .ceil()
+            .max(1.0) as u32,
         cell_width: whole_cell(geom.cell_w) as u32,
         cell_height: whole_cell(geom.cell_h) as u32,
         padding_top: geom.pad_y as u32,
@@ -217,8 +260,14 @@ pub fn mouse_report(
         padding_right: geom.pad_x as u32,
     });
     let mut ev = mouse::Event::new().ok()?;
-    let (x, y) = (in_whole_cells(x, geom.pad_x, geom.cell_w), in_whole_cells(y, geom.pad_y, geom.cell_h));
-    ev.set_action(action).set_button(button).set_mods(mods).set_position(mouse::Position { x, y });
+    let (x, y) = (
+        in_whole_cells(x, geom.pad_x, geom.cell_w),
+        in_whole_cells(y, geom.pad_y, geom.cell_h),
+    );
+    ev.set_action(action)
+        .set_button(button)
+        .set_mods(mods)
+        .set_position(mouse::Position { x, y });
     let mut out = Vec::new();
     encoder.encode_to_vec(&ev, &mut out).ok()?;
     (!out.is_empty()).then_some(out)
@@ -249,7 +298,12 @@ pub fn macos_us_keyboard_layout() -> bool {
         fn CFStringGetTypeID() -> usize;
         fn CFStringGetLength(string: *const c_void) -> CFIndex;
         fn CFStringGetMaximumSizeForEncoding(length: CFIndex, encoding: u32) -> CFIndex;
-        fn CFStringGetCString(string: *const c_void, buffer: *mut c_char, size: CFIndex, encoding: u32) -> u8;
+        fn CFStringGetCString(
+            string: *const c_void,
+            buffer: *mut c_char,
+            size: CFIndex,
+            encoding: u32,
+        ) -> u8;
         fn CFRelease(cf: *const c_void);
     }
     const KEY: &[u8] = b"AppleCurrentKeyboardLayoutInputSourceID";
@@ -258,8 +312,20 @@ pub fn macos_us_keyboard_layout() -> bool {
     // are checked for null and released before returning; `CFPreferences` is
     // safe to call from any thread.
     unsafe {
-        let key = CFStringCreateWithBytes(std::ptr::null(), KEY.as_ptr(), KEY.len() as CFIndex, UTF8, 0);
-        let app = CFStringCreateWithBytes(std::ptr::null(), APP.as_ptr(), APP.len() as CFIndex, UTF8, 0);
+        let key = CFStringCreateWithBytes(
+            std::ptr::null(),
+            KEY.as_ptr(),
+            KEY.len() as CFIndex,
+            UTF8,
+            0,
+        );
+        let app = CFStringCreateWithBytes(
+            std::ptr::null(),
+            APP.as_ptr(),
+            APP.len() as CFIndex,
+            UTF8,
+            0,
+        );
         if key.is_null() || app.is_null() {
             if !key.is_null() {
                 CFRelease(key);
@@ -319,7 +385,10 @@ mod tests {
 
     fn sends(apple: bool, option_as_alt: bool, stroke: &str, e: &Emulator) -> Option<Vec<u8>> {
         let mut enc = key::Encoder::new().unwrap();
-        bindings(apple, option_as_alt).into_iter().find(|(k, _)| k == stroke).map(|(_, b)| encode(&mut enc, e.terminal(), &b))
+        bindings(apple, option_as_alt)
+            .into_iter()
+            .find(|(k, _)| k == stroke)
+            .map(|(_, b)| encode(&mut enc, e.terminal(), &b))
     }
 
     #[test]
@@ -333,7 +402,11 @@ mod tests {
         assert_eq!(sends(true, false, "alt+b", &e), None);
         assert_eq!(sends(false, false, "enter", &e).unwrap(), b"\r");
         assert_eq!(sends(false, false, "backspace", &e).unwrap(), b"\x7f");
-        assert_eq!(sends(false, false, "ctrl+shift+left", &e), None, "the app's");
+        assert_eq!(
+            sends(false, false, "ctrl+shift+left", &e),
+            None,
+            "the app's"
+        );
         assert_eq!(sends(true, false, "cmd+left", &e).unwrap(), b"\x01");
         // Application cursor mode.
         e.feed(b"\x1b[?1h");
@@ -375,18 +448,62 @@ mod tests {
     fn mouse_reports_follow_the_program() {
         let mut e = Emulator::new(80, 24, 10);
         let mut enc = mouse::Encoder::new().unwrap();
-        let g = MouseGeometry { width: 800.0, height: 480.0, cell_w: 10.0, cell_h: 20.0, pad_x: 0.0, pad_y: 0.0 };
-        assert!(mouse_report(&mut enc, e.terminal(), g, mouse::Action::Press, Some(mouse::Button::Left), Mods::empty(), 45.0, 25.0).is_none());
+        let g = MouseGeometry {
+            width: 800.0,
+            height: 480.0,
+            cell_w: 10.0,
+            cell_h: 20.0,
+            pad_x: 0.0,
+            pad_y: 0.0,
+        };
+        assert!(
+            mouse_report(
+                &mut enc,
+                e.terminal(),
+                g,
+                mouse::Action::Press,
+                Some(mouse::Button::Left),
+                Mods::empty(),
+                45.0,
+                25.0
+            )
+            .is_none()
+        );
         e.feed(b"\x1b[?1000h\x1b[?1006h");
-        let r = mouse_report(&mut enc, e.terminal(), g, mouse::Action::Press, Some(mouse::Button::Left), Mods::empty(), 45.0, 25.0).unwrap();
+        let r = mouse_report(
+            &mut enc,
+            e.terminal(),
+            g,
+            mouse::Action::Press,
+            Some(mouse::Button::Left),
+            Mods::empty(),
+            45.0,
+            25.0,
+        )
+        .unwrap();
         assert_eq!(r, b"\x1b[<0;5;2M");
         // A cell is as wide as the font's advance, seldom whole: the last
         // column is still the last, from its left edge to its right.
         for (cell_w, pad_x) in [(7.8, 12.0), (8.4, 12.0), (7.22, 0.0), (6.5, 7.5)] {
-            let g = MouseGeometry { width: 80.0 * cell_w + 2.0 * pad_x, cell_w, pad_x, ..g };
+            let g = MouseGeometry {
+                width: 80.0 * cell_w + 2.0 * pad_x,
+                cell_w,
+                pad_x,
+                ..g
+            };
             for across in [0.1, 0.5, 0.9] {
                 let x = pad_x + (79.0 + across) * cell_w;
-                let r = mouse_report(&mut enc, e.terminal(), g, mouse::Action::Press, Some(mouse::Button::Left), Mods::empty(), x, 25.0).unwrap();
+                let r = mouse_report(
+                    &mut enc,
+                    e.terminal(),
+                    g,
+                    mouse::Action::Press,
+                    Some(mouse::Button::Left),
+                    Mods::empty(),
+                    x,
+                    25.0,
+                )
+                .unwrap();
                 assert_eq!(r, b"\x1b[<0;80;2M", "{cell_w} {across}");
             }
         }

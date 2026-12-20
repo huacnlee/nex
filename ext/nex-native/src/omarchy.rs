@@ -49,10 +49,16 @@ fn colors(text: &str) -> Vec<(String, String)> {
         if line.starts_with('#') || line.starts_with('[') {
             continue;
         }
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let value = value.trim();
-        let Some(quote) = value.chars().next().filter(|c| *c == '"' || *c == '\'') else { continue };
-        let Some((value, _)) = value[1..].split_once(quote) else { continue };
+        let Some(quote) = value.chars().next().filter(|c| *c == '"' || *c == '\'') else {
+            continue;
+        };
+        let Some((value, _)) = value[1..].split_once(quote) else {
+            continue;
+        };
         out.push((key.trim().to_owned(), value.to_owned()));
     }
     out
@@ -61,14 +67,19 @@ fn colors(text: &str) -> Vec<(String, String)> {
 /// `#RRGGBB` in lower case, or `None`.
 fn hex(value: &str) -> Option<String> {
     let h = value.strip_prefix('#')?;
-    (h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit())).then(|| format!("#{}", h.to_ascii_lowercase()))
+    (h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| format!("#{}", h.to_ascii_lowercase()))
 }
 
 fn luminance(c: &str) -> f64 {
     let v = u32::from_str_radix(&c[1..], 16).unwrap_or(0);
     let ch = |s: u32| {
         let s = (s & 255) as f64 / 255.0;
-        if s <= 0.03928 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+        if s <= 0.03928 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
     };
     0.2126 * ch(v >> 16) + 0.7152 * ch(v >> 8) + 0.0722 * ch(v)
 }
@@ -79,7 +90,14 @@ fn luminance(c: &str) -> f64 {
 /// `None` without a background, a foreground or all sixteen colours.
 pub fn parse(text: &str, name: &str) -> Option<Json> {
     let values = colors(text);
-    let get = |keys: &[&str]| keys.iter().find_map(|k| values.iter().find(|(key, _)| key == k).and_then(|(_, v)| hex(v)));
+    let get = |keys: &[&str]| {
+        keys.iter().find_map(|k| {
+            values
+                .iter()
+                .find(|(key, _)| key == k)
+                .and_then(|(_, v)| hex(v))
+        })
+    };
     let background = get(&["background"])?;
     let foreground = get(&["foreground"])?;
     let bright_fg = get(&["bright_foreground"]).unwrap_or_else(|| foreground.clone());
@@ -92,12 +110,18 @@ pub fn parse(text: &str, name: &str) -> Option<Json> {
             1..=6 => get(&[STANDARD[i - 1]]),
             7 => get(&["white"]).or_else(|| Some(foreground.clone())),
             8 => get(&["bright_black", "muted"]),
-            9..=14 => get(&[&format!("bright_{}", STANDARD[i - 9])]).or_else(|| get(&[STANDARD[i - 9]])),
+            9..=14 => {
+                get(&[&format!("bright_{}", STANDARD[i - 9])]).or_else(|| get(&[STANDARD[i - 9]]))
+            }
             _ => get(&["bright_white"]).or_else(|| Some(bright_fg.clone())),
         };
         ansi.push(get(&[&numbered]).or(semantic)?);
     }
-    let appearance = match values.iter().find(|(k, _)| k == "mode").map(|(_, v)| v.as_str()) {
+    let appearance = match values
+        .iter()
+        .find(|(k, _)| k == "mode")
+        .map(|(_, v)| v.as_str())
+    {
         Some("light") => "light",
         Some("dark") => "dark",
         _ if luminance(&background) > luminance(&foreground) => "light",
@@ -126,7 +150,9 @@ fn title(slug: &str) -> String {
         .filter(|w| !w.is_empty())
         .map(|w| {
             let mut c = w.chars();
-            c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+            c.next()
+                .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+                .unwrap_or_default()
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -140,7 +166,9 @@ pub fn load_from(home: &Path) -> Option<Json> {
 }
 
 fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from)
+    std::env::var_os("HOME")
+        .filter(|h| !h.is_empty())
+        .map(PathBuf::from)
 }
 
 /// Calls `send` with the theme now (or null), then each time the files say
@@ -154,7 +182,12 @@ pub fn watch(stop: Arc<AtomicBool>, send: impl Fn(Json) -> bool + Send + 'static
     }
 }
 
-fn watch_in(home: PathBuf, stop: Arc<AtomicBool>, send: impl Fn(Json) -> bool + Send + 'static, every: Duration) {
+fn watch_in(
+    home: PathBuf,
+    stop: Arc<AtomicBool>,
+    send: impl Fn(Json) -> bool + Send + 'static,
+    every: Duration,
+) {
     let spawned = std::thread::Builder::new()
         .name("nex-omarchy-theme".into())
         .spawn(move || {
@@ -162,7 +195,10 @@ fn watch_in(home: PathBuf, stop: Arc<AtomicBool>, send: impl Fn(Json) -> bool + 
             while !stop.load(Ordering::Relaxed) {
                 let now = read_files(&home);
                 if seen.as_ref() != Some(&now) {
-                    let theme = now.as_ref().and_then(|(c, n)| parse(c, n)).unwrap_or(Json::Null);
+                    let theme = now
+                        .as_ref()
+                        .and_then(|(c, n)| parse(c, n))
+                        .unwrap_or(Json::Null);
                     if !send(theme) {
                         return;
                     }
@@ -209,8 +245,8 @@ bright_magenta = "#D9B9D9"
         assert_eq!(t["name"], "Midnight");
         assert_eq!(t["appearance"], "dark");
         let want = [
-            "#000000", "#d35f5f", "#8a9a7b", "#ffc107", "#8a9fbe", "#c1a1c1", "#88aabb", "#efefef", "#1e1e1e", "#b91c1c",
-            "#a5b799", "#f59e0b", "#a4bbdd", "#d9b9d9", "#a2c4d3", "#ffffff",
+            "#000000", "#d35f5f", "#8a9a7b", "#ffc107", "#8a9fbe", "#c1a1c1", "#88aabb", "#efefef",
+            "#1e1e1e", "#b91c1c", "#a5b799", "#f59e0b", "#a4bbdd", "#d9b9d9", "#a2c4d3", "#ffffff",
         ];
         assert_eq!(t["ansi"], json!(want));
         assert_eq!(t["selection"], "#333333");
@@ -220,11 +256,17 @@ bright_magenta = "#D9B9D9"
 
     #[test]
     fn terminal_format_and_appearance_from_luminance() {
-        let mut text = String::from("background = \"#fafafa\"\nforeground = \"#202020\"\ncursor = \"#0050f4\"\n");
+        let mut text = String::from(
+            "background = \"#fafafa\"\nforeground = \"#202020\"\ncursor = \"#0050f4\"\n",
+        );
         for i in 0..16 {
             text += &format!("color{i} = \"#0{:x}0000\" # c\n", i);
         }
-        let t = parse(&text.replace("background = \"#fafafa\"", "background = '#fafafa'"), "").unwrap();
+        let t = parse(
+            &text.replace("background = \"#fafafa\"", "background = '#fafafa'"),
+            "",
+        )
+        .unwrap();
         assert_eq!(t["name"], "Omarchy");
         assert_eq!(t["appearance"], "light");
         assert_eq!(t["ansi"][15], "#0f0000");
@@ -236,7 +278,15 @@ bright_magenta = "#D9B9D9"
     fn incomplete_or_bad_palettes_are_none() {
         assert!(parse("foreground = \"#ffffff\"", "x").is_none());
         assert!(parse(&SEMANTIC.replace("#D35F5F", "red"), "x").is_none());
-        assert!(parse(&SEMANTIC.replace("red = ", "rouge = ").replace("bright_rouge", "bright_red"), "x").is_none());
+        assert!(
+            parse(
+                &SEMANTIC
+                    .replace("red = ", "rouge = ")
+                    .replace("bright_rouge", "bright_red"),
+                "x"
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -261,14 +311,23 @@ bright_magenta = "#D9B9D9"
         std::fs::create_dir_all(&dir).unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        watch_in(home.clone(), stop.clone(), move |t| tx.send(t).is_ok(), Duration::from_millis(10));
+        watch_in(
+            home.clone(),
+            stop.clone(),
+            move |t| tx.send(t).is_ok(),
+            Duration::from_millis(10),
+        );
         let next = || rx.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(next(), Json::Null);
         // Written whole, as `omarchy theme set` swaps the directory.
         std::fs::write(home.join("colors.tmp"), SEMANTIC).unwrap();
         std::fs::rename(home.join("colors.tmp"), dir.join("colors.toml")).unwrap();
         assert_eq!(next()["appearance"], "dark");
-        std::fs::write(home.join(".local/state/omarchy/current/theme.name"), "rose-pine").unwrap();
+        std::fs::write(
+            home.join(".local/state/omarchy/current/theme.name"),
+            "rose-pine",
+        )
+        .unwrap();
         assert_eq!(next()["name"], "Rose Pine");
         stop.store(true, Ordering::Relaxed);
         let _ = std::fs::remove_dir_all(&home);

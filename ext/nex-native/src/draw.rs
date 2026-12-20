@@ -5,7 +5,7 @@
 use nsh_core::canvas::{CanvasFont, CanvasOp, CanvasTextAlign, CanvasTextBaseline};
 use nsh_core::prelude::*;
 
-use crate::paint::{RowPaint, Rgb, UnderlineKind};
+use crate::paint::{Rgb, RowPaint, UnderlineKind};
 
 pub fn hsla(c: Rgb, alpha: f32) -> Hsla {
     let rgba: Rgba = nsh_core::color::rgb(((c.r as u32) << 16) | ((c.g as u32) << 8) | c.b as u32);
@@ -112,7 +112,10 @@ fn cell_clusters(text: &str, cells: u16) -> Option<Vec<String>> {
 
 /// Draws `paint` with `m`.
 pub fn draw(paint: &RowPaint, m: &Metrics) -> Painter {
-    let mut pen = Pen { p: Painter::new(), fill: None };
+    let mut pen = Pen {
+        p: Painter::new(),
+        fill: None,
+    };
     let (cw, lh) = (m.cell_w, m.line_h);
     // The last colour converted: runs and cells repeat colours.
     let mut last: Option<(Rgb, f32, Hsla)> = None;
@@ -140,13 +143,21 @@ pub fn draw(paint: &RowPaint, m: &Metrics) -> Painter {
             pen.font(font);
             current_font = font;
         }
-        let align = if r.centred { CanvasTextAlign::Center } else { CanvasTextAlign::Left };
+        let align = if r.centred {
+            CanvasTextAlign::Center
+        } else {
+            CanvasTextAlign::Left
+        };
         if current_align != Some(align) {
             pen.with(|p| p.text_align(align));
             current_align = Some(align);
         }
         pen.fill(color(r.fg, r.alpha));
-        let x = if r.centred { r.col as f32 * cw + r.cells as f32 * cw / 2.0 } else { r.col as f32 * cw };
+        let x = if r.centred {
+            r.col as f32 * cw + r.cells as f32 * cw / 2.0
+        } else {
+            r.col as f32 * cw
+        };
         // With character spacing, or cells rounded to whole device pixels,
         // the grid is wider or narrower than the font's own advance, so a
         // run drawn whole would drift off its cells: each character goes to
@@ -175,7 +186,9 @@ pub fn draw(paint: &RowPaint, m: &Metrics) -> Painter {
                 pen.rect(x, y, w, thin);
             }
             Some(kind) => {
-                let y = (m.baseline + (lh - m.baseline) * 0.45).round().min(lh - thin);
+                let y = (m.baseline + (lh - m.baseline) * 0.45)
+                    .round()
+                    .min(lh - thin);
                 match kind {
                     UnderlineKind::Single => pen.rect(x, y, w, thin),
                     UnderlineKind::Double => {
@@ -207,7 +220,10 @@ pub fn draw(paint: &RowPaint, m: &Metrics) -> Painter {
                             while xx < x + w {
                                 let next = (xx + period / 2.0).min(x + w);
                                 let cy = if up { y - amp * 2.0 } else { y + amp * 2.0 };
-                                path = path.quadratic_curve_to(point(px((xx + next) / 2.0), px(cy)), point(px(next), px(y)));
+                                path = path.quadratic_curve_to(
+                                    point(px((xx + next) / 2.0), px(cy)),
+                                    point(px(next), px(y)),
+                                );
                                 xx = next;
                                 up = !up;
                             }
@@ -316,7 +332,8 @@ fn arms(c: char) -> Option<[u8; 4]> {
 
 fn draw_box(pen: &mut Pen, c: char, x: f32, cw: f32, lh: f32, color: Hsla, thin: f32) {
     pen.fill(color);
-    let r = |pen: &mut Pen, x0: f32, y0: f32, w: f32, h: f32| pen.rect(x0, y0, w.max(0.0), h.max(0.0));
+    let r =
+        |pen: &mut Pen, x0: f32, y0: f32, w: f32, h: f32| pen.rect(x0, y0, w.max(0.0), h.max(0.0));
     // Block elements.
     let full = |pen: &mut Pen, fx0: f32, fy0: f32, fx1: f32, fy1: f32| {
         let x0 = (x + cw * fx0).floor();
@@ -412,7 +429,10 @@ fn draw_box(pen: &mut Pen, c: char, x: f32, cw: f32, lh: f32, color: Hsla, thin:
         // Dashed and diagonal lines: the font's glyph.
         let mut s = [0u8; 4];
         let s = c.encode_utf8(&mut s);
-        return pen.with(|p| p.text_align(CanvasTextAlign::Center).fill_text(s, px(x + cw / 2.0), px(lh * 0.75)));
+        return pen.with(|p| {
+            p.text_align(CanvasTextAlign::Center)
+                .fill_text(s, px(x + cw / 2.0), px(lh * 0.75))
+        });
     };
     let heavy = thin * 2.0;
     let w = |k: u8| if k == 2 { heavy } else { thin };
@@ -420,13 +440,22 @@ fn draw_box(pen: &mut Pen, c: char, x: f32, cw: f32, lh: f32, color: Hsla, thin:
     let cy = (lh / 2.0).floor();
     let gap = thin * 2.0; // between the strokes of a double line
     // Horizontal arms.
-    for (k, from, to) in [(left, x, cx + w(up.max(down)).max(thin)), (right, cx, x + cw)] {
+    for (k, from, to) in [
+        (left, x, cx + w(up.max(down)).max(thin)),
+        (right, cx, x + cw),
+    ] {
         if k == 0 {
             continue;
         }
         if k == 3 {
             r(pen, from, cy - gap / 2.0 - thin / 2.0, to - from, thin);
-            r(pen, from, cy + gap / 2.0 - thin / 2.0 + thin / 2.0, to - from, thin);
+            r(
+                pen,
+                from,
+                cy + gap / 2.0 - thin / 2.0 + thin / 2.0,
+                to - from,
+                thin,
+            );
         } else {
             let t = w(k);
             r(pen, from, cy - (t / 2.0).floor(), to - from, t);
@@ -459,31 +488,103 @@ fn draw_powerline(pen: &mut Pen, c: char, x: f32, cw: f32, lh: f32, color: Hsla,
         let p = p.begin_path();
         match c {
             // Solid arrows.
-            '\u{E0B0}' => p.move_to(px(l), px(0.0)).line_to(px(r), px(mid)).line_to(px(l), px(lh)).close_path().fill_color(color).fill(),
-            '\u{E0B2}' => p.move_to(px(r), px(0.0)).line_to(px(l), px(mid)).line_to(px(r), px(lh)).close_path().fill_color(color).fill(),
+            '\u{E0B0}' => p
+                .move_to(px(l), px(0.0))
+                .line_to(px(r), px(mid))
+                .line_to(px(l), px(lh))
+                .close_path()
+                .fill_color(color)
+                .fill(),
+            '\u{E0B2}' => p
+                .move_to(px(r), px(0.0))
+                .line_to(px(l), px(mid))
+                .line_to(px(r), px(lh))
+                .close_path()
+                .fill_color(color)
+                .fill(),
             // Thin arrows.
-            '\u{E0B1}' => p.move_to(px(l), px(0.0)).line_to(px(r - thin / 2.0), px(mid)).line_to(px(l), px(lh)).stroke_color(color).line_width(px(thin)).stroke(),
-            '\u{E0B3}' => p.move_to(px(r), px(0.0)).line_to(px(l + thin / 2.0), px(mid)).line_to(px(r), px(lh)).stroke_color(color).line_width(px(thin)).stroke(),
+            '\u{E0B1}' => p
+                .move_to(px(l), px(0.0))
+                .line_to(px(r - thin / 2.0), px(mid))
+                .line_to(px(l), px(lh))
+                .stroke_color(color)
+                .line_width(px(thin))
+                .stroke(),
+            '\u{E0B3}' => p
+                .move_to(px(r), px(0.0))
+                .line_to(px(l + thin / 2.0), px(mid))
+                .line_to(px(r), px(lh))
+                .stroke_color(color)
+                .line_width(px(thin))
+                .stroke(),
             // Half circles, solid and outlined.
             '\u{E0B4}' | '\u{E0B5}' => {
                 let p = p
                     .move_to(px(l), px(0.0))
-                    .bezier_curve_to(point(px(l + cw * k), px(0.0)), point(px(r), px(mid - mid * k)), point(px(r), px(mid)))
-                    .bezier_curve_to(point(px(r), px(mid + mid * k)), point(px(l + cw * k), px(lh)), point(px(l), px(lh)));
-                if c == '\u{E0B4}' { p.close_path().fill_color(color).fill() } else { p.stroke_color(color).line_width(px(thin)).stroke() }
+                    .bezier_curve_to(
+                        point(px(l + cw * k), px(0.0)),
+                        point(px(r), px(mid - mid * k)),
+                        point(px(r), px(mid)),
+                    )
+                    .bezier_curve_to(
+                        point(px(r), px(mid + mid * k)),
+                        point(px(l + cw * k), px(lh)),
+                        point(px(l), px(lh)),
+                    );
+                if c == '\u{E0B4}' {
+                    p.close_path().fill_color(color).fill()
+                } else {
+                    p.stroke_color(color).line_width(px(thin)).stroke()
+                }
             }
             '\u{E0B6}' | '\u{E0B7}' => {
                 let p = p
                     .move_to(px(r), px(0.0))
-                    .bezier_curve_to(point(px(r - cw * k), px(0.0)), point(px(l), px(mid - mid * k)), point(px(l), px(mid)))
-                    .bezier_curve_to(point(px(l), px(mid + mid * k)), point(px(r - cw * k), px(lh)), point(px(r), px(lh)));
-                if c == '\u{E0B6}' { p.close_path().fill_color(color).fill() } else { p.stroke_color(color).line_width(px(thin)).stroke() }
+                    .bezier_curve_to(
+                        point(px(r - cw * k), px(0.0)),
+                        point(px(l), px(mid - mid * k)),
+                        point(px(l), px(mid)),
+                    )
+                    .bezier_curve_to(
+                        point(px(l), px(mid + mid * k)),
+                        point(px(r - cw * k), px(lh)),
+                        point(px(r), px(lh)),
+                    );
+                if c == '\u{E0B6}' {
+                    p.close_path().fill_color(color).fill()
+                } else {
+                    p.stroke_color(color).line_width(px(thin)).stroke()
+                }
             }
             // Solid triangles, named by the corner they fill.
-            '\u{E0B8}' => p.move_to(px(l), px(0.0)).line_to(px(r), px(lh)).line_to(px(l), px(lh)).close_path().fill_color(color).fill(),
-            '\u{E0BA}' => p.move_to(px(r), px(0.0)).line_to(px(r), px(lh)).line_to(px(l), px(lh)).close_path().fill_color(color).fill(),
-            '\u{E0BC}' => p.move_to(px(l), px(0.0)).line_to(px(r), px(0.0)).line_to(px(l), px(lh)).close_path().fill_color(color).fill(),
-            _ => p.move_to(px(l), px(0.0)).line_to(px(r), px(0.0)).line_to(px(r), px(lh)).close_path().fill_color(color).fill(),
+            '\u{E0B8}' => p
+                .move_to(px(l), px(0.0))
+                .line_to(px(r), px(lh))
+                .line_to(px(l), px(lh))
+                .close_path()
+                .fill_color(color)
+                .fill(),
+            '\u{E0BA}' => p
+                .move_to(px(r), px(0.0))
+                .line_to(px(r), px(lh))
+                .line_to(px(l), px(lh))
+                .close_path()
+                .fill_color(color)
+                .fill(),
+            '\u{E0BC}' => p
+                .move_to(px(l), px(0.0))
+                .line_to(px(r), px(0.0))
+                .line_to(px(l), px(lh))
+                .close_path()
+                .fill_color(color)
+                .fill(),
+            _ => p
+                .move_to(px(l), px(0.0))
+                .line_to(px(r), px(0.0))
+                .line_to(px(r), px(lh))
+                .close_path()
+                .fill_color(color)
+                .fill(),
         }
     });
     // The path set its own fill: the pen's cached one is stale.
@@ -513,7 +614,9 @@ mod tests {
                 CanvasOp::Font(f) => font = format!("{f:?}"),
                 CanvasOp::TextAlign(a) => align = format!("{a:?}"),
                 CanvasOp::FillRect(_) => out.push(format!("{op:?} fill={fill}")),
-                CanvasOp::FillText { .. } => out.push(format!("{op:?} fill={fill} font={font} align={align}")),
+                CanvasOp::FillText { .. } => {
+                    out.push(format!("{op:?} fill={fill} font={font} align={align}"))
+                }
                 other => out.push(format!("{other:?}")),
             }
         }
@@ -536,8 +639,16 @@ mod tests {
 
     #[test]
     fn draws_what_the_reference_draws() {
-        let red = Rgb { r: 200, g: 10, b: 10 };
-        let blue = Rgb { r: 10, g: 10, b: 200 };
+        let red = Rgb {
+            r: 200,
+            g: 10,
+            b: 10,
+        };
+        let blue = Rgb {
+            r: 10,
+            g: 10,
+            b: 200,
+        };
         let run = |col, text: &str, fg, bold, italic, centred, alpha| TextRun {
             col,
             cells: if centred { 2 } else { text.len() as u16 },
@@ -569,8 +680,20 @@ mod tests {
             ]
             .into_iter()
             .enumerate()
-            .map(|(i, u)| Decoration { col: i as u16 * 3, cells: 3, color: if i % 2 == 0 { red } else { blue }, underline: u, overline: false })
-            .chain([Decoration { col: 30, cells: 2, color: blue, underline: None, overline: true }])
+            .map(|(i, u)| Decoration {
+                col: i as u16 * 3,
+                cells: 3,
+                color: if i % 2 == 0 { red } else { blue },
+                underline: u,
+                overline: false,
+            })
+            .chain([Decoration {
+                col: 30,
+                cells: 2,
+                color: blue,
+                underline: None,
+                overline: true,
+            }])
             .collect(),
             boxes: Vec::new(),
         };
@@ -578,24 +701,43 @@ mod tests {
         paint.boxes = glyphs
             .iter()
             .enumerate()
-            .map(|(i, &c)| BoxGlyph { col: 40 + (i % 80) as u16, c, color: if i % 7 < 4 { red } else { blue } })
+            .map(|(i, &c)| BoxGlyph {
+                col: 40 + (i % 80) as u16,
+                c,
+                color: if i % 7 < 4 { red } else { blue },
+            })
             .collect();
         let m = metrics();
         let new = painted(draw(&paint, &m));
         let old = painted(reference::draw(&paint, &m));
         assert_eq!(new, old);
         // Fewer operations for the same picture.
-        assert!(draw(&paint, &m).finish().ops.len() < reference::draw(&paint, &m).finish().ops.len());
+        assert!(
+            draw(&paint, &m).finish().ops.len() < reference::draw(&paint, &m).finish().ops.len()
+        );
     }
 
     #[test]
     fn character_spacing_puts_each_character_on_its_cell() {
         use nsh_core::canvas::Num;
-        let fg = Rgb { r: 200, g: 200, b: 200 };
+        let fg = Rgb {
+            r: 200,
+            g: 200,
+            b: 200,
+        };
         let paint = RowPaint {
             cols: 20,
             bgs: Vec::new(),
-            texts: vec![TextRun { col: 2, cells: 3, text: "ae\u{301}b".into(), fg, bold: false, italic: false, centred: false, alpha: 1.0 }],
+            texts: vec![TextRun {
+                col: 2,
+                cells: 3,
+                text: "ae\u{301}b".into(),
+                fg,
+                bold: false,
+                italic: false,
+                centred: false,
+                alpha: 1.0,
+            }],
             decorations: Vec::new(),
             boxes: Vec::new(),
         };
@@ -605,16 +747,33 @@ mod tests {
                 .ops
                 .into_iter()
                 .filter_map(|op| match op {
-                    CanvasOp::FillText { text, x: Num::Const(x), .. } => Some((text.to_string(), x)),
+                    CanvasOp::FillText {
+                        text,
+                        x: Num::Const(x),
+                        ..
+                    } => Some((text.to_string(), x)),
                     _ => None,
                 })
                 .collect()
         };
         // At the font's own advance the run is drawn whole.
-        assert_eq!(texts(&metrics()), vec![("ae\u{301}b".to_string(), 2.0 * 8.4)]);
+        assert_eq!(
+            texts(&metrics()),
+            vec![("ae\u{301}b".to_string(), 2.0 * 8.4)]
+        );
         // Wider cells: one draw per cell, the accent kept with its letter.
-        let wide = Metrics { cell_w: 9.0, ..metrics() };
-        assert_eq!(texts(&wide), vec![("a".to_string(), 18.0), ("e\u{301}".to_string(), 27.0), ("b".to_string(), 36.0)]);
+        let wide = Metrics {
+            cell_w: 9.0,
+            ..metrics()
+        };
+        assert_eq!(
+            texts(&wide),
+            vec![
+                ("a".to_string(), 18.0),
+                ("e\u{301}".to_string(), 27.0),
+                ("b".to_string(), 36.0)
+            ]
+        );
         // A run whose characters do not match its cells stays whole.
         assert_eq!(cell_clusters("abc", 2), None);
     }

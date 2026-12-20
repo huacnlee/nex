@@ -35,12 +35,16 @@ impl Drawn {
         for b in &paint.boxes {
             (b.col, b.c).hash(&mut h);
         }
-        Drawn { key: h.finish(), paint }
+        Drawn {
+            key: h.finish(),
+            paint,
+        }
     }
 
     /// Whether both draw the same.
     pub fn same(&self, other: &Drawn) -> bool {
-        self.key == other.key && (Rc::ptr_eq(&self.paint, &other.paint) || self.paint.draws_as(&other.paint))
+        self.key == other.key
+            && (Rc::ptr_eq(&self.paint, &other.paint) || self.paint.draws_as(&other.paint))
     }
 
     fn blank(&self) -> bool {
@@ -88,8 +92,12 @@ pub fn place(old: &[Drawn], new: &[Drawn]) -> Placement {
         }
     }
     rest.retain(|&y| {
-        let Some(list) = equal.get_mut(&new[y].key) else { return true };
-        let Some(at) = list.iter().rposition(|&i| old[i].same(&new[y])) else { return true };
+        let Some(list) = equal.get_mut(&new[y].key) else {
+            return true;
+        };
+        let Some(at) = list.iter().rposition(|&i| old[i].same(&new[y])) else {
+            return true;
+        };
         let i = list.remove(at);
         taken[i] = true;
         from[y] = Some(i);
@@ -121,7 +129,9 @@ fn shift(old: &[Drawn], new: &[Drawn]) -> i64 {
     // Only rows unlike any other say where they went.
     let mut at: HashMap<u64, Option<usize>> = HashMap::new();
     for (i, row) in old.iter().enumerate().filter(|(_, r)| !r.blank()) {
-        at.entry(row.key).and_modify(|e| *e = None).or_insert(Some(i));
+        at.entry(row.key)
+            .and_modify(|e| *e = None)
+            .or_insert(Some(i));
     }
     let mut votes: HashMap<i64, usize> = HashMap::new();
     for (y, row) in new.iter().enumerate() {
@@ -129,7 +139,10 @@ fn shift(old: &[Drawn], new: &[Drawn]) -> i64 {
             *votes.entry(*i as i64 - y as i64).or_default() += 1;
         }
     }
-    votes.into_iter().max_by_key(|&(d, n)| (n, -d.abs(), d)).map_or(0, |(d, _)| d)
+    votes
+        .into_iter()
+        .max_by_key(|&(d, n)| (n, -d.abs(), d))
+        .map_or(0, |(d, _)| d)
 }
 
 #[cfg(test)]
@@ -141,7 +154,11 @@ mod tests {
     /// The screen of `emu` as drawn rows.
     fn screen(emu: &Emulator) -> Vec<Drawn> {
         let frame = Renderer::new().frame(emu.terminal(), &Theme::default(), &Vec::new(), true);
-        frame.changed.into_iter().map(|(_, p)| Drawn::new(Rc::new(p))).collect()
+        frame
+            .changed
+            .into_iter()
+            .map(|(_, p)| Drawn::new(Rc::new(p)))
+            .collect()
     }
 
     /// How many rows of `new` have to be drawn.
@@ -151,7 +168,9 @@ mod tests {
         used.sort_unstable();
         used.dedup();
         assert_eq!(used.len(), p.from.iter().flatten().count());
-        (0..new.len()).filter(|&y| !p.from[y].is_some_and(|i| old[i].same(&new[y]))).count()
+        (0..new.len())
+            .filter(|&y| !p.from[y].is_some_and(|i| old[i].same(&new[y])))
+            .count()
     }
 
     fn numbered(rows: u16, lines: usize) -> Emulator {

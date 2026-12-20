@@ -69,21 +69,39 @@ mod tests {
 
     #[test]
     fn exec_takes_the_rest() {
-        let l = p(&["--app-id=org.omarchy.btop", "--title=Btop", "-e", "btop", "--title=x"]);
+        let l = p(&[
+            "--app-id=org.omarchy.btop",
+            "--title=Btop",
+            "-e",
+            "btop",
+            "--title=x",
+        ]);
         assert_eq!(l.command, Some(vec!["btop".into(), "--title=x".into()]));
         assert_eq!(l.title.as_deref(), Some("Btop"));
     }
 
     #[test]
     fn working_directory_both_forms() {
-        assert_eq!(p(&["--working-directory=/tmp"]).cwd.as_deref(), Some("/tmp"));
+        assert_eq!(
+            p(&["--working-directory=/tmp"]).cwd.as_deref(),
+            Some("/tmp")
+        );
         assert_eq!(p(&["--dir", "/a b"]).cwd.as_deref(), Some("/a b"));
         assert_eq!(p(&["--working-directory="]).cwd, None);
     }
 
     #[test]
     fn a_dev_host_separator_is_skipped() {
-        let l = p(&["--dev-server", "ws://x", "--app-id", "com.huacnlee.nex", "--", "--working-directory=/tmp", "-e", "top"]);
+        let l = p(&[
+            "--dev-server",
+            "ws://x",
+            "--app-id",
+            "com.huacnlee.nex",
+            "--",
+            "--working-directory=/tmp",
+            "-e",
+            "top",
+        ]);
         assert_eq!(l.cwd.as_deref(), Some("/tmp"));
         assert_eq!(l.command, Some(vec!["top".into()]));
     }

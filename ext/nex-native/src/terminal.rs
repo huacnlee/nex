@@ -22,20 +22,24 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use nsh_base::input;
-use nsh_core::JsonValue;
-use nsh_core::canvas::{CanvasTextAlign, CanvasTextBaseline};
-use nsh_core::keymap::Modifiers;
-use nsh_core::prelude::*;
 use nex_core::emu::ghostty_vt::key::{self as gkey, Mods};
 use nex_core::emu::ghostty_vt::mouse;
 use nex_core::emu::ghostty_vt::screen::RowSemanticPrompt;
 use nex_core::emu::ghostty_vt::search::{Scroll as SearchScroll, Search};
 use nex_core::emu::ghostty_vt::selection::FormatOptions;
-use nex_core::emu::ghostty_vt::selection::gesture::{DragEvent, Gesture, Geometry as GestureGeometry, PressEvent as GPress, ReleaseEvent};
-use nex_core::emu::ghostty_vt::terminal::{Mode, Point as GPoint, PointCoordinate, PointSpace, ScrollViewport};
+use nex_core::emu::ghostty_vt::selection::gesture::{
+    DragEvent, Geometry as GestureGeometry, Gesture, PressEvent as GPress, ReleaseEvent,
+};
+use nex_core::emu::ghostty_vt::terminal::{
+    Mode, Point as GPoint, PointCoordinate, PointSpace, ScrollViewport,
+};
 use nex_core::emu::ghostty_vt::{focus, paste};
 use nex_core::proto::PaneId;
+use nsh_base::input;
+use nsh_core::JsonValue;
+use nsh_core::canvas::{CanvasTextAlign, CanvasTextBaseline};
+use nsh_core::keymap::Modifiers;
+use nsh_core::prelude::*;
 
 use crate::draw::{self, Metrics};
 use crate::files;
@@ -249,7 +253,11 @@ impl NexTerminalApi {
     /// Scrolls a page up (`up`) or down.
     pub fn scroll_page(&self, up: bool) {
         let rows = self.t.term().emu.borrow().rows() as isize;
-        self.t.scroll(ScrollViewport::Delta(if up { -(rows - 1) } else { rows - 1 }));
+        self.t.scroll(ScrollViewport::Delta(if up {
+            -(rows - 1)
+        } else {
+            rows - 1
+        }));
     }
 
     /// Back to the bottom.
@@ -286,7 +294,10 @@ enum DragKind {
     /// The pane itself, dragged with its modifier held.
     Pane,
     /// The terminal scrollbar thumb, dragged vertically.
-    Scrollbar { grab_offset: f32, thumb_h: f32 },
+    Scrollbar {
+        grab_offset: f32,
+        thumb_h: f32,
+    },
 }
 
 const SCROLLBAR_HIT_WIDTH: f32 = 14.0;
@@ -324,6 +335,17 @@ fn scrollbar_row_for_top(thumb_top_px: f32, thumb_h: f32, history: usize, view_h
     (progress * history as f32).round() as usize
 }
 
+thread_local! {
+    /// The terminal under the pointer, told when the modifiers change.
+    static HOVERED: RefCell<Option<Rc<dyn Fn(&Modifiers)>>> = RefCell::new(None);
+}
+
+fn hovered_modifiers_changed(mods: &Modifiers) {
+    if let Some(f) = HOVERED.with(|c| c.borrow().clone()) {
+        f(mods);
+    }
+}
+
 /// The view's state.
 #[derive(Clone)]
 struct View_ {
@@ -332,9 +354,12 @@ struct View_ {
     cx: Scope<NexTerminalEvent>,
     sink: ElementRef,
     focused: Signal<bool>,
-    /// The arrow over a pane its modifier would drag, or one being dragged
-    /// (it's the pane that moves, not text to select); else the text cursor.
+    /// The open hand over a pane its modifier would drag, the closed hand
+    /// while one is dragged (it's the pane that moves, not text to select);
+    /// else the text cursor.
     pane_cursor: Signal<Cursor>,
+    /// The pointer is over this terminal.
+    hovered: Rc<Cell<bool>>,
     composition: Signal<Option<String>>,
     metrics: Memo<Metrics>,
     pad: Memo<(f32, f32)>,
@@ -382,7 +407,10 @@ fn mods_of(m: &Modifiers) -> Mods {
 }
 
 fn viewport(col: u16, row: u16) -> GPoint {
-    GPoint::Viewport(PointCoordinate { x: col, y: row as u32 })
+    GPoint::Viewport(PointCoordinate {
+        x: col,
+        y: row as u32,
+    })
 }
 
 impl View_ {
@@ -493,13 +521,24 @@ impl View_ {
             .format_selection_alloc(FormatOptions::new())
             .ok()
             .flatten()
-            .map(|b| String::from_utf8_lossy(&b).trim_end_matches('\n').to_owned())
+            .map(|b| {
+                String::from_utf8_lossy(&b)
+                    .trim_end_matches('\n')
+                    .to_owned()
+            })
             .unwrap_or_default()
     }
 
     fn selection_changed(&self) {
         let t = self.term();
-        let has = t.emu.borrow().terminal().selection().ok().flatten().is_some();
+        let has = t
+            .emu
+            .borrow()
+            .terminal()
+            .selection()
+            .ok()
+            .flatten()
+            .is_some();
         invalidate(t.id, true);
         self.cx.emit(NexTerminalEvent::SelectionChange(has));
     }
@@ -522,7 +561,14 @@ impl View_ {
         let m = self.metrics.get_untracked();
         let (px_, py_) = self.pad.get_untracked();
         let (w, h) = self.size.get();
-        MouseGeometry { width: w, height: h, cell_w: m.cell_w, cell_h: m.line_h, pad_x: px_, pad_y: py_ }
+        MouseGeometry {
+            width: w,
+            height: h,
+            cell_w: m.cell_w,
+            cell_h: m.line_h,
+            pad_x: px_,
+            pad_y: py_,
+        }
     }
 
     /// The surface the selection gesture measures drags against.
@@ -542,14 +588,28 @@ impl View_ {
     /// Where `pos` is for the selection gesture, in `gesture_geometry`'s cells.
     fn gesture_position(&self, pos: Point<Points>) -> (f64, f64) {
         let (px_, _) = self.pad.get_untracked();
-        (keys::in_whole_cells(pos.x.0, px_, self.metrics.get_untracked().cell_w) as f64, pos.y.0 as f64)
+        (
+            keys::in_whole_cells(pos.x.0, px_, self.metrics.get_untracked().cell_w) as f64,
+            pos.y.0 as f64,
+        )
     }
 
     fn tracking(&self) -> bool {
-        self.term().emu.borrow().terminal().is_mouse_tracking().unwrap_or(false)
+        self.term()
+            .emu
+            .borrow()
+            .terminal()
+            .is_mouse_tracking()
+            .unwrap_or(false)
     }
 
-    fn report(&self, action: mouse::Action, button: Option<mouse::Button>, mods: &Modifiers, pos: Point<Points>) {
+    fn report(
+        &self,
+        action: mouse::Action,
+        button: Option<mouse::Button>,
+        mods: &Modifiers,
+        pos: Point<Points>,
+    ) {
         let t = self.term();
         let bytes = {
             let emu = t.emu.borrow();
@@ -580,8 +640,29 @@ impl View_ {
         }
     }
 
+    /// The modifier went down or up with the pointer still: the hovered
+    /// pane's cursor follows (open hand while it is held), without waiting
+    /// for the mouse to move.
+    fn modifiers_changed(&self, mods: &Modifiers) {
+        if !self.hovered.get() || self.drag.get().is_some() {
+            return;
+        }
+        let now = self.pane_cursor.get_untracked();
+        if self.pane_drag_held(mods) {
+            if now != Cursor::Grab {
+                self.pane_cursor.set(Cursor::Grab);
+            }
+        } else if now == Cursor::Grab {
+            self.pane_cursor.set(Cursor::Text);
+        }
+    }
+
     fn emit_pane_drag(&self, phase: &str, at: Point<Points>) {
-        self.cx.emit(NexTerminalEvent::PaneDrag(SharedString::from(phase.to_owned()), at.x.0 as f64, at.y.0 as f64));
+        self.cx.emit(NexTerminalEvent::PaneDrag(
+            SharedString::from(phase.to_owned()),
+            at.x.0 as f64,
+            at.y.0 as f64,
+        ));
     }
 
     fn in_scrollbar_track(&self, pos: Point<Points>) -> bool {
@@ -609,7 +690,11 @@ impl View_ {
         let row = scrollbar_row_for_top(thumb_top_px, thumb_h, history, h);
         let target_offset = history.saturating_sub(row);
         if target_offset != offset || self.scroll_sub_y.get_untracked() != 0.0 {
-            self.scroll(if row >= history { ScrollViewport::Bottom } else { ScrollViewport::Row(row) });
+            self.scroll(if row >= history {
+                ScrollViewport::Bottom
+            } else {
+                ScrollViewport::Row(row)
+            });
         }
     }
 
@@ -628,7 +713,10 @@ impl View_ {
                 self.drag_scrollbar_to(y - centered, thumb_h);
                 centered
             };
-            self.drag.set(Some(DragKind::Scrollbar { grab_offset, thumb_h }));
+            self.drag.set(Some(DragKind::Scrollbar {
+                grab_offset,
+                thumb_h,
+            }));
             self.scrollbar_hover.set(true);
             self.scrollbar_dragging.set(true);
             self.pane_cursor.set(Cursor::Default);
@@ -657,14 +745,19 @@ impl View_ {
         // the program while there is more than one pane.)
         if self.pane_drag_held(&mods) {
             self.drag.set(Some(DragKind::Pane));
-            self.pane_cursor.set(Cursor::Default);
+            self.pane_cursor.set(Cursor::Grabbing);
             self.emit_pane_drag("start", e.page_position);
             return;
         }
         if self.tracking() && !mods.shift {
             self.drag.set(Some(DragKind::Report(mouse::Button::Left)));
             self.last_cell.set(self.cell_at(e.position));
-            self.report(mouse::Action::Press, Some(mouse::Button::Left), &mods, e.position);
+            self.report(
+                mouse::Action::Press,
+                Some(mouse::Button::Left),
+                &mods,
+                e.position,
+            );
             return;
         }
         let (gx, gy) = self.gesture_position(e.position);
@@ -672,12 +765,19 @@ impl View_ {
         {
             let emu = t.emu.borrow();
             let term = emu.terminal();
-            let Ok(grid) = term.grid_ref(viewport(col, row)) else { return };
+            let Ok(grid) = term.grid_ref(viewport(col, row)) else {
+                return;
+            };
             if mods.shift && e.clicks <= 1 && term.selection().ok().flatten().is_some() {
                 // Extend the selection to here.
                 if let Ok(mut drag) = DragEvent::new() {
                     let _ = drag.set_position(gx, gy);
-                    if let Ok(Some(sel)) = drag.apply(&mut self.gesture.borrow_mut(), term, grid, self.gesture_geometry()) {
+                    if let Ok(Some(sel)) = drag.apply(
+                        &mut self.gesture.borrow_mut(),
+                        term,
+                        grid,
+                        self.gesture_geometry(),
+                    ) {
                         let _ = term.set_selection(Some(&sel));
                     }
                 }
@@ -705,7 +805,11 @@ impl View_ {
             self.emit_pane_drag("move", e.page_position);
             return;
         }
-        if let Some(DragKind::Scrollbar { grab_offset, thumb_h }) = self.drag.get() {
+        if let Some(DragKind::Scrollbar {
+            grab_offset,
+            thumb_h,
+        }) = self.drag.get()
+        {
             self.drag_scrollbar_to(e.position.y.0 - grab_offset, thumb_h);
             if self.pane_cursor.get_untracked() != Cursor::Default {
                 self.pane_cursor.set(Cursor::Default);
@@ -714,15 +818,23 @@ impl View_ {
         }
         // The modifier held over the terminal: the pane can be grabbed.
         let grab = e.pressed_button.is_none() && self.pane_drag_held(&e.modifiers);
-        let over_sb = e.pressed_button.is_none() && self.scrollbar_state().is_some() && self.in_scrollbar_track(e.position);
+        let over_sb = e.pressed_button.is_none()
+            && self.scrollbar_state().is_some()
+            && self.in_scrollbar_track(e.position);
         if self.scrollbar_hover.get_untracked() != over_sb {
             self.scrollbar_hover.set(over_sb);
         }
         let (col, row) = self.cell_at(e.position);
         let held = e.modifiers.ctrl || e.modifiers.cmd;
-        let want = if grab || over_sb {
+        let want = if over_sb {
             Cursor::Default
-        } else if e.pressed_button.is_none() && self.open_links.get_untracked() && (held || !self.tracking()) && self.link_at(col, row).is_some() {
+        } else if grab {
+            Cursor::Grab
+        } else if e.pressed_button.is_none()
+            && self.open_links.get_untracked()
+            && (held || !self.tracking())
+            && self.link_at(col, row).is_some()
+        {
             Cursor::Pointer
         } else {
             Cursor::Text
@@ -747,10 +859,17 @@ impl View_ {
                 {
                     let emu = t.emu.borrow();
                     let term = emu.terminal();
-                    if let (Ok(grid), Ok(mut drag)) = (term.grid_ref(viewport(col, row)), DragEvent::new()) {
+                    if let (Ok(grid), Ok(mut drag)) =
+                        (term.grid_ref(viewport(col, row)), DragEvent::new())
+                    {
                         let _ = drag.set_position(gx, gy);
                         let _ = drag.set_rectangle(e.modifiers.alt);
-                        if let Ok(Some(sel)) = drag.apply(&mut self.gesture.borrow_mut(), term, grid, self.gesture_geometry()) {
+                        if let Ok(Some(sel)) = drag.apply(
+                            &mut self.gesture.borrow_mut(),
+                            term,
+                            grid,
+                            self.gesture_geometry(),
+                        ) {
                             let _ = term.set_selection(Some(&sel));
                         }
                     }
@@ -760,7 +879,12 @@ impl View_ {
             Some(DragKind::Report(button)) => {
                 if self.last_cell.get() != (col, row) {
                     self.last_cell.set((col, row));
-                    self.report(mouse::Action::Motion, Some(button), &e.modifiers, e.position);
+                    self.report(
+                        mouse::Action::Motion,
+                        Some(button),
+                        &e.modifiers,
+                        e.position,
+                    );
                 }
             }
             _ => {
@@ -775,7 +899,11 @@ impl View_ {
     fn mouse_up(&self, e: &MouseEvent) {
         if let Some(DragKind::Pane) = self.drag.get() {
             self.drag.set(None);
-            self.pane_cursor.set(if self.pane_drag_held(&e.modifiers) { Cursor::Default } else { Cursor::Text });
+            self.pane_cursor.set(if self.pane_drag_held(&e.modifiers) {
+                Cursor::Grab
+            } else {
+                Cursor::Text
+            });
             self.emit_pane_drag("end", e.page_position);
             return;
         }
@@ -784,12 +912,23 @@ impl View_ {
             self.scrollbar_dragging.set(false);
             let over_sb = self.scrollbar_state().is_some() && self.in_scrollbar_track(e.position);
             self.scrollbar_hover.set(over_sb);
-            self.pane_cursor.set(if over_sb || self.pane_drag_held(&e.modifiers) { Cursor::Default } else { Cursor::Text });
+            self.pane_cursor.set(if over_sb {
+                Cursor::Default
+            } else if self.pane_drag_held(&e.modifiers) {
+                Cursor::Grab
+            } else {
+                Cursor::Text
+            });
             return;
         }
         match self.drag.take() {
             Some(DragKind::Report(button)) => {
-                self.report(mouse::Action::Release, Some(button), &e.modifiers, e.position);
+                self.report(
+                    mouse::Action::Release,
+                    Some(button),
+                    &e.modifiers,
+                    e.position,
+                );
             }
             Some(DragKind::Select) => {
                 let (col, row) = self.cell_at(e.position);
@@ -798,7 +937,11 @@ impl View_ {
                     let emu = t.emu.borrow();
                     let term = emu.terminal();
                     if let Ok(mut release) = ReleaseEvent::new() {
-                        let _ = release.apply(&mut self.gesture.borrow_mut(), term, term.grid_ref(viewport(col, row)).ok());
+                        let _ = release.apply(
+                            &mut self.gesture.borrow_mut(),
+                            term,
+                            term.grid_ref(viewport(col, row)).ok(),
+                        );
                     }
                 }
                 self.selection_changed();
@@ -845,7 +988,11 @@ impl View_ {
                 return;
             }
             // Positive y scrolls toward the top: wheel up is button four.
-            let button = if n > 0 { mouse::Button::Four } else { mouse::Button::Five };
+            let button = if n > 0 {
+                mouse::Button::Four
+            } else {
+                mouse::Button::Five
+            };
             for _ in 0..n.unsigned_abs().min(10) {
                 self.report(mouse::Action::Press, Some(button), &e.modifiers, e.position);
             }
@@ -857,7 +1004,11 @@ impl View_ {
             return;
         }
         let b = Binding {
-            key: if n > 0 { gkey::Key::ArrowUp } else { gkey::Key::ArrowDown },
+            key: if n > 0 {
+                gkey::Key::ArrowUp
+            } else {
+                gkey::Key::ArrowDown
+            },
             mods: Mods::empty(),
             codepoint: None,
         };
@@ -886,7 +1037,11 @@ impl View_ {
             rest = 0.0;
         }
         self.wheel_acc.set(rest);
-        self.scroll_sub_y.set(if smooth { rest * self.metrics.with_untracked(|m| m.line_h) } else { 0.0 });
+        self.scroll_sub_y.set(if smooth {
+            rest * self.metrics.with_untracked(|m| m.line_h)
+        } else {
+            0.0
+        });
         // Both reach the screen with the next frame, together.
         invalidate(t.id, false);
         if whole != 0.0 {
@@ -909,7 +1064,15 @@ impl View_ {
         }
         // A URL in the text around the point: the row's, with the rows it
         // wraps from and to.
-        let wraps = |y: u16| t.emu.borrow().terminal().grid_ref(viewport(0, y)).and_then(|g| g.row()).and_then(|r| r.is_wrapped()).unwrap_or(false);
+        let wraps = |y: u16| {
+            t.emu
+                .borrow()
+                .terminal()
+                .grid_ref(viewport(0, y))
+                .and_then(|g| g.row())
+                .and_then(|r| r.is_wrapped())
+                .unwrap_or(false)
+        };
         let rows = t.emu.borrow().rows();
         let mut first = row;
         while first > 0 && wraps(first - 1) {
@@ -924,7 +1087,12 @@ impl View_ {
         for y in first..=last {
             let line = self.row_text(y);
             if y == row {
-                at = text.len() + line.char_indices().nth(col as usize).map(|(i, _)| i).unwrap_or(0);
+                at = text.len()
+                    + line
+                        .char_indices()
+                        .nth(col as usize)
+                        .map(|(i, _)| i)
+                        .unwrap_or(0);
             }
             text.push_str(&line);
         }
@@ -938,7 +1106,9 @@ impl View_ {
         let mut chars: Vec<char> = vec![' '; t.cols.get_untracked() as usize];
         for r in &paint.texts {
             if r.centred {
-                if let (Some(slot), Some(c)) = (chars.get_mut(r.col as usize), r.text.chars().next()) {
+                if let (Some(slot), Some(c)) =
+                    (chars.get_mut(r.col as usize), r.text.chars().next())
+                {
                     *slot = c;
                 }
                 continue;
@@ -979,8 +1149,11 @@ impl View_ {
                     let _ = search.select_prev(term);
                 }
                 let selected = search.selected_match(term).ok().flatten();
-                let sel_start =
-                    selected.as_ref().and_then(|s| term.point_from_grid_ref(&s.start(), PointSpace::Viewport).ok().flatten());
+                let sel_start = selected.as_ref().and_then(|s| {
+                    term.point_from_grid_ref(&s.start(), PointSpace::Viewport)
+                        .ok()
+                        .flatten()
+                });
                 for m in search.viewport_matches(term).unwrap_or_default() {
                     let (Ok(Some(a)), Ok(Some(b))) = (
                         term.point_from_grid_ref(&m.start(), PointSpace::Viewport),
@@ -996,12 +1169,23 @@ impl View_ {
                         highlights.push((y as u16, x0, x1, current));
                     }
                 }
-                (count, search.selected_index().ok().flatten().map(|i| i as i64).unwrap_or(-1))
+                (
+                    count,
+                    search
+                        .selected_index()
+                        .ok()
+                        .flatten()
+                        .map(|i| i as i64)
+                        .unwrap_or(-1),
+                )
             }
         };
         *t.highlights.borrow_mut() = highlights;
         invalidate(t.id, false);
-        self.cx.emit(NexTerminalEvent::SearchResults(count as f64, current as f64));
+        self.cx.emit(NexTerminalEvent::SearchResults(
+            count as f64,
+            current as f64,
+        ));
     }
 
     fn step_match(&self, backwards: bool) {
@@ -1011,8 +1195,17 @@ impl View_ {
             let term = emu.terminal();
             let mut slot = self.search.borrow_mut();
             let Some(search) = slot.as_mut() else { return };
-            let _ = if backwards { search.select_prev(term) } else { search.select_next(term) };
-            search.needle().ok().flatten().map(str::to_owned).unwrap_or_default()
+            let _ = if backwards {
+                search.select_prev(term)
+            } else {
+                search.select_next(term)
+            };
+            search
+                .needle()
+                .ok()
+                .flatten()
+                .map(str::to_owned)
+                .unwrap_or_default()
         };
         self.refresh_search(&needle, false);
         let offset = t.emu.borrow().display_offset();
@@ -1076,8 +1269,12 @@ impl View_ {
                 // Deleted at the end (a software keyboard's Backspace).
                 "\x7f".repeat(sent[text.len()..].chars().count())
             } else {
-                let shared: usize =
-                    sent.chars().zip(text.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();
+                let shared: usize = sent
+                    .chars()
+                    .zip(text.chars())
+                    .take_while(|(a, b)| a == b)
+                    .map(|(a, _)| a.len_utf8())
+                    .sum();
                 text[shared..].to_owned()
             };
             *sent = text.to_owned();
@@ -1089,7 +1286,8 @@ impl View_ {
         // Keep the hidden input short.
         if text.len() > 256 {
             self.sink_sent.borrow_mut().clear();
-            self.sink.set_selection(0, text.encode_utf16().count() as u32);
+            self.sink
+                .set_selection(0, text.encode_utf16().count() as u32);
             self.sink.insert_text("");
         }
     }
@@ -1166,7 +1364,13 @@ fn css_family(list: &str) -> String {
         let wide = text_metrics(&font, "MMMMMMMMMM").width.0;
         narrow > 0.0 && (narrow - wide).abs() < 0.5
     };
-    let fallback = if cfg!(windows) { "Consolas" } else if cfg!(target_os = "macos") { "Menlo" } else { "monospace" };
+    let fallback = if cfg!(windows) {
+        "Consolas"
+    } else if cfg!(target_os = "macos") {
+        "Menlo"
+    } else {
+        "monospace"
+    };
     let chosen = family_list(list, monospaced, fallback);
     CHOSEN.with_borrow_mut(|m| m.insert(list.to_owned(), chosen.clone()));
     chosen
@@ -1174,7 +1378,11 @@ fn css_family(list: &str) -> String {
 
 /// A family name as CSS writes it: quoted when it has a space.
 fn quote_family(f: &str) -> String {
-    if f.contains(' ') { format!("\"{f}\"") } else { f.to_owned() }
+    if f.contains(' ') {
+        format!("\"{f}\"")
+    } else {
+        f.to_owned()
+    }
 }
 
 /// The CSS family list [`css_family`] gives for `list`: its first named
@@ -1184,13 +1392,23 @@ fn quote_family(f: &str) -> String {
 /// (PingFang SC) comes before the defaults in the list and is wanted for
 /// the glyphs the chosen family lacks; a missing one is passed over.
 fn family_list(list: &str, mut monospaced: impl FnMut(&str) -> bool, fallback: &str) -> String {
-    const GENERIC: [&str; 5] = ["monospace", "ui-monospace", "system-ui", "sans-serif", "serif"];
+    const GENERIC: [&str; 5] = [
+        "monospace",
+        "ui-monospace",
+        "system-ui",
+        "sans-serif",
+        "serif",
+    ];
     let named: Vec<&str> = list
         .split(',')
         .map(|f| f.trim().trim_matches('"').trim_matches('\'').trim())
         .filter(|f| !f.is_empty() && !GENERIC.iter().any(|g| f.eq_ignore_ascii_case(g)))
         .collect();
-    let first = named.iter().copied().find(|f| monospaced(f)).unwrap_or(fallback);
+    let first = named
+        .iter()
+        .copied()
+        .find(|f| monospaced(f))
+        .unwrap_or(fallback);
     let mut seen = vec![first.to_lowercase()];
     let mut out = vec![quote_family(first)];
     for f in named {
@@ -1238,7 +1456,9 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         let tm = text_metrics(&font, "0000000000");
         let advance = tm.width.0 / 10.0;
         let cell_w = cell_width(advance, props.letter_spacing.get() as f32, pixel_ratio());
-        let line_h = (size * props.line_height.get().clamp(0.8, 3.0) as f32).round().max(1.0);
+        let line_h = (size * props.line_height.get().clamp(0.8, 3.0) as f32)
+            .round()
+            .max(1.0);
         let (ascent, descent) = (tm.ascent.0, tm.descent.0);
         let baseline = ((line_h - (ascent + descent)) / 2.0 + ascent).round();
         Metrics {
@@ -1256,7 +1476,12 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             font_size: size,
         }
     });
-    let pad = computed(move || (props.padding_x.get().max(0.0) as f32, props.padding_y.get().max(0.0) as f32));
+    let pad = computed(move || {
+        (
+            props.padding_x.get().max(0.0) as f32,
+            props.padding_y.get().max(0.0) as f32,
+        )
+    });
     let theme = computed(move || {
         let mut t = Theme::from_json(&props.theme.get());
         t.dim = props.dim.get().clamp(0.0, 0.9) as f32;
@@ -1274,6 +1499,7 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         sink: element_ref(),
         focused: signal(false),
         pane_cursor: signal(Cursor::Text),
+        hovered: Rc::new(Cell::new(false)),
         composition: signal(None),
         metrics,
         pad,
@@ -1343,9 +1569,17 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                 Some("special") => false,
                 _ => keys::macos_us_keyboard_layout(),
             };
-            let opts = KeyOptions { when: nsh_core::keymap::When::Always, repeat: true, for_focus: true, ..Default::default() };
+            let opts = KeyOptions {
+                when: nsh_core::keymap::When::Always,
+                repeat: true,
+                for_focus: true,
+                ..Default::default()
+            };
             for (stroke, binding) in keys::bindings(apple_keys(), option_as_alt) {
-                let Ok(parsed) = nsh_core::keymap::Keystroke::parse_with(&stroke, apple_keys()) else { continue };
+                let Ok(parsed) = nsh_core::keymap::Keystroke::parse_with(&stroke, apple_keys())
+                else {
+                    continue;
+                };
                 if parsed.reserved(os()).is_some() {
                     continue;
                 }
@@ -1383,7 +1617,11 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             let t = v.term();
             if t.emu.borrow().mode(Mode::FOCUS_EVENT) && v.report_focus.get_untracked() {
                 let mut buf = [0u8; 8];
-                let ev = if f { focus::Event::Gained } else { focus::Event::Lost };
+                let ev = if f {
+                    focus::Event::Gained
+                } else {
+                    focus::Event::Lost
+                };
                 if let Ok(n) = ev.encode(&mut buf) {
                     store().input(t.id, buf[..n].to_vec());
                 }
@@ -1396,7 +1634,8 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         let v = v.clone();
         effect(move || {
             let ms = props.cursor_blink_ms.get();
-            let blinking = v.focused.get() && props.cursor_blink.get() && ms > 0.0 && props.active.get();
+            let blinking =
+                v.focused.get() && props.cursor_blink.get() && ms > 0.0 && props.active.get();
             v.blink_on.set(true);
             if !blinking {
                 return;
@@ -1420,7 +1659,11 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         let last_query: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
         let last_run = Rc::new(Cell::new(None::<Instant>));
         effect(move || {
-            let q = props.search.get().map(|s| s.to_string()).unwrap_or_default();
+            let q = props
+                .search
+                .get()
+                .map(|s| s.to_string())
+                .unwrap_or_default();
             let t = term();
             t.rev.get();
             let changed = last_query.borrow().as_deref() != Some(q.as_str());
@@ -1428,7 +1671,10 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                 if q.is_empty() {
                     return;
                 }
-                if last_run.get().is_some_and(|at| at.elapsed() < Duration::from_millis(250)) {
+                if last_run
+                    .get()
+                    .is_some_and(|at| at.elapsed() < Duration::from_millis(250))
+                {
                     return;
                 }
             }
@@ -1533,14 +1779,18 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         };
         let strip = {
             let term = term.clone();
-            move || DefiniteLength::from(px(shift.get() - term().top.get() as f32 * metrics.with(|m| m.line_h)))
+            move || {
+                DefiniteLength::from(px(
+                    shift.get() - term().top.get() as f32 * metrics.with(|m| m.line_h)
+                ))
+            }
         };
         let term = term.clone();
-        view()
-            .absolute()
-            .inset_0()
-            .translate_y(strip)
-            .child(each(move || term().slots.get(), |s| s.id, move |s, _| row_view(s.get_untracked(), metrics, cols)))
+        view().absolute().inset_0().translate_y(strip).child(each(
+            move || term().slots.get(),
+            |s| s.id,
+            move |s, _| row_view(s.get_untracked(), metrics, cols),
+        ))
     };
 
     // The cursor, with the character under it for a block cursor.
@@ -1563,7 +1813,11 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                     wide = r.cells == 2;
                     bold = r.bold;
                 } else if !r.centred && c.x >= r.col && c.x < r.col + r.cells {
-                    ch = r.text.chars().nth((c.x - r.col) as usize).map(|x| x.to_string());
+                    ch = r
+                        .text
+                        .chars()
+                        .nth((c.x - r.col) as usize)
+                        .map(|x| x.to_string());
                     bold = r.bold;
                 }
             }
@@ -1588,7 +1842,10 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                             _ => "block",
                         };
                     }
-                    match (place.with(|p| p.as_ref().map(|p| p.0.style)), props.cursor_shape.get().as_deref()) {
+                    match (
+                        place.with(|p| p.as_ref().map(|p| p.0.style)),
+                        props.cursor_shape.get().as_deref(),
+                    ) {
                         (Some("bar"), _) | (Some("block"), Some("bar")) => "bar",
                         (Some("underline"), _) | (Some("block"), Some("underline")) => "underline",
                         (Some("hollow"), _) => "hollow",
@@ -1596,24 +1853,47 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                     }
                 };
                 let has_focus = move || focused.get() && props.active.get();
-                let width = move || m.get().cell_w * if place.with(|p| p.as_ref().is_some_and(|p| p.2)) { 2.0 } else { 1.0 };
+                let width = move || {
+                    m.get().cell_w
+                        * if place.with(|p| p.as_ref().is_some_and(|p| p.2)) {
+                            2.0
+                        } else {
+                            1.0
+                        }
+                };
                 let body = canvas(move || {
-                    let Some((c, ..)) = place.get() else { return Painter::new() };
+                    let Some((c, ..)) = place.get() else {
+                        return Painter::new();
+                    };
                     let (w, h) = (width(), m.get().line_h);
                     if has_focus() && !blink.get() {
                         return Painter::new();
                     }
-                    let color = draw::hsla(c.color.unwrap_or_else(|| theme.get().palette.cursor.into()), 1.0);
+                    let color = draw::hsla(
+                        c.color.unwrap_or_else(|| theme.get().palette.cursor.into()),
+                        1.0,
+                    );
                     let thickness = (props.cursor_thickness.get() as f32).clamp(1.0, 6.0);
                     let rounded = props.cursor_rounded.get();
-                    let block_r = if rounded { (w.min(h) * 0.25).min(3.0) } else { 0.0 };
+                    let block_r = if rounded {
+                        (w.min(h) * 0.25).min(3.0)
+                    } else {
+                        0.0
+                    };
                     let bar_r = if rounded { thickness * 0.5 } else { 0.0 };
                     let outline = |p: Painter| {
                         let lw = thickness.min(2.0);
                         let inset = lw * 0.5;
-                        let rect = Bounds::new(point(px(inset), px(inset)), size(px((w - lw).max(1.0)), px((h - lw).max(1.0))));
+                        let rect = Bounds::new(
+                            point(px(inset), px(inset)),
+                            size(px((w - lw).max(1.0)), px((h - lw).max(1.0))),
+                        );
                         if block_r > 0.0 {
-                            p.stroke_color(color).line_width(px(lw)).begin_path().round_rect(rect, px(block_r)).stroke()
+                            p.stroke_color(color)
+                                .line_width(px(lw))
+                                .begin_path()
+                                .round_rect(rect, px(block_r))
+                                .stroke()
                         } else {
                             p.stroke_color(color).line_width(px(lw)).stroke_rect(rect)
                         }
@@ -1622,7 +1902,10 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                         if r > 0.0 {
                             p.fill_color(color)
                                 .begin_path()
-                                .round_rect(Bounds::new(point(px(x), px(y)), size(px(bw), px(bh))), px(r))
+                                .round_rect(
+                                    Bounds::new(point(px(x), px(y)), size(px(bw), px(bh))),
+                                    px(r),
+                                )
                                 .fill()
                         } else {
                             p.fill_color(color).fill_rect(px(x), px(y), px(bw), px(bh))
@@ -1634,7 +1917,9 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                     }
                     match shape() {
                         "bar" => fill_box(p, 0.0, 0.0, thickness.min(w), h, bar_r),
-                        "underline" => fill_box(p, 0.0, (h - thickness).max(0.0), w, thickness.min(h), bar_r),
+                        "underline" => {
+                            fill_box(p, 0.0, (h - thickness).max(0.0), w, thickness.min(h), bar_r)
+                        }
                         "hollow" => outline(p),
                         _ => fill_box(p, 0.0, 0.0, w, h, block_r),
                     }
@@ -1644,7 +1929,9 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                 // The character stays on its own cell while a block glides
                 // over it, clipped to the block.
                 let character = canvas(move || {
-                    let Some((_, Some(ch), _, bold)) = place.get() else { return Painter::new() };
+                    let Some((_, Some(ch), _, bold)) = place.get() else {
+                        return Painter::new();
+                    };
                     if !has_focus() || !blink.get() || shape() != "block" {
                         return Painter::new();
                     }
@@ -1695,7 +1982,9 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             move || {
                 view()
                     .absolute()
-                    .left(move || Length::from(px(pad.get().0 + at.get().0 as f32 * m.get().cell_w)))
+                    .left(move || {
+                        Length::from(px(pad.get().0 + at.get().0 as f32 * m.get().cell_w))
+                    })
                     .top(move || Length::from(px(pad.get().1 + at.get().1 as f32 * m.get().line_h)))
                     .h(move || Length::from(px(m.get().line_h)))
                     .justify_center()
@@ -1705,7 +1994,13 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                         text(move || SharedString::from(composition.get().unwrap_or_default()))
                             .underline()
                             .font_family(move || {
-                                SharedString::from(m.get().font.split_once(' ').map(|(_, f)| f.to_owned()).unwrap_or_default())
+                                SharedString::from(
+                                    m.get()
+                                        .font
+                                        .split_once(' ')
+                                        .map(|(_, f)| f.to_owned())
+                                        .unwrap_or_default(),
+                                )
                             })
                             .text_size(move || Length::from(px(m.get().font_size)))
                             .text_color(move || draw::hsla(theme.get().fg(), 1.0)),
@@ -1738,8 +2033,20 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             move || {
                 view()
                     .absolute()
-                    .right(move || Length::from(px(if sb_hover.get() || sb_drag.get() { 2.0 } else { 3.0 })))
-                    .w(move || Length::from(px(if sb_hover.get() || sb_drag.get() { 7.0 } else { 5.0 })))
+                    .right(move || {
+                        Length::from(px(if sb_hover.get() || sb_drag.get() {
+                            2.0
+                        } else {
+                            3.0
+                        }))
+                    })
+                    .w(move || {
+                        Length::from(px(if sb_hover.get() || sb_drag.get() {
+                            7.0
+                        } else {
+                            5.0
+                        }))
+                    })
                     .rounded_full()
                     .top(move || Length::from(px(geom.get().map(|g| g.0).unwrap_or(0.0))))
                     .h(move || Length::from(px(geom.get().map(|g| g.1).unwrap_or(0.0))))
@@ -1760,7 +2067,8 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
 
     // The hidden input: text, pastes and input methods.
     let sink = {
-        let (change, compose, paste_v, focus_v, blur) = (v.clone(), v.clone(), v.clone(), v.clone(), v.clone());
+        let (change, compose, paste_v, focus_v, blur) =
+            (v.clone(), v.clone(), v.clone(), v.clone(), v.clone());
         let m = v.metrics;
         let pad = v.pad;
         input()
@@ -1782,7 +2090,12 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             .paste_behavior(PasteBehavior::Report)
             .submit_behavior(SubmitBehavior::Submit)
             .value(String::new())
-            .label(move || props.accessibility_label.get().unwrap_or_else(|| "Terminal".into()))
+            .label(move || {
+                props
+                    .accessibility_label
+                    .get()
+                    .unwrap_or_else(|| "Terminal".into())
+            })
             .on_change(move |text: &str| change.sink_changed(text))
             .on_composition_change(move |c: &Composition| compose.sink_composed(c))
             .on_paste(move |p: &PasteEvent| paste_v.paste_or_key(&p.text, &p.uris))
@@ -1800,13 +2113,26 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             move || c.get()
         })
         .focusable(false)
-        .bg(move || draw::hsla(theme.get().bg(), props.background_opacity.get().clamp(0.0, 1.0) as f32))
+        .bg(move || {
+            draw::hsla(
+                theme.get().bg(),
+                props.background_opacity.get().clamp(0.0, 1.0) as f32,
+            )
+        })
         .on_layout(on_layout)
         .on_press_down(move |e: &PressEvent| down.press_down(e))
         .on_mouse_move(move |e: &MouseEvent| mv.mouse_move(e))
         .on_mouse_enter({
             let cx = hover_cx.clone();
-            move |_: &MouseEvent| cx.emit(NexTerminalEvent::Hover(true))
+            let v = v.clone();
+            move |_: &MouseEvent| {
+                v.hovered.set(true);
+                let h = v.clone();
+                HOVERED.with(|c| {
+                    *c.borrow_mut() = Some(Rc::new(move |m: &Modifiers| h.modifiers_changed(m)))
+                });
+                cx.emit(NexTerminalEvent::Hover(true))
+            }
         })
         .on_mouse_leave({
             let cx = hover_cx.clone();
@@ -1815,10 +2141,18 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
                 if !matches!(v.drag.get(), Some(DragKind::Scrollbar { .. })) {
                     v.scrollbar_hover.set(false);
                 }
+                v.hovered.set(false);
+                if v.pane_cursor.get_untracked() == Cursor::Grab {
+                    v.pane_cursor.set(Cursor::Text);
+                }
                 cx.emit(NexTerminalEvent::Hover(false))
             }
         })
         .on_mouse_up(move |e: &MouseEvent| up.mouse_up(e))
+        // Keys reach the focused pane's terminal; the pane under the pointer
+        // may be another one.
+        .on_key_down(|e: &KeyEvent| hovered_modifiers_changed(&e.modifiers))
+        .on_key_up(|e: &KeyEvent| hovered_modifiers_changed(&e.modifiers))
         .on_wheel(move |e: &WheelEvent| wh.wheel(e))
         .on_file_drag_enter({
             let cx = hover_cx.clone();
@@ -1830,7 +2164,10 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         })
         .on_file_drop(move |e: &FileDropEvent| drop_v.dropped(e))
         .on_context_menu(move |e: &ContextMenuEvent| {
-            ctx.cx.emit(NexTerminalEvent::ContextMenu(e.position.x.0 as f64, e.position.y.0 as f64))
+            ctx.cx.emit(NexTerminalEvent::ContextMenu(
+                e.position.x.0 as f64,
+                e.position.y.0 as f64,
+            ))
         })
         .child(
             view()
@@ -1890,7 +2227,10 @@ impl CursorCell {
     fn corner(&self, ratio: f32) -> (f32, f32) {
         let (w, h, left, top) = self.grid;
         let snap = |v: f32| (v * ratio).round() / ratio;
-        (snap(left + self.col as f32 * w), snap(top + self.row as f32 * h))
+        (
+            snap(left + self.col as f32 * w),
+            snap(top + self.row as f32 * h),
+        )
     }
 
     /// Whether a cursor last seen at `from` and hidden for `hidden` since
@@ -1903,8 +2243,17 @@ impl CursorCell {
 
 /// Follows the cursor of `term`: springs to each cell it moves to, keeping
 /// its speed when the next move comes before it arrives.
-fn cursor_glide(v: &View_, props: NexTerminalProps, term: impl Fn() -> Rc<PaneTerm> + 'static) -> Glide {
-    let glide = Glide { x: animated_value(0.0), y: animated_value(0.0), to_x: animated_value(0.0), to_y: animated_value(0.0) };
+fn cursor_glide(
+    v: &View_,
+    props: NexTerminalProps,
+    term: impl Fn() -> Rc<PaneTerm> + 'static,
+) -> Glide {
+    let glide = Glide {
+        x: animated_value(0.0),
+        y: animated_value(0.0),
+        to_x: animated_value(0.0),
+        to_y: animated_value(0.0),
+    };
     let (metrics, pad, focused) = (v.metrics, v.pad, v.focused);
     let cell = computed(move || {
         let t = term();
@@ -1912,7 +2261,12 @@ fn cursor_glide(v: &View_, props: NexTerminalProps, term: impl Fn() -> Rc<PaneTe
             c.visible.then(|| {
                 let (cell_w, line_h) = metrics.with(|m| (m.cell_w, m.line_h));
                 let (left, top) = pad.get();
-                CursorCell { pane: t.id, col: c.x, row: c.y, grid: (cell_w, line_h, left, top) }
+                CursorCell {
+                    pane: t.id,
+                    col: c.x,
+                    row: c.y,
+                    grid: (cell_w, line_h, left, top),
+                }
             })
         })
     });
@@ -1933,7 +2287,11 @@ fn cursor_glide(v: &View_, props: NexTerminalProps, term: impl Fn() -> Rc<PaneTe
             // Only the cursor with the keyboard: output elsewhere is not
             // worth a frame.
             let moves = focused.get() && props.active.get() && !reduce_motion();
-            if moves { props.cursor_glide.get() as f32 } else { 0.0 }
+            if moves {
+                props.cursor_glide.get() as f32
+            } else {
+                0.0
+            }
         });
         if ms > 0.0 && to.glides_from(from.as_ref(), hidden) {
             let spring = Spring::new(ms);
@@ -1952,7 +2310,11 @@ fn row_view(slot: RowSlot, m: Memo<Metrics>, cols: Memo<u16>) -> impl IntoElemen
         .absolute()
         .left_0()
         .top(move || Length::from(px(slot.at.get() as f32 * m.with(|m| m.line_h))))
-        .w(move || Length::from(px(canvas_cols(cols.get()) as f32 * m.with(|m| m.cell_w) + 1.0)))
+        .w(move || {
+            Length::from(px(
+                canvas_cols(cols.get()) as f32 * m.with(|m| m.cell_w) + 1.0
+            ))
+        })
         .h(move || Length::from(px(m.with(|m| m.line_h))))
         .pointer_events(PointerEvents::None)
 }
@@ -1973,22 +2335,37 @@ mod tests {
         let mono = |f: &str| ["Menlo", "SF Mono", "Meslo LG S"].contains(&f);
         // The font, fallbacks then defaults: the fallbacks follow the font.
         assert_eq!(
-            family_list("SF Mono, PingFang SC, Apple Color Emoji, Meslo LG S, Menlo", mono, "Menlo"),
+            family_list(
+                "SF Mono, PingFang SC, Apple Color Emoji, Meslo LG S, Menlo",
+                mono,
+                "Menlo"
+            ),
             r#""SF Mono", "PingFang SC", "Apple Color Emoji", "Meslo LG S", Menlo"#
         );
         // No font set: the proportional fallbacks before the first
         // monospaced default still come ahead of the other defaults.
         assert_eq!(
-            family_list("PingFang SC, Apple Color Emoji, Meslo LG S, Menlo", mono, "Menlo"),
+            family_list(
+                "PingFang SC, Apple Color Emoji, Meslo LG S, Menlo",
+                mono,
+                "Menlo"
+            ),
             r#""Meslo LG S", "PingFang SC", "Apple Color Emoji", Menlo"#
         );
         // Generic keywords and repeats are dropped.
         assert_eq!(
-            family_list(r#"Missing Mono, "Menlo", monospace, pingfang sc, Menlo, PingFang SC"#, mono, "Menlo"),
+            family_list(
+                r#"Missing Mono, "Menlo", monospace, pingfang sc, Menlo, PingFang SC"#,
+                mono,
+                "Menlo"
+            ),
             r#"Menlo, "Missing Mono", "pingfang sc""#
         );
         // Nothing monospaced: the platform's family leads.
-        assert_eq!(family_list("Helvetica, PingFang SC, sans-serif", mono, "Menlo"), r#"Menlo, Helvetica, "PingFang SC""#);
+        assert_eq!(
+            family_list("Helvetica, PingFang SC, sans-serif", mono, "Menlo"),
+            r#"Menlo, Helvetica, "PingFang SC""#
+        );
         assert_eq!(family_list("", mono, "monospace"), "monospace");
     }
 
@@ -2002,27 +2379,53 @@ mod tests {
         let term = emu.terminal();
         let last = line.len() as u16 - 1;
         for (cell, pad) in [(7.8f32, 12.0f32), (8.4, 12.0), (7.22, 0.0), (6.5, 7.5)] {
-            let geometry = GestureGeometry { columns: 120, cell_width: keys::whole_cell(cell) as u32, padding_left: pad as u32, screen_height: 100 };
+            let geometry = GestureGeometry {
+                columns: 120,
+                cell_width: keys::whole_cell(cell) as u32,
+                padding_left: pad as u32,
+                screen_height: 100,
+            };
             let at = |col: f32| keys::in_whole_cells(pad + col * cell, pad, cell) as f64;
             // Just into the blank cell after it, and most of the way over it.
             for to in [last as f32 + 1.05, last as f32 + 0.9] {
                 let mut gesture = Gesture::new().unwrap();
                 let mut press = GPress::new().unwrap();
                 press.set_position(at(80.1), 5.0).unwrap();
-                press.apply(&mut gesture, term, term.grid_ref(viewport(80, 0)).unwrap()).unwrap();
+                press
+                    .apply(&mut gesture, term, term.grid_ref(viewport(80, 0)).unwrap())
+                    .unwrap();
                 let mut drag = DragEvent::new().unwrap();
                 drag.set_position(at(to), 5.0).unwrap();
-                let sel = drag.apply(&mut gesture, term, term.grid_ref(viewport(to as u16, 0)).unwrap(), geometry).unwrap();
+                let sel = drag
+                    .apply(
+                        &mut gesture,
+                        term,
+                        term.grid_ref(viewport(to as u16, 0)).unwrap(),
+                        geometry,
+                    )
+                    .unwrap();
                 term.set_selection(sel.as_ref()).unwrap();
                 let text = term.format_selection_alloc(FormatOptions::new());
-                assert_eq!(text.ok().flatten().map(|t| String::from_utf8_lossy(&t).into_owned()).as_deref(), Some("https://a.b/70"), "{cell} {to}");
+                assert_eq!(
+                    text.ok()
+                        .flatten()
+                        .map(|t| String::from_utf8_lossy(&t).into_owned())
+                        .as_deref(),
+                    Some("https://a.b/70"),
+                    "{cell} {to}"
+                );
             }
         }
     }
 
     #[test]
     fn the_cursor_glides_only_where_the_program_moved_it() {
-        let at = CursorCell { pane: 1, col: 3, row: 2, grid: (7.8, 17.0, 10.0, 6.0) };
+        let at = CursorCell {
+            pane: 1,
+            col: 3,
+            row: 2,
+            grid: (7.8, 17.0, 10.0, 6.0),
+        };
         let next = CursorCell { col: 4, ..at };
         assert!(next.glides_from(Some(&at), Duration::ZERO));
         // Hidden while the program redrew, then shown elsewhere.
@@ -2031,7 +2434,13 @@ mod tests {
         // First seen, another pane's, or another font size.
         assert!(!next.glides_from(None, Duration::ZERO));
         assert!(!CursorCell { pane: 2, ..next }.glides_from(Some(&at), Duration::ZERO));
-        assert!(!CursorCell { grid: (9.0, 20.0, 10.0, 6.0), ..next }.glides_from(Some(&at), Duration::ZERO));
+        assert!(
+            !CursorCell {
+                grid: (9.0, 20.0, 10.0, 6.0),
+                ..next
+            }
+            .glides_from(Some(&at), Duration::ZERO)
+        );
     }
 
     #[test]
@@ -2046,7 +2455,12 @@ mod tests {
 
     #[test]
     fn a_resting_cursor_is_on_whole_pixels() {
-        let at = CursorCell { pane: 1, col: 3, row: 2, grid: (7.8, 17.0, 10.0, 6.0) };
+        let at = CursorCell {
+            pane: 1,
+            col: 3,
+            row: 2,
+            grid: (7.8, 17.0, 10.0, 6.0),
+        };
         assert_eq!(at.corner(2.0), (33.5, 40.0));
         assert_eq!(at.corner(1.0), (33.0, 40.0));
     }
@@ -2054,11 +2468,20 @@ mod tests {
     #[test]
     fn urls_under_the_pointer() {
         let line = "see https://example.com/a?b=1). and http://x.io";
-        assert_eq!(find_url(line, 10).as_deref(), Some("https://example.com/a?b=1"));
+        assert_eq!(
+            find_url(line, 10).as_deref(),
+            Some("https://example.com/a?b=1")
+        );
         assert_eq!(find_url(line, 40).as_deref(), Some("http://x.io"));
         assert_eq!(find_url(line, 1), None);
-        assert_eq!(find_url("(https://a.b/c_(d))", 3).as_deref(), Some("https://a.b/c_(d)"));
-        assert_eq!(find_url("见：https://a.b/pull/69。接着", "见：https".len()).as_deref(), Some("https://a.b/pull/69"));
+        assert_eq!(
+            find_url("(https://a.b/c_(d))", 3).as_deref(),
+            Some("https://a.b/c_(d)")
+        );
+        assert_eq!(
+            find_url("见：https://a.b/pull/69。接着", "见：https".len()).as_deref(),
+            Some("https://a.b/pull/69")
+        );
     }
 
     #[test]
@@ -2072,19 +2495,31 @@ mod tests {
         let (top_at_start, thumb_h) = scrollbar_thumb(history, history, rows, view_h).unwrap();
         assert!((top_at_start - SCROLLBAR_TRACK_INSET_Y).abs() < 0.01);
         assert!(thumb_h >= SCROLLBAR_MIN_THUMB_PX);
-        assert_eq!(scrollbar_row_for_top(top_at_start, thumb_h, history, view_h), 0);
+        assert_eq!(
+            scrollbar_row_for_top(top_at_start, thumb_h, history, view_h),
+            0
+        );
 
         // Live bottom: thumb stays inside the bottom inset and maps back to `history`.
         let (top_at_end, _) = scrollbar_thumb(0, history, rows, view_h).unwrap();
         assert!((top_at_end + thumb_h - (view_h - SCROLLBAR_TRACK_INSET_Y)).abs() < 0.01);
-        assert_eq!(scrollbar_row_for_top(top_at_end, thumb_h, history, view_h), history);
+        assert_eq!(
+            scrollbar_row_for_top(top_at_end, thumb_h, history, view_h),
+            history
+        );
 
         // Midpoint round-trips cleanly.
         let (mid_top, _) = scrollbar_thumb(history / 2, history, rows, view_h).unwrap();
-        assert_eq!(scrollbar_row_for_top(mid_top, thumb_h, history, view_h), history / 2);
+        assert_eq!(
+            scrollbar_row_for_top(mid_top, thumb_h, history, view_h),
+            history / 2
+        );
 
         // Clamping beyond track ends lands at 0 and history.
         assert_eq!(scrollbar_row_for_top(-100.0, thumb_h, history, view_h), 0);
-        assert_eq!(scrollbar_row_for_top(view_h + 100.0, thumb_h, history, view_h), history);
+        assert_eq!(
+            scrollbar_row_for_top(view_h + 100.0, thumb_h, history, view_h),
+            history
+        );
     }
 }
