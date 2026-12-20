@@ -547,3 +547,19 @@ fn system_locale_reads_language_and_region() {
     let (lang, region) = system_locale().unwrap();
     assert!(lang.len() >= 2 && region.len() >= 2, "{lang}_{region}");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn launch_name_keeps_a_symlink_name() {
+    let dir = std::env::temp_dir().join(format!("nex-launch-name-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let link = dir.join("claude");
+    let _ = std::fs::remove_file(&link);
+    std::os::unix::fs::symlink("/bin/sleep", &link).unwrap();
+    let mut child = std::process::Command::new(&link).arg("30").spawn().unwrap();
+    let name = launch_name(child.id() as libc::c_int);
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(name.as_deref(), Some("claude"));
+}
