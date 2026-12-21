@@ -90,6 +90,7 @@ export interface Settings {
   fontFamily: string;
   fontStyle: FontStyle;
   fontSize: number;
+  fontWeight: number;
   lineHeight: number; // percent added to the font's natural line (0 = Nex's 14/12)
   characterSpacing: number;
   ligatures: boolean;
@@ -222,6 +223,7 @@ export const defaultSettings: Settings = {
   fontFamily: "",
   fontStyle: "regular",
   fontSize: DEFAULT_FONT_SIZE,
+  fontWeight: 400,
   lineHeight: 0,
   characterSpacing: 0,
   ligatures: true,

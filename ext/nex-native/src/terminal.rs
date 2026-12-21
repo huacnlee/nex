@@ -53,6 +53,9 @@ pub struct NexTerminalProps {
     /// The font size in points (default 12).
     #[prop(default = 12.0)]
     pub font_size: Prop<f64>,
+    /// Normal text weight (100–900, default 400).
+    #[prop(default = 400.0)]
+    pub font_weight: Prop<f64>,
     /// Line height as a multiple of the font size (default 1.2).
     #[prop(default = 1.2)]
     pub line_height: Prop<f64>,
@@ -1281,7 +1284,9 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
             .unwrap_or_else(|| default_family().to_owned());
         let family = css_family(&family);
         let size = props.font_size.get().clamp(6.0, 72.0) as f32;
-        let font = format!("{size}px {family}");
+        let weight = props.font_weight.get().clamp(100.0, 900.0).round() as u16;
+        let bold_weight = (weight + 200).clamp(600, 900);
+        let font = format!("{weight} {size}px {family}");
         let tm = text_metrics(&font, "0000000000");
         let advance = tm.width.0 / 10.0;
         let cell_w = cell_width(advance, props.letter_spacing.get() as f32, pixel_ratio());
@@ -1289,12 +1294,10 @@ pub fn NexTerminal(props: NexTerminalProps, cx: Scope<NexTerminalEvent>) -> impl
         let (ascent, descent) = (tm.ascent.0, tm.descent.0);
         let baseline = ((line_h - (ascent + descent)) / 2.0 + ascent).round();
         Metrics {
-            // Bold is semibold (600): a monospace's 700 fills its counters at
-            // terminal sizes, more so with the grayscale antialiasing a
-            // canvas gets, and bold text then reads as a smudge.
-            bold: format!("600 {font}"),
+            // Keep the default bold at 600, increasing it with the base weight.
+            bold: format!("{bold_weight} {size}px {family}"),
             italic: format!("italic {font}"),
-            bold_italic: format!("italic 600 {font}"),
+            bold_italic: format!("italic {bold_weight} {size}px {family}"),
             font,
             cell_w,
             advance,

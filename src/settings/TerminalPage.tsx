@@ -110,6 +110,7 @@ function Mono(props: { children?: any; class?: string; color?: string; style?: a
       style={{
         fontFamily: family(),
         fontSize: settings().fontSize,
+        fontWeight: settings().fontWeight,
         lineHeight: Math.round(settings().fontSize * BASE_LINE * (1 + settings().lineHeight / 100)),
         letterSpacing: settings().characterSpacing,
         color: props.color ?? terminalTheme().foreground,
@@ -132,8 +133,8 @@ function FontPreview() {
           ~/rex <Mono color={t().ansi[5]}>⎇</Mono> main $ cargo build && cargo test
         </Mono>
         <Mono>main.rs:4: warning: unused variable `run`</Mono>
-        <Mono class="font-bold">
-          Build complete! <Mono class="italic font-normal">(1.24 sec)</Mono>
+        <Mono style={{ fontWeight: Math.min(900, Math.max(600, settings().fontWeight + 200)) }}>
+          Build complete! <Mono class="italic">(1.24 sec)</Mono>
         </Mono>
       </View>
     </Well>
@@ -206,6 +207,14 @@ function CustomShellRow(props: { shell: CustomShell }) {
 
 export function TerminalPage() {
   const s = settings;
+  const weights = computed<{ name: string; weight: number }[]>(() => {
+    if (platform.os !== "macos") return [];
+    try {
+      return Nex.fontWeights(s().fontFamily || DEFAULT_FAMILY) as { name: string; weight: number }[];
+    } catch {
+      return [];
+    }
+  });
   return (
     <View testID="page-terminal">
       {/* Windows only: macOS and Linux start the login shell. */}
@@ -254,7 +263,7 @@ export function TerminalPage() {
                   allFamilies={installedFamilies()}
                   limit={150}
                   defaultLabel={`Default (${DEFAULT_FAMILY})`}
-                  onChange={(v) => setSetting("fontFamily", v)}
+                  onChange={(v) => { setSetting("fontFamily", v); setSetting("fontWeight", 400); }}
                 />
               </View>
             }
@@ -267,6 +276,16 @@ export function TerminalPage() {
               <Stepper label="Line height" unit="%" min={80} max={200} width={64} value={100 + s().lineHeight} onChange={(v) => setSetting("lineHeight", v - 100)} />
             </StripCell>
           </ControlStrip>
+          {platform.os === "macos" ? (
+            <Row
+              label="Font weight"
+              description="Available upright styles for the selected font."
+              control={<PopupSelect testID="terminal-font-weight" label="Font weight" value={String(s().fontWeight)} options={[
+                ...(weights().some((face) => face.weight === s().fontWeight) ? [] : [{ value: String(s().fontWeight), label: "Default" }]),
+                ...weights().map((face) => ({ value: String(face.weight), label: face.name })),
+              ]} onChange={(v) => setSetting("fontWeight", Number(v))} />}
+            />
+          ) : null}
           <FontPreview />
         </Card>
       </Section>

@@ -338,6 +338,11 @@ impl Nex {
         fonts::installed_monospaced_families()
     }
 
+    /// Installed upright font faces for a family on macOS, with CSS weights.
+    pub fn font_weights(family: String) -> JsonValue {
+        fonts::installed_font_weights(&family)
+    }
+
     /// The machine's name.
     pub fn host_name() -> String {
         std::env::var("COMPUTERNAME")

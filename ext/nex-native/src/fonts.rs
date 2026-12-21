@@ -15,6 +15,22 @@ pub fn installed_monospaced_families() -> Vec<String> {
     tidy(platform_monospaced_families())
 }
 
+/// Available upright faces and their CSS weights for a family on macOS.
+pub fn installed_font_weights(family: &str) -> serde_json::Value {
+    #[cfg(target_os = "macos")]
+    { return serde_json::json!(macos::font_weights(family)); }
+    #[cfg(not(target_os = "macos"))]
+    { let _ = family; serde_json::json!([]) }
+}
+
+/// Map CoreText's normalized weight trait to the nearest CSS weight.
+#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+fn css_weight(weight: f64) -> u16 {
+    let levels: [f64; 9] = [-0.8, -0.6, -0.4, 0.0, 0.23, 0.3, 0.4, 0.56, 0.62];
+    let index = levels.iter().enumerate().min_by(|(_, a), (_, b)| (weight - **a).abs().total_cmp(&(weight - **b).abs())).map(|(i, _)| i).unwrap_or(3);
+    (index as u16 + 1) * 100
+}
+
 /// `names` sorted case-insensitively and deduplicated, blank and hidden
 /// names dropped.
 fn tidy(names: Vec<String>) -> Vec<String> {
@@ -35,7 +51,9 @@ mod macos {
     type CFIndex = isize;
     const UTF8: u32 = 0x0800_0100;
     const CF_NUMBER_SINT64_TYPE: CFIndex = 4;
+    const CF_NUMBER_FLOAT64_TYPE: CFIndex = 6;
     const CT_FONT_TRAIT_MONO_SPACE: i64 = 1 << 10;
+    const CT_FONT_TRAIT_ITALIC: i64 = 1;
 
     #[link(name = "CoreFoundation", kind = "framework")]
     unsafe extern "C" {
@@ -54,10 +72,50 @@ mod macos {
         static kCTFontFamilyNameAttribute: *const c_void;
         static kCTFontTraitsAttribute: *const c_void;
         static kCTFontSymbolicTrait: *const c_void;
+        static kCTFontWeightTrait: *const c_void;
+        static kCTFontStyleNameAttribute: *const c_void;
         fn CTFontManagerCopyAvailableFontFamilyNames() -> *const c_void;
         fn CTFontCollectionCreateFromAvailableFonts(options: *const c_void) -> *const c_void;
         fn CTFontCollectionCreateMatchingFontDescriptors(collection: *const c_void) -> *const c_void;
         fn CTFontDescriptorCopyAttribute(descriptor: *const c_void, attribute: *const c_void) -> *const c_void;
+    }
+
+    pub fn font_weights(wanted: &str) -> Vec<serde_json::Value> {
+        let mut faces: Vec<(u16, String)> = Vec::new();
+        unsafe {
+            let collection = CTFontCollectionCreateFromAvailableFonts(std::ptr::null());
+            if collection.is_null() { return Vec::new(); }
+            let descriptors = CTFontCollectionCreateMatchingFontDescriptors(collection);
+            if !descriptors.is_null() {
+                for i in 0..CFArrayGetCount(descriptors) {
+                    let desc = CFArrayGetValueAtIndex(descriptors, i);
+                    if desc.is_null() { continue; }
+                    let family = CTFontDescriptorCopyAttribute(desc, kCTFontFamilyNameAttribute);
+                    let matches = cf_string_to_string(family).is_some_and(|name| name.eq_ignore_ascii_case(wanted));
+                    if !family.is_null() { CFRelease(family); }
+                    if !matches { continue; }
+                    let traits = CTFontDescriptorCopyAttribute(desc, kCTFontTraitsAttribute);
+                    if traits.is_null() { continue; }
+                    let symbolic_num = CFDictionaryGetValue(traits, kCTFontSymbolicTrait);
+                    let mut symbolic: i64 = 0;
+                    if !symbolic_num.is_null() { CFNumberGetValue(symbolic_num, CF_NUMBER_SINT64_TYPE, (&mut symbolic as *mut i64).cast()); }
+                    let weight_num = CFDictionaryGetValue(traits, kCTFontWeightTrait);
+                    let mut weight: f64 = 0.0;
+                    if !weight_num.is_null() { CFNumberGetValue(weight_num, CF_NUMBER_FLOAT64_TYPE, (&mut weight as *mut f64).cast()); }
+                    CFRelease(traits);
+                    if symbolic & CT_FONT_TRAIT_ITALIC != 0 { continue; }
+                    let style = CTFontDescriptorCopyAttribute(desc, kCTFontStyleNameAttribute);
+                    let name = cf_string_to_string(style).unwrap_or_else(|| "Regular".into());
+                    if !style.is_null() { CFRelease(style); }
+                    faces.push((super::css_weight(weight), name));
+                }
+                CFRelease(descriptors);
+            }
+            CFRelease(collection);
+        }
+        faces.sort();
+        faces.dedup_by_key(|face| face.0);
+        faces.into_iter().map(|(weight, name)| serde_json::json!({ "weight": weight, "name": name })).collect()
     }
 
     unsafe fn cf_string_to_string(s: *const c_void) -> Option<String> {
@@ -271,6 +329,15 @@ fn platform_monospaced_families() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coretext_weights_map_to_css() {
+        assert_eq!(css_weight(-0.4), 300);
+        assert_eq!(css_weight(0.0), 400);
+        assert_eq!(css_weight(0.23), 500);
+        assert_eq!(css_weight(0.3), 600);
+        assert_eq!(css_weight(0.4), 700);
+    }
 
     #[test]
     fn tidy_sorts_dedupes_and_drops_hidden() {

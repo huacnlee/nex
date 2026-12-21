@@ -298,6 +298,7 @@ function PaneCard(props: {
         theme={paneTheme()}
         fontFamily={terminalFamilies(settings().fontFamily, settings().fallbackFonts)}
         fontSize={settings().fontSize}
+        fontWeight={settings().fontWeight}
         lineHeight={lineHeight()}
         letterSpacing={settings().characterSpacing}
         paddingX={settings().paddingX}
