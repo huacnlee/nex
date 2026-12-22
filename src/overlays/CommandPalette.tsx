@@ -44,6 +44,7 @@ const PAGE_TITLE: Record<string, string> = {
   commands: "Search commands, sessions, and tabs…",
   theme: "Select Theme…",
   moveToTab: "Move to tab…",
+  moveToSession: "Move to session…",
   newTabShell: "Open a tab with…",
   defaultShell: "New panes start…",
 };
@@ -183,6 +184,16 @@ export function CommandPalette() {
             run: () => A.movePaneToTab(p.pane, item.id).then(closeOverlay),
           })),
         ];
+      }
+      case "moveToSession": {
+        const others = sessions().filter((s) => !s.tabs.some((t) => t.id === p.tab));
+        return fuzzyFilter(q, others, (s) => s.name).map(({ item, match }) => ({
+          key: `s${item.id}`,
+          label: item.name,
+          matches: match.indices,
+          icon: "stack" as const,
+          run: () => A.moveTabToSession(p.tab, item.id).then(closeOverlay),
+        }));
       }
       default:
         return [];

@@ -17,9 +17,10 @@ import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
 import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalFocused, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
-import { color, colorTransition, duration, motion, glassAlpha, glassOn, IconButton, shortcutLabel, terminalFamilies, translucent, WindowControls, AppMark, popTransition, paneGlassEdge, paneGlassGlow, ProgramGlyph, shadow } from "../ui";
+import { color, colorTransition, duration, motion, glassAlpha, glassOn, IconButton, shortcutLabel, terminalFamilies, translucent, WindowControls, AppMark, Button, popTransition, paneGlassEdge, radius, paneGlassOutline, paneGlassGlow, glassGlow, GLOW_DEPTH, ProgramGlyph, shadow } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
+import { panesSliding, sidebarRoom, sidebarRoomTakes } from "./Sidebar";
 import { paneTitle, paneTitleParts } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 
@@ -199,15 +200,19 @@ function PaneCard(props: {
         // A float covers what is under it: never see-through.
         backgroundColor: glassOn() && !props.floating ? paneGround() : paneTheme().background,
         // Its edge is light and shade, not a border (see `paneGlassEdge`).
-        // (Compact: none; the hairlines between panes are the gaps.)
+        // (Compact: none; the hairlines between panes are the gaps. While
+        // the sidebar slides, `SlidingEdges`: resized as it animates, this one
+        // shows as a grey line.)
         boxShadow: props.floating
           ? shadow.dialog
           : glassOn() && !compact()
             ? lit()
               ? `inset 0 0 0 1px ${color("ring")}`
-              : paneGlassEdge()
+              : panesSliding()
+                ? paneGlassOutline()
+                : paneGlassEdge()
             : undefined,
-        backgroundImage: glassOn() && !compact() && !lit() && !props.floating ? paneGlassGlow(props.h) : undefined,
+        backgroundImage: glassOn() && !compact() && !lit() && !props.floating && !panesSliding() ? paneGlassGlow(props.h) : undefined,
       }}
       onMouseEnter={() => {
         overPane.set(true);
@@ -376,6 +381,7 @@ function PaneCard(props: {
       <If when={find()?.pane === props.id}>
         <FindBar pane={props.id} />
       </If>
+      {glassOn() && !compact() && !lit() && !props.floating && panesSliding() ? <SlidingEdges ground={paneTheme().background} /> : null}
     </View>
   );
 }
@@ -393,6 +399,59 @@ function openLink(url: string) {
     return;
   }
   showToast({ kind: "info", title: "Open link?", body: url, action: { label: "Open", run: () => openUrl(url) } }, 8000);
+}
+
+/** A pane's glass edge (`paneGlassEdge` and its glow) while an animation
+ * moves it: that one's inset shadows flash, bright grey, wherever the pane
+ * is between two pixels. Lines and curved borders don't. The lines are
+ * opaque and lie over the corners' ends, by a pixel: as the pane is resized
+ * they overlap by one more now and then, and light added up would show. */
+function SlidingEdges(props: { ground: string }) {
+  const r = radius.pane;
+  const dark = () => appearance() === "dark";
+  const light = (alpha: number) => `rgba(255,255,255,${alpha})`;
+  // The light over the ground, not their mix: the display converts that to
+  // another shade than the one the light at rest has.
+  const line = (style: object, alpha: number) => (
+    <View class="absolute" style={{ ...style, backgroundColor: props.ground, pointerEvents: "none" }}>
+      <View class="absolute inset-0" style={{ backgroundColor: light(alpha) }} />
+    </View>
+  );
+  const glow = (y: "top" | "bottom") => (
+    <View class="absolute left-0 right-0" style={{ [y]: 0, height: GLOW_DEPTH, backgroundImage: glassGlow(y === "top" ? "to bottom" : "to top", GLOW_DEPTH), pointerEvents: "none" }} />
+  );
+  // A corner of a small pane: the edge's light all along the curve, and the
+  // top's or bottom's own, which gives out toward the side (as measured
+  // beside the edge at rest: within 8 of 255 levels).
+  const corner = (x: "left" | "right", y: "top" | "bottom") => {
+    // A point past the pane, whose own rounding ends it: ended there itself
+    // too, it would be smoothed twice, and darker.
+    const arc = (style: object) => <View class="absolute" style={{ [x]: -1, [y]: -1, width: 4 * r, height: 4 * r, borderRadius: r + 1, borderWidth: 2, ...style }} />;
+    return (
+      <View class="absolute overflow-hidden" style={{ [x]: 0, [y]: 0, width: r, height: r, pointerEvents: "none" }}>
+        {arc({ borderColor: light(0.04) })}
+        {arc({ borderColor: light(y === "top" ? 0.105 : 0.147), maskImage: `linear-gradient(${y === "top" ? "to bottom" : "to top"}, black 4%, rgba(0,0,0,0.6) 16%, transparent 34%)` })}
+      </View>
+    );
+  };
+  return (
+    <>
+      {dark() ? (
+        <>
+          {glow("top")}
+          {glow("bottom")}
+          {corner("left", "top")}
+          {corner("right", "top")}
+          {corner("left", "bottom")}
+          {corner("right", "bottom")}
+          {line({ left: 0, width: 1, top: r - 1, bottom: r - 1 }, 0.04)}
+          {line({ right: 0, width: 1, top: r - 1, bottom: r - 1 }, 0.04)}
+        </>
+      ) : null}
+      {line({ top: 0, height: 1, left: r - 1, right: r - 1 }, dark() ? 0.165 : 0.45)}
+      {line({ bottom: 0, height: 1, left: r - 1, right: r - 1 }, dark() ? 0.22 : 0.45)}
+    </>
+  );
 }
 
 function Divider(props: { d: DividerRect; onDragStart: (d: DividerRect, at: number) => void }) {
@@ -425,8 +484,34 @@ function Divider(props: { d: DividerRect; onDragStart: (d: DividerRect, at: numb
   );
 }
 
+/** A session whose tabs were all moved to others (Rex keeps it). Where the
+ * panes' headers are the title bar, its top is. */
+function EmptySession(props: { windowControls: boolean; titleBar?: boolean }) {
+  return (
+    <View testID="empty-session" class="absolute inset-0">
+      <View class="flex-row" style={{ height: HEADER }} desktop={{ windowDrag: props.titleBar ? true : undefined }}>
+        <View class="flex-1" />
+        {props.windowControls ? <WindowControls class="self-start" maximized={windowMaximized()} height={HEADER} /> : null}
+      </View>
+      <View class="flex-1 items-center justify-center gap-3" style={{ paddingBottom: HEADER }}>
+        <Text class="text-[13px] text-fg-muted">No tabs in this session</Text>
+        <Button testID="empty-session-new-tab" label="New Tab" onPress={() => void A.newTab()} />
+      </View>
+    </View>
+  );
+}
+
 export function PaneArea(props: { windowControls: boolean; leadingInset?: number; titleBar?: boolean }) {
-  const size = signal({ w: 0, h: 0 });
+  const measured = signal({ w: 0, h: 0, room: false });
+  // As the sidebar starts to slide, the size the area is about to have: told
+  // only once laid out, the panes would keep their old one into the slide
+  // and run past the window's edge.
+  const size = computed(() => {
+    const { w, h, room } = measured();
+    if (w === 0 || room === sidebarRoom()) return { w, h };
+    const by = sidebarRoomTakes();
+    return room ? { w: w + by.w, h: h + by.h } : { w: w - by.w, h: h - by.h };
+  });
   const drag = signal<{ d: DividerRect; start: number; shares: number[] } | null>(null);
   // Docking: a pane dragged by its header onto another pane's edge (beside
   // it there) or middle (swap). Points are the area's: the page's less the
@@ -553,7 +638,7 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
       testID="pane-area"
       class="flex-1"
       ref={(r: any) => (areaRef = r)}
-      onLayout={(e) => size.set({ w: e.bounds.size.width, h: e.bounds.size.height })}
+      onLayout={(e) => measured.set({ w: e.bounds.size.width, h: e.bounds.size.height, room: untracked(sidebarRoom) })}
       onMouseMove={(e: any) => {
         if (dock()) return moveDock(e.pagePosition ?? e.position);
         const dr = drag();
@@ -571,6 +656,7 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
         dividing.set(false);
       }}
     >
+      {currentSession() && !tab() ? <EmptySession windowControls={props.windowControls} titleBar={props.titleBar} /> : null}
       <Each of={paneIds()} key={(id) => id}>
         {(id) => {
           const r = () => rects().panes.find((p) => p.id === id());

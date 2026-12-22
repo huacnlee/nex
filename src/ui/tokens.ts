@@ -39,7 +39,7 @@ export const radius = {
 export const space = { 0: 0, 0.5: 2, 1: 4, 1.5: 6, 2: 8, 2.5: 10, 3: 12, 3.5: 14, 4: 16, 5: 20, 6: 24, 7: 28 } as const;
 
 export const size = {
-  toolbar: 46,
+  toolbar: 40,
   tab: 30,
   tabWidth: 240,
   paneHeader: 32,
@@ -156,11 +156,21 @@ export function selectedGlass() {
       };
 }
 
+/** The dark line around a pane's glass edge. */
+export function paneGlassOutline(): string {
+  return appearance() === "dark" ? "0 0 0 1px rgba(0,0,0,0.4)" : "0 0 0 0.5px rgba(0,0,0,0.12)";
+}
+
 /** A pane's edge under glass, as Rex's: a slab whose top and bottom catch
  * the light, its sides hardly, set off from the window by a fine dark line.
  * In a dark theme the light also falls a little way in: with `glow` as
  * shadows, for a box that keeps its size, else see [`paneGlassGlow`]. */
 export function paneGlassEdge(glow = false): string {
+  return [paneGlassRim(glow), paneGlassOutline()].join(", ");
+}
+
+/** The light on the edge itself, inside the pane. */
+export function paneGlassRim(glow = false): string {
   return (
     appearance() === "dark"
       ? [
@@ -168,13 +178,8 @@ export function paneGlassEdge(glow = false): string {
           "inset 0 -1px 0 rgba(255,255,255,0.14)",
           "inset 0 0 0 1px rgba(255,255,255,0.04)",
           ...(glow ? ["inset 0 8px 8px -8px rgba(255,255,255,0.09)", "inset 0 -8px 8px -8px rgba(255,255,255,0.12)"] : []),
-          "0 0 0 1px rgba(0,0,0,0.4)",
         ]
-      : [
-          "inset 0 1px 0 rgba(255,255,255,0.45)",
-          "inset 0 -1px 0 rgba(255,255,255,0.45)",
-          "0 0 0 0.5px rgba(0,0,0,0.12)",
-        ]
+      : ["inset 0 1px 0 rgba(255,255,255,0.45)", "inset 0 -1px 0 rgba(255,255,255,0.45)"]
   ).join(", ");
 }
 
@@ -185,10 +190,17 @@ export function paneGlassEdge(glow = false): string {
  * between them missed a third of the frames. */
 export function paneGlassGlow(height: number): string | undefined {
   if (appearance() !== "dark" || height <= 0) return undefined;
-  const falloff = [[0, 0.5], [2, 0.31], [4, 0.16], [6, 0.067], [8, 0.023], [10, 0]];
-  const glow = (to: string, alpha: number) =>
-    `linear-gradient(${to}, ${falloff.map(([y, k]) => `rgba(255,255,255,${(alpha * k).toFixed(4)}) ${((y / height) * 100).toFixed(3)}%`).join(", ")})`;
-  return `${glow("to bottom", 0.09)}, ${glow("to top", 0.12)}`;
+  return `${glassGlow("to bottom", height)}, ${glassGlow("to top", height)}`;
+}
+
+/** How far the glow reaches into the pane. */
+export const GLOW_DEPTH = 10;
+
+/** One side's glow, in a view `height` tall: from its top, or its bottom. */
+export function glassGlow(to: "to bottom" | "to top", height: number): string {
+  const alpha = to === "to bottom" ? 0.09 : 0.12;
+  const falloff = [[0, 0.5], [2, 0.31], [4, 0.16], [6, 0.067], [8, 0.023], [GLOW_DEPTH, 0]];
+  return `linear-gradient(${to}, ${falloff.map(([y, k]) => `rgba(255,255,255,${(alpha * k).toFixed(4)}) ${((y / height) * 100).toFixed(3)}%`).join(", ")})`;
 }
 
 /** Rex's two-line sidebar edge: a dark hairline paired with a bright specular

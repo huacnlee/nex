@@ -11,18 +11,20 @@
 import { cleanup, computed, LayoutAnimation, platform, Scroll, signal, Text, View } from "nsh";
 import { registerTabTarget, tabDropKey } from "../state/paneDrag";
 import { TitleBar } from "nsh/base";
-import { Menu } from "nsh/desktop";
+import { Menu, titleBar } from "nsh/desktop";
 import * as A from "../nex/actions";
 import { currentSessionId, currentTab, sessions } from "../nex/client";
 import type { SessionInfo, TabInfo } from "../nex/types";
 import { requestCloseSession, requestCloseTab } from "../state/closing";
 import { bindingsOf, commandsById, openSettings } from "../state/commands";
+import { dragTabLeave, dragTabOver, dropTab, grabTab, isDraggedTab, lifted, measureTabsBar, registerTabsBar, sessionShiftStyle, tabGrab, tabShiftStyle, type TabPlace } from "../state/tabDrag";
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
-import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, sidebarBevel, translucent, WindowControls, shortcutLabel, StatusDot, TabIconStack } from "../ui";
+import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, sidebarBevel, translucent, WindowControls, shortcutLabel, size, StatusDot, TabIconStack } from "../ui";
 import { tabActivity, tabTitle, tabTitleParts, tabTooltip } from "./titles";
 import { TitleLabel } from "./TitleLabel";
+import { moveToSessionItem, selectedEdge, selectedFill } from "./tabMove";
 
 /** The sidebar's default width, and how narrow and wide its edge drags it. */
 export const SIDEBAR_WIDTH = 260;
@@ -52,55 +54,107 @@ const widening = (dx: number) => (sidebarSide() === "right" ? -dx : dx);
  * opening switches the layout with it closed, then slides it in). */
 const expanded = signal(true);
 
+/** Whether the sidebar is sliding: the tab bar it trades places with is
+ * there too meanwhile, growing or shrinking with it. */
+const sliding = signal(false);
+/** Which way it slides (null: it rests), and which slide this is. */
+let slidingTo: boolean | null = null;
+let slide = 0;
+export const sidebarSliding = computed(() => sliding());
+
+/** Whether the panes are being resized by the slide: until a little after
+ * it, since its end is told a frame or two before the last is drawn. */
+const settling = signal(false);
+export const panesSliding = computed(() => settling());
+
+/** Whether a sidebar layout has its sidebar hidden, or sliding: the tab bar
+ * in its place has a button to show it again. */
+export const sidebarHidden = computed(() => {
+  const l = settings().toolbarLayout;
+  return (l === "left" || l === "right") && (!settings().sidebarVisible || sliding());
+});
+
+/** Whether the sidebar takes its room: false from the moment it starts to
+ * slide out, and until it starts to slide in. */
+export const sidebarRoom = computed(() => sidebarOpen() && expanded());
+
+/** Runs `then` once what was just changed is on screen: by the second frame
+ * from now, for sure. In one frame with it, an animation takes the views it
+ * brought for its own and fades them in. (A hidden window draws no frames:
+ * a timer too.) */
+function onceDrawn(then: () => void): void {
+  let ran = false;
+  const run = () => {
+    if (ran) return;
+    ran = true;
+    then();
+  };
+  requestAnimationFrame(() => requestAnimationFrame(run));
+  setTimeout(run, 100);
+}
+
 /** Shows or hides the sidebar, sliding. Shown from a bar layout (Above or
  * Below), it comes in on the left. */
 export function setSidebarVisible(visible: boolean): void {
-  if (visible && !sidebarOpen()) {
+  if (visible === (slidingTo ?? sidebarOpen())) return;
+  const show = () => {
     const l = settings().toolbarLayout;
-    if (l === "above" || l === "below") {
-      setSetting("toolbarLayout", "left");
-      if (settings().sidebarVisible) {
-        // Already marked visible: slide in from closed.
-        expanded.set(false);
-        setTimeout(() => {
-          LayoutAnimation.configureNext(LayoutAnimation.create(duration(motion.sheet), "easeInEaseOut", "opacity"));
-          expanded.set(true);
-        }, 16);
-        return;
-      }
-    }
-  }
-  if (visible === settings().sidebarVisible) return;
+    if (l === "above" || l === "below") setSetting("toolbarLayout", "left");
+    if (!settings().sidebarVisible) setSetting("sidebarVisible", true);
+  };
   const ms = duration(motion.sheet);
-  const slide = () => LayoutAnimation.configureNext(LayoutAnimation.create(ms, "easeInEaseOut", "opacity"));
   if (ms === 0) {
-    expanded.set(visible);
-    setSetting("sidebarVisible", visible);
+    if (visible) show();
+    else setSetting("sidebarVisible", false);
     return;
   }
-  if (!visible) {
-    // Once it has slid out (a timer too: the end is not promised).
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      setSetting("sidebarVisible", false);
-    };
+  // Asked again as it slides, it turns back from where it is.
+  const midway = slidingTo != null;
+  const mine = ++slide;
+  slidingTo = visible;
+  const finish = () => {
+    if (mine !== slide || slidingTo == null) return;
+    slidingTo = null;
+    // The layout first: the tab bar stays as it becomes the only one.
+    if (!visible) setSetting("sidebarVisible", false);
+    expanded.set(true);
+    sliding.set(false);
+    setTimeout(() => mine === slide && settling.set(false), 120);
+  };
+  const start = () => {
+    if (mine !== slide) return;
     LayoutAnimation.configureNext(LayoutAnimation.create(ms, "easeInEaseOut", "opacity"), finish);
-    expanded.set(false);
+    expanded.set(visible);
+    // The end is not promised: a timer too.
     setTimeout(finish, ms + 40);
-  } else {
+  };
+  if (midway) return start();
+  // First what comes in is there, without room; then both slide.
+  sliding.set(true);
+  settling.set(true);
+  if (visible) {
     expanded.set(false);
-    setSetting("sidebarVisible", true);
-    setTimeout(() => {
-      slide();
-      expanded.set(true);
-    }, 16);
+    show();
   }
+  onceDrawn(start);
+}
+
+/** Shows the sidebar when it is hidden or sliding out, else hides it. */
+export function toggleSidebar(): void {
+  setSidebarVisible(!(slidingTo ?? sidebarOpen()));
 }
 
 /** The sidebar's width now. */
 export const sidebarWidth = computed(() => liveWidth() ?? clampWidth(settings().sidebarWidth ?? SIDEBAR_WIDTH));
+
+/** What the panes lose as the sidebar takes its room: its width, less the
+ * margin they had on that side; and what they gain (below 0) in height, the
+ * tab bar's less the margin they get. (Compact: no margins, nor tab bar.) */
+export function sidebarRoomTakes(): { w: number; h: number } {
+  if (settings().paneStyle === "compact") return { w: sidebarWidth(), h: 0 };
+  const bar = settings().toolbarBehavior === "hidden" ? 0 : Math.max(size.toolbar, titleBar().height);
+  return { w: sidebarWidth() - size.paneInset, h: size.paneInset - bar };
+}
 
 /** The pointer moved over the window: follows it while the edge is dragged. */
 export function sidebarResizeMove(e: any): void {
@@ -163,11 +217,24 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       { label: "Rename Tab…", onSelect: () => openPalette({ kind: "renameTab", tab: props.tab.id }) },
       { label: props.tab.muted ? "Unmute Tab" : "Mute Tab", onSelect: () => A.muteTab(props.tab.id, !props.tab.muted) },
       { type: "separator" },
+      { label: "Move Tab Up", shortcut: bindingsOf(commandsById.get("tab.moveBackward")!)[0], disabled: props.index === 0, onSelect: () => A.moveTab(props.tab.id, props.index - 1) },
+      {
+        label: "Move Tab Down",
+        shortcut: bindingsOf(commandsById.get("tab.moveForward")!)[0],
+        disabled: props.index >= props.session.tabs.length - 1,
+        onSelect: () => A.moveTab(props.tab.id, props.index + 1),
+      },
+      moveToSessionItem(props.tab.id),
+      { type: "separator" },
       { label: "Close Tab", onSelect: () => requestCloseTab(props.tab.id) },
     ]);
-  // Lit: Rex's pill of glass; else a wash on hover (with the same 1 pt rim,
-  // clear, so the row doesn't shift when lit).
-  const fill = () => (lit() ? "" : glassOn() ? "hover:bg-glass-hover" : "hover:bg-tab-hover");
+  // Lit: Rex's pill of glass; else the same 1 pt rim, clear, so the row
+  // doesn't shift when lit. Hovered, only its title brightens (Rex).
+  const shift = () => tabShiftStyle(props.tab.id, "Y", ROW_STEP);
+  const select = () => {
+    currentSessionId.set(props.session.id);
+    void A.selectTab(props.tab.id);
+  };
   return (
     <View
       testID={`sidebar-tab-${props.index}`}
@@ -176,36 +243,69 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       accessibilityLabel={tabTitle(props.tab)}
       tooltip={tabTooltip(props.tab)}
       accessibilityState={{ selected: lit() }}
-      class={`h-[30px] flex-row items-center gap-2 pl-1.5 pr-1 rounded-full ${fill()}`}
+      class="h-[30px] flex-row items-center gap-2 pl-1.5 pr-1 rounded-full data-dragging:opacity-0"
+      dragValue={{ tab: props.tab.id }}
       style={
         dropLit()
-          ? { ...colorTransition(), borderWidth: 1, borderColor: color("ring"), backgroundColor: translucent(color("ring"), 0.18) }
+          ? { ...shift(), borderWidth: 1, borderColor: color("ring"), backgroundColor: translucent(color("ring"), 0.18) }
           : lit()
-            ? { ...colorTransition(), ...selectedGlass(), paddingLeft: 7, paddingRight: 5 }
-            : { ...colorTransition(), borderWidth: 1, borderColor: "transparent" }
+            ? { ...shift(), ...selectedGlass(), ...(glassOn() ? { backgroundColor: selectedFill(), borderWidth: 1, borderColor: selectedEdge() } : { paddingLeft: 7, paddingRight: 5 }) }
+            : { ...shift(), borderWidth: 1, borderColor: "transparent" }
       }
       onMouseEnter={() => hovered.set(true)}
       onMouseLeave={() => hovered.set(false)}
+      // A touch, not a press: its buttons take theirs, but still drag it.
+      onTouchStart={(e) => grabTab(e, el, 8)}
+      // Rex selects a tab as it is pressed, so a dragged tab is the one shown.
+      onPressDown={() => {
+        if (!lit()) select();
+      }}
       onPress={(e: any) => {
-        if (e?.clicks === 2) return openPalette({ kind: "renameTab", tab: props.tab.id });
-        currentSessionId.set(props.session.id);
-        void A.selectTab(props.tab.id);
+        if (e?.clicks === 2) openPalette({ kind: "renameTab", tab: props.tab.id });
+        else if (!lit()) select();
       }}
       onContextMenu={() => void menu()}
     >
       <TabIconStack tab={props.tab} active={lit()} size={22} />
-      <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "font-medium text-foreground" : "text-tab-foreground-inactive"} />
-      {hovered() ? (
+      <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "font-medium text-foreground" : hovered() && !lifted() ? "text-foreground" : "text-tab-foreground-inactive"} />
+      {hovered() && !lifted() ? (
         <IconButton testID={`sidebar-tab-close-${props.index}`} variant="tab" icon="close" label={hint("tab.close", "Close Tab")} onPress={() => requestCloseTab(props.tab.id)} />
-      ) : lit() ? (
-        <IconButton testID={`sidebar-tab-more-${props.index}`} variant="tab" icon="dots" label="Tab Menu" onPress={() => void menu()} />
-      ) : settings().activityInTabs && activity() !== "Idle" ? (
-        <View class="w-6 items-center">
+      ) : !lit() && settings().activityInTabs && activity() !== "Idle" ? (
+        <View testID={`sidebar-tab-activity-${props.index}`} class="w-6 items-center">
           <StatusDot activity={activity()} />
         </View>
       ) : null}
     </View>
   );
+}
+
+/** The list's layout, which a dragged tab's place is read from: its padding,
+ * a session's name (`h-7`), its rows (30 pt, 2 apart), and the space before
+ * the next session (`mt-4`). */
+const LIST_PADDING = 4;
+const NAME_HEIGHT = 28;
+const ROW_STEP = 32;
+const SESSION_GAP = 14;
+
+/** The gap nearest a tab dragged with its top at `y`, and where in the list
+ * it is. */
+function nearestPlace(tab: number, y: number): { place: TabPlace; landY: number } | null {
+  let best: { place: TabPlace; landY: number } | null = null;
+  let distance = Infinity;
+  let top = LIST_PADDING;
+  for (const s of sessions()) {
+    const others = s.tabs.filter((t) => t.id !== tab).length;
+    const height = NAME_HEIGHT + others * ROW_STEP + SESSION_GAP;
+    for (let index = 0; index <= others; index++) {
+      const at = top + NAME_HEIGHT + index * ROW_STEP;
+      if (Math.abs(at - y) < distance) {
+        distance = Math.abs(at - y);
+        best = { place: { session: s.id, index }, landY: at };
+      }
+    }
+    top += height;
+  }
+  return best;
 }
 
 function SessionGroup(props: { session: SessionInfo; index: number }) {
@@ -219,7 +319,7 @@ function SessionGroup(props: { session: SessionInfo; index: number }) {
       { label: "Close Session", onSelect: () => requestCloseSession(props.session.id) },
     ]);
   return (
-    <View class={props.index > 0 ? "mt-4" : ""}>
+    <View class={props.index > 0 ? "mt-4" : ""} style={sessionShiftStyle(props.session.id, ROW_STEP)}>
       <View
         testID={`sidebar-session-${props.index}`}
         role="button"
@@ -236,7 +336,8 @@ function SessionGroup(props: { session: SessionInfo; index: number }) {
           <IconButton variant="pane" icon="plus" label="New Tab in Session" onPress={() => void A.newTab({ session: props.session.id })} />
         ) : null}
       </View>
-      <View class="gap-0.5">
+      {/* Without tabs it is as high as with its last tab dragged away. */}
+      <View class="gap-0.5" style={{ marginTop: props.session.tabs.length === 0 ? -2 : 0 }}>
         <Each of={props.session.tabs} key={(t) => t.id}>
           {(t, i) => <TabRow session={props.session} tab={t()} index={i()} />}
         </Each>
@@ -245,12 +346,43 @@ function SessionGroup(props: { session: SessionInfo; index: number }) {
   );
 }
 
+/** The left sidebar's button, over the sidebar's title bar or the tab bar
+ * in its place: one button, which stays put as they slide under it. */
+export function SidebarButton() {
+  // No bar to be in: Compact has none, and the toolbar may be set hidden.
+  const inBar = () => settings().paneStyle !== "compact" && settings().toolbarBehavior !== "hidden";
+  const shown = () => settings().toolbarLayout === "left" && (sidebarOpen() || inBar());
+  return (
+    <>
+      {shown() ? (
+        <View class="absolute" style={{ left: titleBar().left + BUTTON_LEFT, top: (Math.max(size.toolbar, titleBar().height) - 32) / 2 }}>
+          <IconButton
+            variant="toolbar"
+            icon="sidebar"
+            testID={sidebarRoom() ? "hide-sidebar" : "show-sidebar"}
+            label={hint("view.toggleSidebar")}
+            onPress={toggleSidebar}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** The space before it, in the sidebar (`pl-2`) and the tab bar. */
+const BUTTON_LEFT = 8;
+
 export function SessionSidebar() {
   const right = () => sidebarSide() === "right";
   // Hidden, it stays in the layout (Compact) at no width.
   const shown = () => expanded() && settings().sidebarVisible;
   let listEl: any;
   cleanup(registerTabTarget("sidebar-bar", null, () => listEl));
+  let tabsEl: any;
+  cleanup(registerTabsBar(() => tabsEl));
+  const listHeight = signal(0);
+  // Replaced by the tab bar during a drag, it hears no leave.
+  cleanup(dragTabLeave);
   const shellMenu = () =>
     void Menu.popup(shellChoices().map((c) => ({ label: c.name, onSelect: () => newTabWithShell(c.id) })));
   // Narrowed, the title bar drops secondary buttons (Activity, then Command
@@ -286,13 +418,12 @@ export function SessionSidebar() {
           button sits at the window's edge, on either side. */}
       <TitleBar class="h-[40px]">
         <View class={`flex-1 h-full items-center gap-0.5 pl-2 pr-1 ${right() ? "flex-row-reverse" : "flex-row"}`}>
-          <IconButton
-            variant="toolbar"
-            icon={right() ? "sidebarRight" : "sidebar"}
-            testID="session-pill"
-            label={hint("view.toggleSidebar")}
-            onPress={() => setSidebarVisible(false)}
-          />
+          {right() ? (
+            <IconButton variant="toolbar" icon="sidebarRight" testID="hide-sidebar" label={hint("view.toggleSidebar")} onPress={toggleSidebar} />
+          ) : (
+            // `SidebarButton`'s place.
+            <View class="w-8 h-8" />
+          )}
           <View class="flex-1" />
           <View class="flex-row items-center gap-0.5">
           {showActivity() ? (
@@ -328,9 +459,26 @@ export function SessionSidebar() {
       <Scroll
         ref={(r: any) => (listEl = r)}
         class="flex-1 mx-1 rounded-[12px] border border-transparent"
+        onLayout={(e) => listHeight.set(Math.max(0, e.bounds.size.height - 2))}
+        // A tab held near its edge scrolls it.
+        onScroll={() => lifted() && measureTabsBar()}
         style={tabDropKey() === "sidebar-bar" ? { ...colorTransition(), borderColor: color("ring"), backgroundColor: translucent(color("ring"), 0.1) } : colorTransition()}
       >
-        <View class="px-1 pt-1 pb-2">
+        <View
+          ref={(r: any) => (tabsEl = r)}
+          class="px-1 pt-1 pb-2"
+          // Under the last tab too: there a tab goes to the end.
+          style={{ minHeight: listHeight() }}
+          canDrop={isDraggedTab}
+          onDragOver={(e) => isDraggedTab(e.value) && dragTabOver(e.value.tab, nearestPlace(e.value.tab, e.y - tabGrab().y)?.place ?? null, e)}
+          onDragEnter={measureTabsBar}
+          onDragLeave={dragTabLeave}
+          onDrop={(e) => {
+            if (!isDraggedTab(e.value)) return;
+            const to = nearestPlace(e.value.tab, e.y - tabGrab().y);
+            if (to) dropTab(e.value.tab, to.place, { x: LIST_PADDING, y: to.landY });
+          }}
+        >
           <Each of={sessions()} key={(s) => s.id}>
             {(s, i) => <SessionGroup session={s()} index={i()} />}
           </Each>

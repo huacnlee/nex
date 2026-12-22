@@ -31,7 +31,7 @@ Rex NSH reproduces the Rex app's design (source: `docs/design/rex-spec-part1.md`
 
 ## Metrics
 
-Toolbar 46 · tab pill 30 × 240 (capsule) · pane inset 8, radius 10, header 32 · popover radius 12, padding 6, field 30, rows 28 · palette 331 wide, 75 from the top · switcher anchored under the session pill · activity 301 wide, rows 44 · Settings: sidebar 214, rows 32; content 560; card radius 10, rows 39 (46 with a description) · toggles 36 × 20 · segmented 28 · buttons 22–30 capsules · shortcut chips 160 × 24.
+Toolbar 40 · tab pill 30 × 240 (capsule) · pane inset 8, radius 10, header 32 · popover radius 12, padding 6, field 30, rows 28 · palette 331 wide, 75 from the top · switcher anchored under the session pill · activity 301 wide, rows 44 · Settings: sidebar 214, rows 32; content 560; card radius 10, rows 39 (46 with a description) · toggles 36 × 20 · segmented 28 · buttons 22–30 capsules · shortcut chips 160 × 24.
 
 Type: system UI font (Segoe UI Variable on Windows, SF Pro on macOS) at 13 body / 11 captions / 15 bold page titles; terminal text in the terminal font (Meslo LG S, shipped with the app, on macOS; Cascadia Mono on Windows until NSH's canvas draws bundled fonts there) at 14 (13 on macOS) with a 1.25 line.
 
@@ -115,7 +115,7 @@ Durations come from `motion` and pass through `duration()` (Snappy ×1, Natural 
 | Tab pill close button | appears on hover / active | opacity transition | `motion.hover` |
 | Activity marks (working) | pulse | keyframe `pulse` | 1400 ms loop |
 | Switch | knob slides | transform transition | spring(700, 38) |
-| Popovers (palette, switcher, activity, notices, dialogs) | appear | `createMotion` zoomIn on mount (`PanelFrame`) | `motion.popover` × animation style |
+| Popovers (palette, switcher, activity, notices, dialogs) | appear | opacity + scale transition on mount (`PanelFrame`) | `motion.popover` × animation style |
 | Cursor | blink | 600 ms toggle (stops while typing, off when unfocused) | — |
 | Cursor | glides to its next cell (jumps on another pane, a new font size, after being hidden, under reduced motion) | critically damped `Spring` on an animated translate, focused pane only | `motion.cursor` |
 | Panes | split, close, zoom, divider drag | instant re-layout (Rex: terminals never animate) | — |

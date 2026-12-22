@@ -2,7 +2,7 @@
 // to the person (a toast), never retried.
 
 import { Nex } from "nex-native";
-import { currentSession, currentSessionId, currentTab, focusedPaneId, model, paneInfo, sessions, tabOfPane } from "./client";
+import { currentSession, currentSessionId, currentTab, focusedPaneId, followedTab, model, paneInfo, sessions, tabOfPane } from "./client";
 import { layoutPanes, type DirListing, type Direction, type ServerInfo, type SplitDirection } from "./types";
 import { track } from "../state/analytics";
 import { showToast } from "../state/toasts";
@@ -63,6 +63,29 @@ export async function renameTab(tab: number, name: string | null) {
 
 export async function moveTab(tab: number, index: number) {
   await send({ MoveTab: { tab, index } });
+}
+
+/** Moves a tab to another session (`index` null: its end). A tab this window
+ * shows is followed there. */
+export async function moveTabToSession(tab: number, session: number, index: number | null = null) {
+  const shown = currentTab()?.id === tab;
+  if (shown) followedTab.set(tab);
+  try {
+    if ((await send({ MoveTabToSession: { tab, session, index } })) == null || !shown) return;
+    await selectTab(tab);
+    currentSessionId.set(session);
+  } finally {
+    if (shown && followedTab() === tab) followedTab.set(null);
+  }
+}
+
+/** Moves the current tab to the session after (1) or before (-1) its own. */
+export async function moveCurrentTabToAdjacentSession(delta: number) {
+  // The key held down: until the last move is done, "adjacent" is unknown.
+  if (followedTab() != null) return;
+  const t = currentTab();
+  const to = adjacentSession(delta);
+  if (t && to != null && to !== currentSessionId()) await moveTabToSession(t.id, to);
 }
 
 export async function selectTab(tab: number) {

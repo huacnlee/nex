@@ -15,7 +15,7 @@ import { showToast } from "./toasts";
 import { appVersion, canInstallUpdate, checkForUpdates, installUpdate } from "./updates";
 import { requestClosePane, requestCloseSession, requestCloseTab } from "./closing";
 import { shellChoices } from "./shell";
-import { setSidebarVisible, sidebarOpen } from "../workspace/Sidebar";
+import { setSidebarVisible, sidebarOpen, toggleSidebar } from "../workspace/Sidebar";
 import { pluginActions, pluginState, reloadPlugins, runPluginAction } from "./plugins";
 
 export type CommandGroup = "Window" | "App" | "Session" | "Tab" | "Pane" | "Find" | "View" | "Edit" | "Plugins";
@@ -143,6 +143,9 @@ export const commands: Command[] = [
   { id: "tab.previous", title: "Show Previous Tab", group: "Tab", mac: ["cmd+shift+[", "ctrl+shift+tab"], other: ["ctrl+shift+tab", "ctrl+shift+["], palette: true, run: () => A.adjacentTab(-1) },
   { id: "tab.moveBackward", title: "Move Tab Backward", group: "Tab", mac: ["ctrl+shift+pageup"], other: ["ctrl+shift+pageup"], palette: true, run: () => A.moveCurrentTab(-1) },
   { id: "tab.moveForward", title: "Move Tab Forward", group: "Tab", mac: ["ctrl+shift+pagedown"], other: ["ctrl+shift+pagedown"], palette: true, run: () => A.moveCurrentTab(1) },
+  { id: "tab.toSession", title: "Move Tab to Session...", group: "Tab", palette: true, page: true, enabled: () => !!currentTab() && sessions().length > 1, run: () => openPalette({ kind: "moveToSession", tab: currentTab()!.id }) },
+  { id: "tab.toPreviousSession", title: "Move Tab to Previous Session", group: "Tab", palette: true, enabled: () => !!currentTab() && sessions().length > 1, run: () => A.moveCurrentTabToAdjacentSession(-1) },
+  { id: "tab.toNextSession", title: "Move Tab to Next Session", group: "Tab", palette: true, enabled: () => !!currentTab() && sessions().length > 1, run: () => A.moveCurrentTabToAdjacentSession(1) },
   { id: "tab.mute", title: "Mute Tab", group: "Tab", palette: true, enabled: () => !!currentTab(), run: () => A.muteTab(currentTab()!.id, !currentTab()!.muted) },
   ...Array.from({ length: 9 }, (_, i): Command => ({
     id: `tab.goTo${i + 1}`,
@@ -218,7 +221,7 @@ export const commands: Command[] = [
   { id: "view.fontBigger", title: "Increase Font Size", group: "View", mac: ["cmd+=", "cmd+shift+="], other: ["ctrl+=", "ctrl+shift+="], palette: true, run: () => fontSize(1) },
   { id: "view.fontSmaller", title: "Decrease Font Size", group: "View", mac: ["cmd+-"], other: ["ctrl+-"], palette: true, run: () => fontSize(-1) },
   { id: "view.fontReset", title: "Reset Font Size", group: "View", mac: ["cmd+0"], other: ["ctrl+0"], palette: true, run: () => fontSize(null) },
-  { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => setSidebarVisible(!sidebarOpen()) },
+  { id: "view.toggleSidebar", title: "Toggle Sidebar", group: "View", mac: ["cmd+/"], other: ["ctrl+shift+/"], palette: true, run: () => toggleSidebar() },
   { id: "view.toggleActivity", title: "Toggle Activity", group: "View", mac: ["cmd+."], other: ["ctrl+shift+."], palette: true, run: () => overlay.set(overlay()?.kind === "activity" ? null : { kind: "activity" }) },
   { id: "view.toggleToolbarLayout", title: "Toggle Toolbar Layout", group: "View", mac: ["cmd+shift+s"], palette: true, run: () => toggleToolbarLayout() },
   { id: "view.changeTheme", title: "Change Theme...", group: "View", palette: true, page: true, run: () => openPalette({ kind: "theme" }) },

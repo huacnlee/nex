@@ -21,8 +21,12 @@ export const tabDropKey = signal<string | null>(null);
 /** Registers a drop target: `tab` a tab's id, or null for "a new tab".
  * Returns its unregistering. */
 export function registerTabTarget(key: string, tab: number | null, ref: () => any): () => void {
-  targets.set(key, { tab, ref });
-  return () => targets.delete(key);
+  const target = { tab, ref };
+  targets.set(key, target);
+  // A tab moved to another session has its new row before the old one goes.
+  return () => {
+    if (targets.get(key) === target) targets.delete(key);
+  };
 }
 
 /** Measures every target, in page points (as a drag starts). */

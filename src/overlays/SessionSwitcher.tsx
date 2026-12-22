@@ -4,10 +4,13 @@
 // one; the current session carries a check.
 
 import { cleanup, computed, keymap, platform, signal, View } from "nsh";
+import { titleBar } from "nsh/desktop";
 import * as A from "../nex/actions";
 import { currentSessionId, sessions } from "../nex/client";
 import { bindingsOf, commandsById } from "../state/commands";
 import { fuzzyFilter } from "../state/fuzzy";
+import { settings } from "../state/settings";
+import { sidebarHidden } from "../workspace/Sidebar";
 import { closeOverlay } from "../state/ui";
 import { PanelFrame, PanelRow, PanelSearch, PanelSeparator, shortcutLabel, size } from "../ui";
 
@@ -76,9 +79,13 @@ export function SessionSwitcher() {
   }
   cleanup(keymap.bind(bindings, { when: "always", repeat: true, overFocused: true }));
 
+  // 7 pt left of the pill (Rex), which starts past macOS's traffic lights and
+  // the button that shows a hidden sidebar (32 pt, 2 apart).
+  const left = () => Math.max(3, titleBar().left + 8 + (sidebarHidden() ? 34 : 0) - 7);
+
   return (
     <View class="absolute inset-0" onPress={closeOverlay}>
-      <View class="absolute" style={{ left: platform.os === "macos" ? 79 : 3, top: 42 }}>
+      <View class="absolute" style={settings().toolbarLayout === "below" ? { left: 3, bottom: 36 } : { left: left(), top: 36 }}>
         <PanelFrame width={size.switcherWidth} testID="session-switcher">
           <View onPress={() => {}}>
             <PanelSearch

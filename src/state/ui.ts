@@ -20,6 +20,7 @@ export type PalettePage =
   | { kind: "goToDirectory"; pane: number; insert: boolean }
   | { kind: "theme" }
   | { kind: "moveToTab"; pane: number }
+  | { kind: "moveToSession"; tab: number }
   | { kind: "newTabShell" }
   | { kind: "defaultShell" }
   | { kind: "plugin"; id: number };

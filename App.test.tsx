@@ -39,8 +39,8 @@ test("the toolbar's + opens a tab; its × asks before closing when set to, keepi
   const app = await start({ closeConfirm: "always" });
   await app.press("id:toolbar-new-tab");
   await app.waitFor("id:tab-1", { timeout: 10000 });
-  // The selected tab shows its menu (•••); Close shows on hover.
-  expect(app.shows("id:tab-more-1")).toBe(true);
+  // Close shows on hover only, on the selected tab too.
+  expect(app.count("id:tab-close-1")).toBe(0);
   await app.hover("id:tab-1");
   await app.press("id:tab-close-1");
   await app.waitFor("id:confirm-close");
@@ -93,12 +93,21 @@ test("the sidebar shows by default: sessions with their tabs; it hides and comes
   await app.waitFor("id:sidebar-tab-1", { timeout: 10000 });
   await app.press("id:sidebar-new-session");
   await app.waitFor("id:sidebar-session-1", { timeout: 10000 });
-  // Its toggle hides it; the toolbar's stack button brings it back.
-  await app.press("id:session-pill");
+  // Its toggle hides it. The toolbar's session button then names the session
+  // and opens the list of sessions; a button beside it brings the sidebar back.
+  await app.press("id:hide-sidebar");
   await app.waitFor("id:tab-0", { timeout: 10000 });
-  expect(app.shows("id:session-sidebar")).toBe(false);
+  await app.waitUntil(() => !app.shows("id:session-sidebar"), { timeout: 5000 });
+  const name = app.accessibility("id:session-pill")!.name.replace("Sessions: ", "");
+  await app.waitFor(`text:${name}`);
   await app.press("id:session-pill");
+  await app.waitFor("id:session-switcher");
+  await app.keyboard.press("up");
+  await app.keyboard.press("enter");
+  await app.waitUntil(() => app.accessibility("id:session-pill")!.name !== `Sessions: ${name}`, { timeout: 5000 });
+  await app.press("id:show-sidebar");
   await app.waitFor("id:session-sidebar");
+  await app.waitUntil(() => app.count("id:show-sidebar") === 0, { timeout: 5000 });
 });
 
 test("splitting from the pane header adds a pane; zoom and close become available", async () => {

@@ -190,6 +190,9 @@ impl Store {
             if c.protocol < 6 && matches!(request, Request::NewHiddenPane { .. } | Request::HidePane { .. }) {
                 return Reply::Error("The running Nex server is older and cannot take a pane out of its tab: restart it to use this.".into());
             }
+            if c.protocol < 8 && matches!(request, Request::MoveTabToSession { .. }) {
+                return Reply::Error("The running Nex server is older and cannot move a tab to another session: restart it to use this.".into());
+            }
             let id = crate::stats::request(c, request);
             self.replies.borrow_mut().insert(id, tx);
         }

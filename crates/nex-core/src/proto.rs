@@ -16,13 +16,14 @@ use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
 
 /// Bumped on any incompatible change to the messages below.
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 
 /// The protocols before this one, newest first. A server still speaks them
 /// to older apps, and an app to an older server still running its
-/// sessions: 6 has no [`ClientMsg::ResizeWithCell`], 5 no hidden panes, 4
-/// no floating panes either.
-pub const LEGACY_PROTOCOLS: [u32; 3] = [6, 5, 4];
+/// sessions: 7 has no [`Request::MoveTabToSession`], 6 no
+/// [`ClientMsg::ResizeWithCell`], 5 no hidden panes, 4 no floating panes
+/// either.
+pub const LEGACY_PROTOCOLS: [u32; 4] = [7, 6, 5, 4];
 
 /// The oldest protocol whose [`Model`] is this one: older ones read and
 /// write it through [`legacy`].
@@ -385,6 +386,9 @@ pub enum Request {
     /// Takes a pane out of its tab; it keeps running, hidden in its
     /// session, until docked again (Rex's `session.detach_block`).
     HidePane { pane: PaneId },
+    /// Moves a tab, its programs running on, to another session at `index`
+    /// (`None`: the end). A session left without tabs stays (protocol 8).
+    MoveTabToSession { tab: TabId, session: SessionId, index: Option<usize> },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

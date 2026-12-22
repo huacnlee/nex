@@ -5,8 +5,9 @@
 import { startShellSync } from "./src/state/shell";
 import { cleanup, computed, effect, keymap, mount, platform, setFpsEnabled, signal, untracked, View } from "nsh";
 import { Nex } from "nex-native";
-import { Application, Window, type WindowRef } from "nsh/desktop";
-import { currentSession, currentSessionId, modelReceived, reconcileSession, sessions, startRex, status, tabOfPane } from "./src/nex/client";
+import { Application, titleBar, Window, type WindowRef } from "nsh/desktop";
+import { currentSession, currentSessionId, modelReceived, paneInfo, reconcileSession, sessions, startRex, status, tabOfPane } from "./src/nex/client";
+import { tabPanes } from "./src/nex/types";
 import * as A from "./src/nex/actions";
 import { applyAppearance } from "./src/state/appearance";
 import { commands, editsField, keyId, keysOf, pluginCommands, pluginOnlyBinds, setFullScreenToggle, setNoticeDismiss } from "./src/state/commands";
@@ -23,11 +24,13 @@ import { startAppMenu } from "./src/state/appMenu";
 import { demoMode, startDemo } from "./src/state/demo";
 import { toasts } from "./src/state/toasts";
 import { mainWindow, overlay, ownWindowControls, windowFocused } from "./src/state/ui";
-import { color, glassBackdrop, glassGround, glassOn, windowMaterial } from "./src/ui";
+import { color, duration, glassBackdrop, glassGround, glassOn, motion, windowMaterial } from "./src/ui";
 import { Toolbar } from "./src/workspace/Toolbar";
 import { EmptyState, PaneArea } from "./src/workspace/Panes";
-import { SessionSidebar, sidebarOpen, sidebarResizeEnd, sidebarResizeMove, sidebarSide } from "./src/workspace/Sidebar";
+import { SessionSidebar, SidebarButton, sidebarOpen, sidebarRoom, sidebarSliding, sidebarResizeEnd, sidebarResizeMove, sidebarSide } from "./src/workspace/Sidebar";
 import { paneDragEnd, paneDragMove } from "./src/state/paneDrag";
+import { dragTabAway, dragTabLeave, dropTabAway, isDraggedTab } from "./src/state/tabDrag";
+import { LiftedTab } from "./src/workspace/tabMove";
 
 
 /** Where the tabs are: the sidebar on the left or right, or the bar above
@@ -42,23 +45,29 @@ const layoutMode = computed<"left" | "right" | "above" | "below">(() => {
   if (sidebarOpen() || ((l === "left" || l === "right") && settings().paneStyle === "compact")) return sidebarSide();
   return l === "below" ? "below" : "above";
 });
+/** Rex's Compact panes: edge to edge, hairlines between them. */
+const compactPanes = computed(() => settings().paneStyle === "compact");
 
-/** macOS: the hidden title bar's height (with the sidebar, the panes'
- * headers are the top edge: 8 + 32 pt; above them, the toolbar's 46). */
-const titleBarHeight = computed(() => (layoutMode() === "above" ? 46 : 40));
+const tabsBelow = computed(() => layoutMode() === "below");
+const inSidebar = computed(() => layoutMode() === "left" || layoutMode() === "right");
+/** Whether the tab bar above the panes has its room: not beside a sidebar,
+ * and from the moment that one starts to slide out. */
+const barRoom = computed(() => !inSidebar() || (!compactPanes() && !sidebarRoom()));
+
+/** macOS: the hidden title bar's height, the toolbar's and the sidebar's: the
+ * traffic lights stay put as one gives way to the other. */
+const TITLE_BAR = 40;
 
 /** macOS: the traffic lights (14 pt buttons, 23 pt apart) centered in the
  * bar's height and as far from the window's left edge as from its top.
  * AppKit's own left inset (9 pt) only matches its 32 pt bar. */
-const trafficLightsGap = computed(() => (titleBarHeight() - 14) / 2);
+const TRAFFIC_LIGHTS_GAP = (TITLE_BAR - 14) / 2;
 
 /** macOS: how far the first pane's header keeps clear of the traffic
  * lights when it is the window's top left corner (Right and Below, a 40 pt
  * bar): past the zoom button's right edge (13 + 2 × 23 + 14) and a 7 pt gap. */
 const trafficLightsInset = platform.os === "macos" ? 80 : 0;
 
-/** Rex's Compact panes: edge to edge, hairlines between them. */
-const compactPanes = computed(() => settings().paneStyle === "compact");
 import { CommandPalette } from "./src/overlays/CommandPalette";
 import { SessionSwitcher } from "./src/overlays/SessionSwitcher";
 import { ActivityPopover } from "./src/overlays/ActivityPopover";
@@ -157,6 +166,7 @@ function Workspace() {
   let creating = false;
   let launchState: "pending" | "starting" | number | "done" = launch ? "pending" : "done";
   let launchSeen = false;
+  const launchPanes = new Set<number>();
   effect(() => {
     const st = status();
     const all = sessions();
@@ -178,12 +188,15 @@ function Workspace() {
         // The reply comes before the model shows the session: wait for it,
         // then close the window once it is gone (only for a program).
         const id = launchState;
-        if (all.some((s) => s.id === id)) launchSeen = true;
-        // Not shown yet: keep it chosen rather than pick another.
-        else if (!launchSeen) return;
+        const own = all.find((s) => s.id === id);
+        if (own) {
+          launchSeen = true;
+          for (const p of own.tabs.flatMap(tabPanes)) launchPanes.add(p);
+        } else if (!launchSeen) return; // Not shown yet: keep it chosen rather than pick another.
         else {
           launchState = "done";
-          if (launch?.command) {
+          // Tabs moved to another session run on there: the window stays.
+          if (launch?.command && ![...launchPanes].some((p) => paneInfo(p))) {
             Nex.quit();
             return;
           }
@@ -219,33 +232,13 @@ function Workspace() {
       // A pane dragged past the pane area: its moves and release.
       onMouseMove={paneDragMove}
       onMouseUp={paneDragEnd}
+      // A tab dragged off the tabs: it follows the pointer, and goes back.
+      canDrop={isDraggedTab}
+      onDragOver={(e) => dragTabAway(e.value, e)}
+      onDragLeave={dragTabLeave}
+      onDrop={dropTabAway}
     >
-      {layoutMode() === "left" || layoutMode() === "right" ? (
-        // Rex's sidebar layout: the sidebar the window's full height on its
-        // side, the panes from the window's top beside it, no toolbar.
-        <View
-          class={`flex-1 ${layoutMode() === "right" ? "flex-row-reverse" : "flex-row"}`}
-          onMouseMove={sidebarResizeMove}
-          onMouseUp={sidebarResizeEnd}
-        >
-          <SessionSidebar />
-          {/* Compact: the panes run to the window's edges, hairlines between. */}
-          <View
-            class="flex-1"
-            style={compactPanes() ? undefined : layoutMode() === "right" ? { paddingTop: 8, paddingLeft: 8, paddingBottom: 8 } : { paddingTop: 8, paddingRight: 8, paddingBottom: 8 }}
-          >
-            {/* On the right, the window's buttons are the sidebar's, and on
-                macOS the traffic lights sit over the first pane's header;
-                with the sidebar hidden (Compact), both are the panes'. */}
-            <PaneArea
-              windowControls={(layoutMode() === "left" || !sidebarOpen()) && ownWindowControls}
-              titleBar
-              leadingInset={layoutMode() === "right" || !sidebarOpen() ? trafficLightsInset : 0}
-            />
-            <Onboarding />
-          </View>
-        </View>
-      ) : layoutMode() === "below" ? (
+      {tabsBelow() ? (
         // The tab bar under the panes: the panes start at the window's top
         // (its buttons in the top right pane's header), the bar at its foot.
         <>
@@ -261,19 +254,62 @@ function Workspace() {
           <Toolbar position="below" />
         </>
       ) : (
-        <>
-          <Toolbar />
-          <View
-            class={`flex-1 flex-row ${compactPanes() ? "border-t border-pane-border" : ""}`}
-            style={compactPanes() ? undefined : { paddingLeft: 8, paddingRight: 8, paddingBottom: 8 }}
-          >
-            <View class="flex-1">
-              <PaneArea windowControls={false} />
+        // The sidebar the window's full height on its side, or the tab bar
+        // above the panes. One tree for both: the panes stay as one slides
+        // away and the other comes in.
+        <View
+          class={`flex-1 ${layoutMode() === "right" ? "flex-row-reverse" : "flex-row"}`}
+          onMouseMove={sidebarResizeMove}
+          onMouseUp={sidebarResizeEnd}
+        >
+          {inSidebar() ? <SessionSidebar /> : null}
+          <View class="flex-1">
+            {!inSidebar() || (sidebarSliding() && !compactPanes()) ? (
+              <View
+                class="overflow-hidden"
+                // It fades as it goes: the panes slide over it.
+                style={{
+                  height: barRoom() ? (settings().toolbarBehavior === "hidden" ? 0 : Math.max(TITLE_BAR, titleBar().height)) : 0,
+                  opacity: barRoom() ? 1 : 0,
+                  transitionProperty: "opacity",
+                  transitionDuration: duration(barRoom() ? motion.sheet : motion.hover),
+                }}
+              >
+                <Toolbar />
+              </View>
+            ) : null}
+            {/* Compact: the panes run to the window's edges, hairlines between. */}
+            <View
+              class={`flex-1 ${compactPanes() && !inSidebar() ? "border-t border-pane-border" : ""}`}
+              style={
+                compactPanes()
+                  ? undefined
+                  : {
+                      paddingTop: barRoom() ? 0 : 8,
+                      paddingBottom: 8,
+                      paddingLeft: barRoom() || layoutMode() === "right" ? 8 : 0,
+                      paddingRight: barRoom() || layoutMode() === "left" ? 8 : 0,
+                    }
+              }
+            >
+              {/* Beside the sidebar the panes' headers are the title bar. On
+                  the right, the window's buttons are the sidebar's, and on
+                  macOS the traffic lights sit over the first pane's header;
+                  with the sidebar hidden (Compact), both are the panes'. */}
+              <PaneArea
+                // Not `barRoom`, which changes as the slide starts: becoming the
+                // title bar makes a header's views anew, and in the slide's
+                // animation the old ones would fade out and the new ones in.
+                windowControls={inSidebar() && (layoutMode() === "left" || !sidebarOpen()) && ownWindowControls}
+                titleBar={inSidebar()}
+                leadingInset={inSidebar() && (layoutMode() === "right" || !sidebarOpen()) ? trafficLightsInset : 0}
+              />
               <Onboarding />
             </View>
           </View>
-        </>
+        </View>
       )}
+      <SidebarButton />
       {currentSession() == null ? <EmptyState /> : null}
       <If when={overlay()?.kind === "palette"}>
         <CommandPalette />
@@ -284,6 +320,7 @@ function Workspace() {
       <If when={overlay()?.kind === "activity"}>
         <ActivityPopover />
       </If>
+      <LiftedTab />
       <Toasts onShowPane={showPane} />
       <ConfirmClose />
       <DiskAccessRequest />
@@ -361,8 +398,8 @@ function App() {
             ? undefined
             : {
                 style: "hidden",
-                height: titleBarHeight(),
-                controlsOffset: { x: trafficLightsGap(), y: trafficLightsGap() },
+                height: TITLE_BAR,
+                controlsOffset: { x: TRAFFIC_LIGHTS_GAP, y: TRAFFIC_LIGHTS_GAP },
               }
         }
         frame={ownWindowControls ? "none" : undefined}

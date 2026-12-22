@@ -5,14 +5,17 @@
 // corners, 6 pt padding, a 30 pt search field and 28 pt rows whose
 // selection is a #0055bf capsule.
 
-import { computed, createMotion, keymap, motions, Text, View, type JSX } from "nsh";
+import { cleanup, computed, keymap, reduceMotion, signal, Text, View, type JSX } from "nsh";
 import { Input } from "nsh/base";
 import type { InputRef } from "nsh";
 import { Icon, type IconTone } from "./icon";
-import { color, duration, motion, paneGlassEdge, shadow } from "./tokens";
+import { color, duration, motion, paneGlassEdge, popTransition, shadow } from "./tokens";
 import { frosted, glassOn, translucent } from "./glass";
 export { Keycap } from "./marks";
 import type { IconName } from "./icons";
+
+/** Where a panel comes in from. */
+const ENTER_FROM = { zoomIn: "scale(0.9)", fadeInDown: "translateY(-16px)", fadeInUp: "translateY(16px)", none: "none" };
 
 export function PanelFrame(props: {
   width?: number;
@@ -28,10 +31,15 @@ export function PanelFrame(props: {
   /** Corner radius in points; Rex's panel radius when omitted. */
   radius?: number;
 }) {
-  const m = createMotion();
   const enter = props.enter ?? "zoomIn";
-  const ms = duration(motion.popover);
-  if (enter !== "none" && ms > 0) m.play({ ...motions[enter], duration: ms });
+  // Drawn unseen, then let in by a transition: a motion can start a frame
+  // after the view is drawn, which showed the panel whole for that frame.
+  const still = enter === "none" || reduceMotion() || duration(motion.popover) === 0;
+  const shown = signal(still);
+  if (!still) {
+    const timer = setTimeout(() => shown.set(true), 16);
+    cleanup(() => clearTimeout(timer));
+  }
   return (
     <View
       testID={props.testID}
@@ -40,7 +48,9 @@ export function PanelFrame(props: {
         width: props.width,
         ...(props.radius != null ? { borderRadius: props.radius } : {}),
         boxShadow: glassOn() ? shadow.glass : props.elevation === "dialog" ? shadow.dialog : shadow.panel,
-        ...m.style,
+        opacity: shown() ? 1 : 0,
+        transform: shown() ? "none" : ENTER_FROM[enter],
+        ...(still ? {} : popTransition()),
         ...props.style,
       }}
     >

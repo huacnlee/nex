@@ -30,7 +30,7 @@ test("narrowing the macOS sidebar hides secondary titlebar buttons instead of cl
     storage: { "nex.settings.v1": JSON.stringify({ onboarded: true, sidebarWidth: 180, revision: 7 }) },
   });
   await app.waitFor("id:sidebar-tab-0", { timeout: 20000 });
-  expect(app.shows("id:session-pill")).toBe(true);
+  expect(app.shows("id:hide-sidebar")).toBe(true);
   expect(app.shows("id:toolbar-new-tab")).toBe(true);
   expect(app.shows("id:toolbar-activity")).toBe(false);
   expect(app.shows("id:toolbar-palette")).toBe(false);

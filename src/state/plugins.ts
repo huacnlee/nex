@@ -393,7 +393,7 @@ function view(sessionId: number | null) {
   return {
     session_id: s.id,
     label: s.name,
-    active_window_id: s.active_tab,
+    active_window_id: s.active_tab || null, // none in a session without tabs
     windows: s.tabs.map((t) => ({
       window_id: t.id,
       label: t.name,
@@ -555,7 +555,13 @@ async function answer(id: number, kind: string, params: any) {
         // `session.select`, directly or as a client's action: shows a tab.
         const p = kind === "select" ? params : params.args ?? {};
         if (kind === "client_perform" && params.action !== "session.select") return fail(id, `Nex does not support ${params.action} yet`);
-        const tab = num(p.window_id) ?? model().sessions.find((s) => s.id === num(p.session_id))?.active_tab;
+        const session = model().sessions.find((s) => s.id === num(p.session_id));
+        const tab = num(p.window_id) ?? session?.active_tab;
+        if (session && tab === 0) {
+          // Without tabs, the session itself is what there is to show.
+          currentSessionId.set(session.id);
+          return reply(id, {});
+        }
         if (tab == null) return fail(id, "which window?");
         const owner = model().sessions.find((s) => s.tabs.some((t) => t.id === tab));
         if (owner) currentSessionId.set(owner.id);
@@ -617,7 +623,7 @@ async function answer(id: number, kind: string, params: any) {
       }
       case "session_list":
         return reply(id, {
-          sessions: model().sessions.map((s) => ({ session_id: s.id, label: s.name, window_ids: s.tabs.map((t) => t.id), active_window_id: s.active_tab })),
+          sessions: model().sessions.map((s) => ({ session_id: s.id, label: s.name, window_ids: s.tabs.map((t) => t.id), active_window_id: s.active_tab || null })),
         });
       case "session_create": {
         // A Rex session with its first window: a Nex session with its tab.

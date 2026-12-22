@@ -463,6 +463,72 @@ fn hidden_panes_keep_running_and_dock_back() {
 }
 
 #[test]
+fn a_tab_moves_to_another_session_with_its_programs() {
+    let h = server();
+    let (a, rx) = connect(&h);
+    let id = a.request(Request::CreateSession { name: None, cwd: None, command: None });
+    let Reply::Session(from, t1, p1) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::NewTab { session: from, cwd: None, after: None, command: None });
+    let Reply::Tab(t2, p2) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::NewFloat { tab: t2, bounds: [0.1, 0.1, 0.5, 0.5], cwd: None, command: None });
+    let Reply::Pane(float) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::CreateSession { name: None, cwd: None, command: None });
+    let Reply::Session(to, t3, _) = reply(&rx, id) else { panic!() };
+    let order = |m: &Model, s: SessionId| m.session(s).map(|s| s.tabs.iter().map(|t| t.id).collect::<Vec<_>>());
+    let runs = |m: &Model, p: PaneId| m.pane(p).is_some_and(|p| p.exited.is_none());
+
+    // The active tab, before the other session's only one: both sessions
+    // keep a valid active tab.
+    let id = a.request(Request::SelectTab { tab: t2 });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let id = a.request(Request::MoveTabToSession { tab: t2, session: to, index: Some(0) });
+    let m = model_where(&rx, "the tab moved", |m| order(m, to) == Some(vec![t2, t3]));
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    assert_eq!(order(&m, from), Some(vec![t1]));
+    assert_eq!(m.session(from).unwrap().active_tab, t1);
+    assert_eq!(m.session(to).unwrap().active_tab, t3);
+    assert!(runs(&m, p2) && runs(&m, float));
+
+    // Neither its own session nor one that is gone.
+    let id = a.request(Request::MoveTabToSession { tab: t2, session: to, index: None });
+    assert!(matches!(reply(&rx, id), Reply::Error(_)));
+    let id = a.request(Request::MoveTabToSession { tab: t2, session: 9999, index: None });
+    assert!(matches!(reply(&rx, id), Reply::Error(_)));
+
+    // The last tab leaves its session without tabs, its hidden pane running.
+    let id = a.request(Request::NewHiddenPane { session: from, cwd: None, command: None });
+    let Reply::Pane(hidden) = reply(&rx, id) else { panic!() };
+    a.request(Request::MoveTabToSession { tab: t1, session: to, index: None });
+    let m = model_where(&rx, "the emptied session", |m| order(m, from) == Some(vec![]));
+    assert_eq!(order(&m, to), Some(vec![t2, t3, t1]));
+    assert_eq!(m.session(from).unwrap().hidden, [hidden]);
+    assert!(runs(&m, p1) && runs(&m, hidden));
+
+    // Closed without tabs, it stops its hidden pane all the same.
+    let id = a.request(Request::CreateSession { name: None, cwd: None, command: None });
+    let Reply::Session(bare, t, p) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::NewHiddenPane { session: bare, cwd: None, command: None });
+    let Reply::Pane(kept) = reply(&rx, id) else { panic!() };
+    a.request(Request::MoveTabToSession { tab: t, session: to, index: None });
+    a.request(Request::CloseSession { session: bare });
+    let m = model_where(&rx, "the session without tabs closed", |m| m.session(bare).is_none());
+    assert!(m.pane(kept).is_none() && runs(&m, p));
+    a.request(Request::CloseTab { tab: t });
+
+    // A tab moved back into it is the one it shows; a new one opens there too.
+    a.request(Request::MoveTabToSession { tab: t1, session: from, index: None });
+    let m = model_where(&rx, "the tab moved back", |m| order(m, from) == Some(vec![t1]));
+    assert_eq!(m.session(from).unwrap().active_tab, t1);
+    a.request(Request::MoveTabToSession { tab: t1, session: to, index: None });
+    let id = a.request(Request::NewTab { session: from, cwd: None, after: None, command: None });
+    let Reply::Tab(t4, _) = reply(&rx, id) else { panic!() };
+    let id = a.request(Request::CloseTab { tab: t4 });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    model_where(&rx, "closing its last tab closed it", |m| m.session(from).is_none() && m.pane(hidden).is_none());
+    h.shutdown();
+}
+
+#[test]
 fn protocol_5_clients_get_the_model_without_hidden_panes() {
     let h = server();
     let (a, rx) = connect(&h);
@@ -496,7 +562,7 @@ fn a_new_app_speaks_5_to_a_server_of_protocol_5() {
     let address = listener.local_addr().unwrap().to_string();
     let old = thread::spawn(move || {
         let mut tried = Vec::new();
-        for stream in listener.incoming().take(3) {
+        for stream in listener.incoming().take(4) {
             let stream = stream.unwrap();
             let mut r = BufReader::new(stream.try_clone().unwrap());
             let mut w = BufWriter::new(stream);
@@ -533,7 +599,7 @@ fn a_new_app_speaks_5_to_a_server_of_protocol_5() {
     });
     assert_eq!(m.session(1).unwrap().tabs[0].layout, Layout::Pane(3));
     assert!(m.session(1).unwrap().hidden.is_empty());
-    assert_eq!(old.join().unwrap(), vec![PROTOCOL_VERSION, 6, 5]);
+    assert_eq!(old.join().unwrap(), vec![PROTOCOL_VERSION, 7, 6, 5]);
 }
 
 #[cfg(unix)]

@@ -36,16 +36,24 @@ export const currentSessionId = signal<number | null>(null);
 /** Sessions in server order. */
 export const sessions = computed(() => model().sessions);
 
+/** A tab this window follows to another session: shown wherever it is until
+ * the move is done, so no other tab shows (and counts as seen) meanwhile. */
+export const followedTab = signal<number | null>(null);
+
 export const currentSession = computed<SessionInfo | null>(() => {
   const id = currentSessionId();
   const all = sessions();
+  const followed = followedTab();
+  const at = followed == null ? undefined : all.find((s) => s.tabs.some((t) => t.id === followed));
+  if (at) return at;
   return all.find((s) => s.id === id) ?? null;
 });
 
 export const currentTab = computed<TabInfo | null>(() => {
   const s = currentSession();
   if (!s) return null;
-  return s.tabs.find((t) => t.id === s.active_tab) ?? s.tabs[0] ?? null;
+  const followed = followedTab();
+  return s.tabs.find((t) => t.id === followed) ?? s.tabs.find((t) => t.id === s.active_tab) ?? s.tabs[0] ?? null;
 });
 
 export const focusedPaneId = computed<number | null>(() => currentTab()?.focused ?? null);

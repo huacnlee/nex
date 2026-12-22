@@ -659,6 +659,31 @@ impl State {
         self.touch();
     }
 
+    /// Moves a tab to another session. The one it leaves stays, without tabs
+    /// when that was its last (Rex): only closing a tab closes its session.
+    fn move_tab_to_session(&mut self, tab: TabId, session: SessionId, index: Option<usize>) -> Result<(), String> {
+        let (si, ti) = self.find_tab(tab).ok_or("no such tab")?;
+        if self.sessions[si].id == session {
+            return Err("the tab is already in this session".into());
+        }
+        if self.session_mut(session).is_none() {
+            return Err("no such session".into());
+        }
+        let src = &mut self.sessions[si];
+        let moved = src.tabs.remove(ti);
+        if src.active_tab == tab {
+            src.active_tab = src.tabs.get(ti).or(src.tabs.last()).map_or(0, |t| t.id);
+        }
+        let dst = self.session_mut(session).ok_or("no such session")?;
+        let at = index.unwrap_or(dst.tabs.len()).min(dst.tabs.len());
+        if dst.tabs.is_empty() {
+            dst.active_tab = tab;
+        }
+        dst.tabs.insert(at, moved);
+        self.touch();
+        Ok(())
+    }
+
     fn close_tab(&mut self, tab: TabId) -> Result<(), String> {
         let (si, ti) = self.find_tab(tab).ok_or("no such tab")?;
         let panes = self.sessions[si].tabs[ti].panes();
@@ -674,11 +699,9 @@ impl State {
     fn close_session(&mut self, session: SessionId) -> Result<(), String> {
         let si = self.sessions.iter().position(|s| s.id == session).ok_or("no such session")?;
         let s = self.sessions.remove(si);
-        for t in s.tabs {
-            for p in t.panes().into_iter().chain(s.hidden.iter().copied()) {
-                if let Some(mut pane) = self.panes.remove(&p) {
-                    pane.stop();
-                }
+        for p in s.tabs.iter().flat_map(|t| t.panes()).chain(s.hidden) {
+            if let Some(mut pane) = self.panes.remove(&p) {
+                pane.stop();
             }
         }
         self.touch();
@@ -785,6 +808,10 @@ impl State {
                 let index = index.min(s.tabs.len());
                 s.tabs.insert(index, t);
                 self.touch();
+                Reply::Ok
+            }
+            Request::MoveTabToSession { tab, session, index } => {
+                self.move_tab_to_session(tab, session, index)?;
                 Reply::Ok
             }
             Request::SelectTab { tab } => {
