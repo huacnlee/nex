@@ -85,7 +85,7 @@ export function SessionSwitcher() {
 
   return (
     <View class="absolute inset-0" onPress={closeOverlay}>
-      <View class="absolute" style={settings().toolbarLayout === "below" ? { left: 3, bottom: 36 } : { left: left(), top: 36 }}>
+      <View class="absolute" style={settings().toolbarLayout === "below" ? { left: 3, bottom: 42 } : { left: left(), top: 42 }}>
         <PanelFrame width={size.switcherWidth} testID="session-switcher">
           <View onPress={() => {}}>
             <PanelSearch

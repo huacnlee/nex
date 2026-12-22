@@ -24,7 +24,7 @@ function anchor() {
     return { right: Math.max(8, sidebarWidth() - 8 - POPOVER_WIDTH), top: 40 + (ownWindowControls ? 32 : 0) };
   }
   if (settings().toolbarLayout === "below") return { right: 70, bottom: 43 };
-  return { right: platform.os === "macos" ? 70 : 210, top: 37 };
+  return { right: platform.os === "macos" ? 70 : 210, top: 43 };
 }
 
 const ORDER: Activity[] = ["Blocked", "Error", "Working", "Done"];

@@ -45,6 +45,14 @@ export const sidebarOpen = computed(() => {
   return (l === "left" || l === "right") && settings().sidebarVisible;
 });
 
+/** The height of the bar at the window's top, the toolbar's and the sidebar's:
+ * the traffic lights stay put as one gives way to the other. Lower where the
+ * panes' headers are the window's top (Below, and Compact's sidebar). */
+export const barHeight = computed(() => {
+  const l = settings().toolbarLayout;
+  return l === "below" || (settings().paneStyle === "compact" && l !== "above") ? 40 : size.toolbar;
+});
+
 /** How the pointer's travel widens the sidebar: rightward on the left,
  * leftward on the right. */
 const widening = (dx: number) => (sidebarSide() === "right" ? -dx : dx);
@@ -356,7 +364,7 @@ export function SidebarButton() {
   return (
     <>
       {shown() ? (
-        <View class="absolute" style={{ left: titleBar().left + BUTTON_LEFT, top: (Math.max(size.toolbar, titleBar().height) - 32) / 2 }}>
+        <View class="absolute" style={{ left: titleBar().left + BUTTON_LEFT, top: (Math.max(barHeight(), titleBar().height) - 32) / 2 }}>
           <IconButton
             variant="toolbar"
             icon="sidebar"
@@ -417,7 +425,7 @@ export function SessionSidebar() {
       {/* Its title bar: it moves the window, and keeps clear of macOS's
           traffic lights; the controls take their presses. The sidebar
           button sits at the window's edge, on either side. */}
-      <TitleBar class="h-[40px]">
+      <TitleBar style={{ height: barHeight() }}>
         <View class={`flex-1 h-full items-center gap-0.5 pl-2 pr-1 ${right() ? "flex-row-reverse" : "flex-row"}`}>
           {right() ? (
             <IconButton variant="toolbar" icon="sidebarRight" testID="hide-sidebar" label={hint("view.toggleSidebar")} onPress={toggleSidebar} />

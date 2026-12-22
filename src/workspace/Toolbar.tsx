@@ -198,7 +198,7 @@ export function Toolbar(props: { position?: "above" | "below" }) {
   const mac = platform.os === "macos";
   const hidden = () => settings().toolbarBehavior === "hidden";
   return (
-    <TitleBar class={`h-[40px] ${hidden() ? "hidden" : ""}`}>
+    <TitleBar class={`h-[46px] ${hidden() ? "hidden" : ""}`}>
       <View class="flex-1 h-full flex-row items-center gap-2.5" style={{ paddingLeft: below() ? 10 : 8, paddingRight: ownWindowControls && !below() ? 0 : 8 }}>
         <View class="flex-row items-center gap-0.5">
           {!sidebarHidden() ? null : sidebarSide() === "right" ? (

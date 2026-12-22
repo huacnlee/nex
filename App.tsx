@@ -24,10 +24,10 @@ import { startAppMenu } from "./src/state/appMenu";
 import { demoMode, startDemo } from "./src/state/demo";
 import { toasts } from "./src/state/toasts";
 import { mainWindow, overlay, ownWindowControls, windowFocused } from "./src/state/ui";
-import { color, duration, glassBackdrop, glassGround, glassOn, motion, windowMaterial } from "./src/ui";
+import { color, duration, glassBackdrop, glassGround, glassOn, motion, size, windowMaterial } from "./src/ui";
 import { Toolbar } from "./src/workspace/Toolbar";
 import { EmptyState, PaneArea } from "./src/workspace/Panes";
-import { SessionSidebar, SidebarButton, sidebarOpen, sidebarRoom, sidebarSliding, sidebarResizeEnd, sidebarResizeMove, sidebarSide } from "./src/workspace/Sidebar";
+import { barHeight, SessionSidebar, SidebarButton, sidebarOpen, sidebarRoom, sidebarSliding, sidebarResizeEnd, sidebarResizeMove, sidebarSide } from "./src/workspace/Sidebar";
 import { paneDragEnd, paneDragMove } from "./src/state/paneDrag";
 import { dragTabAway, dragTabLeave, dropTabAway, isDraggedTab } from "./src/state/tabDrag";
 import { LiftedTab } from "./src/workspace/tabMove";
@@ -54,19 +54,15 @@ const inSidebar = computed(() => layoutMode() === "left" || layoutMode() === "ri
  * and from the moment that one starts to slide out. */
 const barRoom = computed(() => !inSidebar() || (!compactPanes() && !sidebarRoom()));
 
-/** macOS: the hidden title bar's height, the toolbar's and the sidebar's: the
- * traffic lights stay put as one gives way to the other. */
-const TITLE_BAR = 40;
-
 /** macOS: the traffic lights (14 pt buttons, 23 pt apart) centered in the
  * bar's height and as far from the window's left edge as from its top.
  * AppKit's own left inset (9 pt) only matches its 32 pt bar. */
-const TRAFFIC_LIGHTS_GAP = (TITLE_BAR - 14) / 2;
+const trafficLightsGap = computed(() => (barHeight() - 14) / 2);
 
 /** macOS: how far the first pane's header keeps clear of the traffic
- * lights when it is the window's top left corner (Right and Below, a 40 pt
- * bar): past the zoom button's right edge (13 + 2 × 23 + 14) and a 7 pt gap. */
-const trafficLightsInset = platform.os === "macos" ? 80 : 0;
+ * lights when it is the window's top left corner (Right and Below): past the
+ * zoom button's right edge (2 × 23 + 14 from the first's left) and a 7 pt gap. */
+const trafficLightsInset = computed(() => (platform.os === "macos" ? trafficLightsGap() + 67 : 0));
 
 import { CommandPalette } from "./src/overlays/CommandPalette";
 import { SessionSwitcher } from "./src/overlays/SessionSwitcher";
@@ -247,7 +243,7 @@ function Workspace() {
             style={compactPanes() ? undefined : { paddingLeft: 8, paddingRight: 8, paddingTop: 8 }}
           >
             <View class="flex-1">
-              <PaneArea windowControls={ownWindowControls} leadingInset={trafficLightsInset} titleBar />
+              <PaneArea windowControls={ownWindowControls} leadingInset={trafficLightsInset()} titleBar />
               <Onboarding />
             </View>
           </View>
@@ -269,7 +265,7 @@ function Workspace() {
                 class="overflow-hidden"
                 // It fades as it goes: the panes slide over it.
                 style={{
-                  height: barRoom() ? (settings().toolbarBehavior === "hidden" ? 0 : Math.max(TITLE_BAR, titleBar().height)) : 0,
+                  height: barRoom() ? (settings().toolbarBehavior === "hidden" ? 0 : Math.max(size.toolbar, titleBar().height)) : 0,
                   opacity: barRoom() ? 1 : 0,
                   transitionProperty: "opacity",
                   transitionDuration: duration(barRoom() ? motion.sheet : motion.hover),
@@ -302,7 +298,7 @@ function Workspace() {
                 // animation the old ones would fade out and the new ones in.
                 windowControls={inSidebar() && (layoutMode() === "left" || !sidebarOpen()) && ownWindowControls}
                 titleBar={inSidebar()}
-                leadingInset={inSidebar() && (layoutMode() === "right" || !sidebarOpen()) ? trafficLightsInset : 0}
+                leadingInset={inSidebar() && (layoutMode() === "right" || !sidebarOpen()) ? trafficLightsInset() : 0}
               />
               <Onboarding />
             </View>
@@ -398,8 +394,8 @@ function App() {
             ? undefined
             : {
                 style: "hidden",
-                height: TITLE_BAR,
-                controlsOffset: { x: TRAFFIC_LIGHTS_GAP, y: TRAFFIC_LIGHTS_GAP },
+                height: barHeight(),
+                controlsOffset: { x: trafficLightsGap(), y: trafficLightsGap() },
               }
         }
         frame={ownWindowControls ? "none" : undefined}

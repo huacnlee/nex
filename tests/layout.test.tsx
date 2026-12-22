@@ -99,7 +99,7 @@ test("the sidebar and the tab bar trade places, and back", async () => {
   const pill = app.layout("id:session-pill")!;
   expect(pill.y + pill.height / 2).toBe(button().y + button().height / 2);
   const area = () => app.layout("id:pane-area")!;
-  expect([area().x, area().y]).toEqual([8, 40]);
+  expect([area().x, area().y]).toEqual([8, 46]);
   await app.press("id:show-sidebar");
   await app.waitUntil(() => app.count("id:session-sidebar") === 1 && app.count("id:tab-strip") === 0, { timeout: 5000 });
   expect([area().x, area().y]).toEqual([260, 8]);
