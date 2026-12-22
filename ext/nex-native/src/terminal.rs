@@ -220,9 +220,7 @@ impl NexTerminalApi {
 
     /// Forgets the selection.
     pub fn clear_selection(&self) {
-        let t = self.t.term();
-        let _ = t.emu.borrow().terminal().set_selection(None);
-        self.t.selection_changed();
+        self.t.clear_selection();
     }
 
     /// Sends `text` as a paste (bracketed when the program asks, with
@@ -517,6 +515,11 @@ impl View_ {
             .unwrap_or_default()
     }
 
+    fn clear_selection(&self) {
+        let _ = self.term().emu.borrow().terminal().set_selection(None);
+        self.selection_changed();
+    }
+
     fn selection_changed(&self) {
         let t = self.term();
         let has = t.emu.borrow().terminal().selection().ok().flatten().is_some();
@@ -701,6 +704,11 @@ impl View_ {
             return;
         }
         if self.tracking() && !mods.shift {
+            // The program has the click, which ends Nex's own selection too
+            // (Select All, a Shift-drag): nothing else would.
+            if self.term().emu.borrow().terminal().selection().ok().flatten().is_some() {
+                self.clear_selection();
+            }
             self.drag.set(Some(DragKind::Report(mouse::Button::Left)));
             self.last_cell.set(self.cell_at(e.position));
             self.report(mouse::Action::Press, Some(mouse::Button::Left), &mods, e.position);
