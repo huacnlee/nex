@@ -46,7 +46,7 @@ Nex then updates itself.
 
 ## Plugins
 
-Settings ▸ Plugins installs plugins from the [Rex plugin marketplace](https://rexpluginmarketplace.com/) with one press: DiffDeck, Linear, Jira and Homemade. Nex downloads the plugin from its author's GitHub repository, loads it and opens its settings, where you enter what it needs, such as an API key (kept in the macOS Keychain). Its actions appear in the Command Palette, and each can have a shortcut. The same page updates plugins, turns them off and uninstalls them.
+Settings ▸ Plugins lists the Rex plugins of the [Rex plugin registry](https://rexpluginmarketplace.com/) and [rexplugins.dev](https://rexplugins.dev/), and installs the ones Nex runs with one press, such as DiffDeck, Linear, Jira, ghq, Open In and Obsidian; the others say what Nex lacks. Nex downloads the plugin from its author's GitHub repository, loads it and opens its settings, where you enter what it needs, such as an API key (kept in the macOS Keychain). Its actions appear in the Command Palette, and each can have a shortcut. The same page updates plugins, turns them off and uninstalls them.
 
 A Rex window opens as a tab in Nex. Plugins that need the `rex` command, Rex's server or floating panes don't work yet, so the page doesn't list them.
 

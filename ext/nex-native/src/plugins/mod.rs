@@ -305,7 +305,7 @@ fn load_from(lua: &Lua, dir: &std::path::Path) -> Json {
             let entry = manifest.get(&id).cloned().unwrap_or_default();
             // init.lua's own options win: loading it twice would undo them.
             let by_init = is_loaded(lua, &id);
-            let error = (entry.enabled && !by_init).then(|| set_up(lua, &id, &entry.options).err().map(|e| message(&e))).flatten();
+            let error = (entry.enabled && !by_init).then(|| set_up(lua, dir, &id, &entry.options).err().map(|e| message(&e))).flatten();
             json!({
                 "id": id,
                 "enabled": entry.enabled || by_init,
@@ -339,12 +339,30 @@ fn is_loaded(lua: &Lua, id: &str) -> bool {
     loaded().is_ok_and(|v: Value| !v.is_nil())
 }
 
-/// `require("plugins.<id>").setup(options)`.
-fn set_up(lua: &Lua, id: &str, options: &serde_json::Map<String, Json>) -> mlua::Result<()> {
+/// `require("plugins.<id>").setup(options, ctx)`. A plugin laid out as
+/// Rex plugin managers expect keeps its modules in `lua/` (panes.rex's
+/// `require("panes.layout")`), so that folder goes on the path first;
+/// `ctx.dir` is the plugin's folder, as those managers pass it. Like
+/// theirs, the path is shared: two plugins' same-named modules collide.
+fn set_up(lua: &Lua, dir: &std::path::Path, id: &str, options: &serde_json::Map<String, Json>) -> mlua::Result<()> {
+    let folder = dir.join("plugins").join(id);
+    let modules = folder.join("lua");
+    if modules.is_dir() {
+        let package: Table = lua.globals().get("package")?;
+        let m = modules.to_string_lossy().replace('\\', "/");
+        let path: String = package.get("path")?;
+        let entry = format!("{m}/?.lua;{m}/?/init.lua;");
+        if !path.contains(&entry) {
+            package.set("path", format!("{entry}{path}"))?;
+        }
+    }
     let module: Value = lua.globals().get::<Function>("require")?.call(format!("plugins.{id}"))?;
     if let Value::Table(t) = module {
         if let Some(setup) = t.get::<Option<Function>>("setup")? {
-            setup.call::<()>(to_lua(lua, &Json::Object(options.clone()))?)?;
+            let ctx = lua.create_table()?;
+            ctx.set("dir", folder.to_string_lossy().replace('\\', "/"))?;
+            ctx.set("id", id)?;
+            setup.call::<()>((to_lua(lua, &Json::Object(options.clone()))?, ctx))?;
         }
     }
     Ok(())
@@ -633,6 +651,33 @@ mod tests {
         assert_eq!(by("mine")["byInit"], true);
         assert_eq!(by("off")["enabled"], false);
         assert_eq!(by("on")["error"], Json::Null);
+    }
+
+    /// A plugin in the layout Rex plugin managers expect: its modules in
+    /// lua/ (panes.rex, rex-ghq), its folder as setup's ctx.dir
+    /// (java-dev-rex-plugins).
+    #[test]
+    fn loads_plugins_with_a_lua_folder() {
+        let dir = std::env::temp_dir().join(format!("nex-plugins-layout-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("plugins").join("panes-rex");
+        std::fs::create_dir_all(root.join("lua").join("panes")).unwrap();
+        std::fs::write(root.join("lua").join("panes").join("layout.lua"), r#"return { name = "layout" }"#).unwrap();
+        std::fs::write(
+            root.join("init.lua"),
+            r#"local Layout = require("panes.layout")
+               return { setup = function(o, ctx)
+                 local mine = ctx.dir:match("plugins/panes%-rex$") and ctx.id == "panes-rex"
+                 rex.action{ name = "p", title = Layout.name .. (mine and " here" or " lost"), run = function() end }
+               end }"#,
+        )
+        .unwrap();
+        manage::set_enabled(&dir, "panes-rex", true).unwrap();
+
+        let s = load_from(&new_lua(), &dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        let titles: Vec<_> = s["actions"].as_array().unwrap().iter().map(|a| a["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, ["layout here"], "{s}");
     }
 
     fn lua_with_rex() -> Lua {

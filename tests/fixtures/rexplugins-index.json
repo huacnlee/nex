@@ -1,0 +1,13 @@
+{
+  "topic": "rex-plugin",
+  "generatedAt": "2026-12-22T00:00:00Z",
+  "count": 6,
+  "plugins": [
+    { "id": "sab1tm/rex-diffdeck", "name": "rex-diffdeck", "owner": "sab1tm", "description": "Also in the registry.", "url": "https://github.com/sab1tm/rex-diffdeck", "stars": 10 },
+    { "id": "fixture/rex-topic-only", "name": "rex-topic-only", "owner": "fixture", "description": "Only tagged rex-plugin on GitHub.", "url": "https://github.com/fixture/rex-topic-only", "stars": 3 },
+    { "id": "other/rexstage", "name": "rexstage", "owner": "other", "description": "Same name as a registry id, another repository.", "url": "https://github.com/other/rexstage", "stars": 1 },
+    { "id": "fork/rex-ghq", "name": "rex-ghq", "owner": "fork", "description": "A fork listed first.", "url": "https://github.com/fork/rex-ghq", "stars": 1 },
+    { "id": "p-chan/rex-ghq", "name": "rex-ghq", "owner": "p-chan", "description": "The one Nex checked.", "url": "https://github.com/p-chan/rex-ghq", "stars": 5 },
+    { "id": "babarot/rexplugins.dev", "name": "rexplugins.dev", "owner": "babarot", "description": "The site itself.", "url": "https://github.com/babarot/rexplugins.dev", "stars": 1 }
+  ]
+}

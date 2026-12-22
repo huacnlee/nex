@@ -1,5 +1,6 @@
-// Settings ▸ Plugins lists the Rex plugin registry (src/state/plugin-catalog.ts):
-// read from the network (here tests/fixtures/rex-registry.json), the ones Nex
+// Settings ▸ Plugins lists the Rex plugin registry and rexplugins.dev
+// (src/state/plugin-catalog.ts): read from the network (here
+// tests/fixtures/rex-registry.json and rexplugins-index.json), the ones Nex
 // runs with Install, the others greyed with what Nex lacks; offline, the
 // built-in list.
 //
@@ -7,8 +8,10 @@
 
 import { expect, open, test } from "nsh/test";
 import registry from "./fixtures/rex-registry.json";
+import directory from "./fixtures/rexplugins-index.json";
 
 const REGISTRY = "GET https://bedirhangull.github.io/rex-plugin-registry/registry.json";
+const DIRECTORY = "GET https://rexplugins.dev/index.json";
 
 async function openPlugins(network: Record<string, { status?: number; body?: unknown; error?: string }>) {
   const app = await open("../App.tsx", {
@@ -26,7 +29,7 @@ async function openPlugins(network: Record<string, { status?: number; body?: unk
 }
 
 test("the list comes from the registry", async () => {
-  const app = await openPlugins({ [REGISTRY]: { body: registry } });
+  const app = await openPlugins({ [REGISTRY]: { body: registry }, [DIRECTORY]: { error: "offline" } });
   // Not in the built-in list: only the registry has it.
   await app.waitFor("id:plugin-unsupported-fixture-newcomer", { timeout: 10000 });
   await app.waitFor("text:Fixture Newcomer");
@@ -46,8 +49,28 @@ test("the list comes from the registry", async () => {
 });
 
 test("offline, the built-in list", async () => {
-  const app = await openPlugins({ [REGISTRY]: { error: "offline" } });
+  const app = await openPlugins({ [REGISTRY]: { error: "offline" }, [DIRECTORY]: { error: "offline" } });
   await app.waitFor("id:plugin-install-linear", { timeout: 10000 });
   await app.waitFor("id:plugin-install-download");
   expect(app.count("text:Fixture Newcomer")).toBe(0);
+});
+
+test("rexplugins.dev adds the repositories the registry lacks", async () => {
+  const app = await openPlugins({ [REGISTRY]: { body: registry }, [DIRECTORY]: { body: directory } });
+  await app.waitFor("id:plugin-unsupported-rex-topic-only", { timeout: 10000 });
+  await app.waitFor("text:rex-topic-only");
+  // A repository the registry has is listed once, as the registry has it.
+  expect(app.count("text:Also in the registry.")).toBe(0);
+  await app.waitFor("id:plugin-install-diffdeck");
+  // A registry id taken by another repository gets the owner's name too.
+  await app.waitFor("id:plugin-unsupported-other-rexstage");
+  await app.waitFor("id:plugin-unsupported-rexstage");
+  // The site's own repository isn't a plugin.
+  expect(app.count("text:The site itself.")).toBe(0);
+  await app.waitUntil(() => (app.storage()["nex.plugin-directory.v1"] ?? "").includes("rex-topic-only"));
+  // Found there and checked on Nex: installs.
+  // A fork listed first doesn't take the id of the repository Nex checked.
+  await app.waitFor("id:plugin-install-rex-ghq");
+  expect(app.enabled("id:plugin-install-rex-ghq")).toBe(true);
+  await app.waitFor("id:plugin-unsupported-fork-rex-ghq");
 });

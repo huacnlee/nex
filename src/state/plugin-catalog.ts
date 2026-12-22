@@ -1,6 +1,7 @@
 // The Rex plugins Settings ▸ Plugins lists: every entry of the community
 // registry (github.com/bedirhangull/rex-plugin-registry, published as
-// registry.json), with what Nex adds by id. SUPPORTED are those that use
+// registry.json) and of rexplugins.dev (every GitHub repository tagged
+// rex-plugin, published as index.json), with what Nex adds by id. SUPPORTED are those that use
 // only what Nex's `rex` API has (see nex-native's plugins/rex.lua): they
 // install, with their `fields` as a form (keys are the plugin's own
 // `setup` options). The others are listed, greyed, with what Nex lacks.
@@ -166,6 +167,36 @@ const SUPPORTED: Record<string, PluginOverride> = {
     platforms: ["macos", "linux"],
     fields: [{ key: "key", label: "Shortcut", kind: "text", description: "Opens diffnote on the focused folder.", placeholder: "cmd+shift+r" }],
   },
+  // Found on rexplugins.dev (every GitHub repository tagged rex-plugin).
+  "rex-ghq": {
+    name: "ghq",
+    description: "Opens one of your ghq repositories in a tab. Needs the ghq command.",
+    entry: "lua/rex-ghq/init.lua",
+    platforms: ["macos", "linux"],
+    fields: [{ key: "key", label: "Shortcut", kind: "text", description: "Picks a repository.", placeholder: "cmd+g" }],
+  },
+  "rex-open-in": {
+    name: "Open In",
+    description: "Opens the focused terminal's folder in your editor.",
+    entry: "lua/rex_open_in.lua",
+    platforms: ["macos", "linux"],
+    fields: [{ key: "key", label: "Shortcut", kind: "text", description: "Picks an editor.", placeholder: "cmd+shift+o" }],
+  },
+  "panes-rex": {
+    name: "Panes",
+    description: "Rotates a split, pulls another pane beside the focused one, or goes to a pane you pick.",
+    entry: "lua/panes/init.lua",
+  },
+  "rex-obsidian": {
+    name: "Obsidian",
+    description: "Adds to today's daily note, starts a note from a template, or opens a note in your editor.",
+  },
+  "java-dev-rex-plugins": {
+    name: "Java Dev",
+    description: "Runs Maven, Gradle and Docker tasks for the focused project in a pane.",
+    entry: "lua/java-dev-rex-plugins/init.lua",
+    platforms: ["macos", "linux"],
+  },
 };
 
 const SERVER = "Needs Rex's server.";
@@ -190,6 +221,32 @@ const REASONS: Record<string, string> = {
   "rex-beside": SERVER,
   leaf: SERVER,
   rexq: SERVER,
+  // rexplugins.dev: what each one calls that Nex lacks.
+  "rex-fzf-url": "Reads the terminal's scrollback (block methods format, blob_read, size).",
+  "rex-auto-title": "Names tabs with session.set_window_label.",
+  "rex-git-tab-status": "Names tabs with session.set_window_label.",
+  "rex-tutor": "Needs Rex's keymap, settings and layout calls (client.keymap, session.zoom_block, rex.layout).",
+  "rex-agents": "Needs rex.set, rex.match and session.transfer_window.",
+  "rex-agent-relay": "Types into another pane (block method terminal.write).",
+  "rex-plugins": "Needs Rex's input and copy calls (block method input, client.queue pane.copy).",
+  "rex-navigator-nvim": "Needs session.focus_direction and the rex actions command.",
+  "rex-atuin": "Types into a pane and reads Program Resume (terminal.write, program_resume_records).",
+  "rex-ledger": "Reads and types into the terminal (block methods format, write).",
+  "rex-worktree-ops": "Needs rex.layout, session.attach_all and the ports block method.",
+  "barad-rex": "Needs rex.set, rex.match and pane labels (session.set_block_label).",
+  "rex-ports": "Reads the terminal and its ports (block methods format, blob_read, ports).",
+  "rex-resume-rules": "Needs rex.set, rex.match and Program Resume.",
+  "rex-ladybird": "Draws with Kitty images and asks the pane's size.",
+  "rex-tidy-sidebar": "Needs Rex's sidebar calls (session.collapse_others, transfer_window, move).",
+  "rex-git": "Needs session.move_window.",
+  rexfold: "A terminal app of its own, not a plugin.",
+  amber: "A plugin manager for Rex; Nex installs plugins itself.",
+  memex: "Its plugin needs session.zoom_block and the rex resume-last command.",
+  rexdiff: "Its launcher needs session.zoom_block.",
+  "rex-workspaces": "Needs rex.exec.session, rex.layout and its own CLI.",
+  "rex-explorer": "Needs rex.exec.session and rex.layout.",
+  "worktree-launcher": "Needs Rex's keymap calls and remote servers.",
+  "rex-grapple": "Needs Rex's copy mode (client.queue pane.copy_mode).",
 };
 
 /** Offline, before the registry was first read: the supported ones. */
@@ -207,6 +264,11 @@ const BUILT_IN: readonly RegistryPlugin[] = [
   { id: "rex-routines", name: "rex-routines", description: "", repository: "https://github.com/hermanschutte/rex-routines", platforms: ["macos", "linux"] },
   { id: "filecmd", name: "rex-filecmd", description: "", repository: "https://github.com/williamrowell/rex-filecmd", platforms: ["macos"] },
   { id: "diffnote", name: "Diffnote", description: "", repository: "https://github.com/galihhhp/diffnote", platforms: ["macos", "linux"] },
+  { id: "rex-ghq", name: "rex-ghq", description: "", repository: "https://github.com/p-chan/rex-ghq" },
+  { id: "rex-open-in", name: "rex-open-in", description: "", repository: "https://github.com/alexeyco/rex-open-in" },
+  { id: "panes-rex", name: "panes.rex", description: "", repository: "https://github.com/kevinswiber/panes.rex" },
+  { id: "rex-obsidian", name: "rex-obsidian", description: "", repository: "https://github.com/sudovinh/rex-obsidian" },
+  { id: "java-dev-rex-plugins", name: "java-dev-rex-plugins", description: "", repository: "https://github.com/dimasorik/java-dev-rex-plugins" },
 ];
 
 /** `owner/repo` from a GitHub URL (or already one). */
@@ -238,9 +300,33 @@ function toCatalog(r: RegistryPlugin): CatalogPlugin | null {
 
 /** The registry's entries, as last read (or the built-in ones). */
 const registry = signal<readonly RegistryPlugin[]>(BUILT_IN);
+/** rexplugins.dev's entries the registry doesn't have, as last read. */
+const directory = signal<readonly RegistryPlugin[]>([]);
+
+const repoKey = (url: string) => githubRepository(url)?.toLowerCase();
+
+/** The registry's entries, then rexplugins.dev's other repositories. */
+function merged(): RegistryPlugin[] {
+  // The built-in ones keep their ids for the repositories Nex checked,
+  // whatever order rexplugins.dev lists forks in.
+  const known = new Set([...registry(), ...BUILT_IN].map((r) => repoKey(r.repository)));
+  const ids = new Set([...registry(), ...BUILT_IN].map((r) => r.id));
+  const out = [...registry()];
+  for (const d of directory()) {
+    if (known.has(repoKey(d.repository))) continue;
+    // Its id is the repository's name; owner-name when that id is taken
+    // by another repository.
+    let id = d.id;
+    if (ids.has(id)) id = (repoKey(d.repository) ?? d.id).replace(/[^a-z0-9_-]/g, "-");
+    if (ids.has(id)) continue;
+    ids.add(id);
+    out.push({ ...d, id });
+  }
+  return out;
+}
 
 const entries = computed(() => {
-  const out = registry().map(toCatalog).filter((p): p is CatalogPlugin => !!p);
+  const out = merged().map(toCatalog).filter((p): p is CatalogPlugin => !!p);
   // A supported plugin the registry dropped can still be installed.
   for (const b of BUILT_IN) if (!out.some((p) => p.id === b.id)) out.push(toCatalog(b)!);
   return out.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
@@ -254,7 +340,32 @@ export const catalogPlugin = (id: string) => entries().find((p) => p.id === id);
 // Reading the registry: from Storage at once, then from the network.
 
 export const REGISTRY_URL = "https://bedirhangull.github.io/rex-plugin-registry/registry.json";
+export const DIRECTORY_URL = "https://rexplugins.dev/index.json";
 const CACHE_KEY = "nex.plugin-registry.v1";
+const DIRECTORY_CACHE_KEY = "nex.plugin-directory.v1";
+
+// Listed on rexplugins.dev, but not plugins.
+const NOT_PLUGINS = new Set(["babarot/rexplugins.dev"]);
+
+/** rexplugins.dev's well-formed entries, or null when it isn't its index. */
+export function parseDirectory(data: unknown): RegistryPlugin[] | null {
+  const list = (data as { plugins?: unknown })?.plugins;
+  if (!Array.isArray(list)) return null;
+  const out: RegistryPlugin[] = [];
+  for (const p of list) {
+    const repository = typeof p?.url === "string" ? githubRepository(p.url) : null;
+    if (!repository || NOT_PLUGINS.has(repository.toLowerCase())) continue;
+    const name = typeof p.name === "string" && p.name ? p.name : repository.split("/")[1];
+    out.push({
+      // Lua requires it as plugins.<id>, where a dot is a folder.
+      id: repository.split("/")[1].toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
+      name,
+      description: typeof p.description === "string" ? p.description : "",
+      repository: `https://github.com/${repository}`,
+    });
+  }
+  return out;
+}
 
 /** Its well-formed entries, or null when it isn't a registry. */
 function parseRegistry(data: unknown): RegistryPlugin[] | null {
@@ -275,34 +386,56 @@ function parseRegistry(data: unknown): RegistryPlugin[] | null {
 let cacheRead: Promise<void> | null = null;
 let fetched = false;
 
+async function cached(key: string, parse: (data: unknown) => RegistryPlugin[] | null) {
+  try {
+    const text = await Storage.getItem(key);
+    return text ? parse(JSON.parse(text)) : null;
+  } catch {
+    // A broken cache is as good as none.
+    return null;
+  }
+}
+
 function readCache() {
   cacheRead ??= (async () => {
-    try {
-      const text = await Storage.getItem(CACHE_KEY);
-      const plugins = text ? parseRegistry(JSON.parse(text)) : null;
-      if (plugins?.length && !fetched) registry.set(plugins);
-    } catch {
-      // A broken cache is as good as none.
-    }
+    const [plugins, listed] = await Promise.all([cached(CACHE_KEY, parseRegistry), cached(DIRECTORY_CACHE_KEY, parseDirectory)]);
+    if (fetched) return;
+    if (plugins?.length) registry.set(plugins);
+    if (listed?.length) directory.set(listed);
   })();
   return cacheRead;
 }
 
-/** Reads the registry, once a run: the cached copy first, then the
- * published one. Offline it stays as it was, quietly. */
+/** Reads one list and caches what it got; false when it couldn't. */
+async function fetchList(url: string, key: string, parse: (data: unknown) => RegistryPlugin[] | null, set: (p: RegistryPlugin[]) => void, cache: (data: unknown) => unknown) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    const plugins = parse(data);
+    if (!plugins?.length) throw new Error("not a plugin list");
+    set(plugins);
+    Storage.setItem(key, JSON.stringify(cache(data))).catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Reads the registry and rexplugins.dev, once a run: the cached copies
+ * first, then the published ones. Offline they stay as they were, quietly. */
 export async function loadRegistry() {
   await readCache();
   if (fetched) return;
   fetched = true;
-  try {
-    const response = await fetch(REGISTRY_URL);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const plugins = parseRegistry(await response.json());
-    if (!plugins?.length) throw new Error("not a registry");
-    registry.set(plugins);
-    Storage.setItem(CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), plugins })).catch(() => {});
-  } catch {
-    // Try again next time the page opens.
-    fetched = false;
-  }
+  const results = await Promise.all([
+    fetchList(REGISTRY_URL, CACHE_KEY, parseRegistry, (p) => registry.set(p), (data) => ({ fetchedAt: Date.now(), plugins: parseRegistry(data) })),
+    // Cached in rexplugins.dev's own shape, so it parses the same way.
+    fetchList(DIRECTORY_URL, DIRECTORY_CACHE_KEY, parseDirectory, (p) => directory.set(p), (data) => ({
+      fetchedAt: Date.now(),
+      plugins: parseDirectory(data)?.map((p) => ({ url: p.repository, name: p.name, description: p.description })),
+    })),
+  ]);
+  // Try again next time the page opens.
+  if (results.includes(false)) fetched = false;
 }
