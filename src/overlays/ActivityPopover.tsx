@@ -13,15 +13,17 @@ import { settings } from "../state/settings";
 import { closeOverlay } from "../state/ui";
 import { ACTIVITY_TONE, color, PanelFrame, PanelHeader, PanelSearch, ProgramTile } from "../ui";
 import { age, paneTitle } from "../workspace/titles";
-import { sidebarOpen, sidebarSide, sidebarWidth } from "../workspace/Sidebar";
+import { barHeight, sidebarOpen, sidebarSide, sidebarWidth } from "../workspace/Sidebar";
 import { ownWindowControls } from "../state/ui";
 
 const POPOVER_WIDTH = 301;
 
 function anchor() {
   if (sidebarOpen()) {
-    if (sidebarSide() === "left") return { left: sidebarWidth() - 124, top: 40 };
-    return { right: Math.max(8, sidebarWidth() - 8 - POPOVER_WIDTH), top: 40 + (ownWindowControls ? 32 : 0) };
+    // 4 pt under the button (32 pt, centered in the bar).
+    const top = (barHeight() + 32) / 2 + 4;
+    if (sidebarSide() === "left") return { left: sidebarWidth() - 124, top };
+    return { right: Math.max(8, sidebarWidth() - 8 - POPOVER_WIDTH), top: top + (ownWindowControls ? 32 : 0) };
   }
   if (settings().toolbarLayout === "below") return { right: 70, bottom: 43 };
   return { right: platform.os === "macos" ? 70 : 210, top: 43 };

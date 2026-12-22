@@ -486,6 +486,8 @@ export function SessionSidebar() {
             if (!isDraggedTab(e.value)) return;
             const to = nearestPlace(sessions(), e.value.tab, e.y - tabGrab().y, canMoveToSession());
             if (to) dropTab(e.value.tab, to.place, { x: LIST_PADDING, y: to.landY });
+            // The tab closed as it was let go: a drop is told no leave.
+            else dragTabLeave();
           }}
         >
           <Each of={sessions()} key={(s) => s.id}>

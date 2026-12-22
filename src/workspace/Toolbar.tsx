@@ -1,4 +1,4 @@
-// The toolbar, unified with the title bar (40 pt): the session pill (the
+// The toolbar, unified with the title bar (46 pt): the session pill (the
 // session's name; opens the Session Switcher), the session's tabs as
 // pills, then Show Activity (eye), the Command Palette (⌘) and New Tab
 // (+). The window's own controls stay where the platform puts them
@@ -51,7 +51,7 @@ function SessionPill() {
       onPress={() => overlay.set(open() ? null : { kind: "switcher" })}
     >
       <Icon name="stack" size={16} tone={open() ? "foreground" : "toolbar-icon"} />
-      {named() ? <Text class="line-clamp-1 text-[13px] font-semibold text-foreground" style={{ maxWidth: 160 }}>{currentSession()?.name ?? ""}</Text> : null}
+      {named() ? <Text class={`line-clamp-1 text-[13px] font-semibold ${open() ? "text-foreground" : "text-toolbar-icon"}`} style={{ maxWidth: 160 }}>{currentSession()?.name ?? ""}</Text> : null}
     </View>
   );
 }

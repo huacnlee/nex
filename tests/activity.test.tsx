@@ -34,3 +34,20 @@ test("Activity shows a program's latest brief from a child record", async () => 
   await app.waitFor("text:No programs are working or waiting.", { timeout: 4000 });
   app.dispose();
 }, 60000);
+
+test("Activity opens just under its button in the sidebar", async () => {
+  for (const paneStyle of ["comfortable", "compact"]) {
+    const app = await open("../App.tsx", {
+      width: 1302,
+      height: 760,
+      platform: "macos",
+      storage: { "nex.settings.v1": JSON.stringify({ onboarded: true, revision: 7, toolbarLayout: "left", sidebarVisible: true, paneStyle }) },
+    });
+    await app.waitFor("id:session-sidebar", { timeout: 20000 });
+    await app.press("id:toolbar-activity");
+    await app.waitFor("id:activity-popover", { timeout: 5000 });
+    const eye = app.layout("id:toolbar-activity")!;
+    expect(app.layout("id:activity-popover")!.y - (eye.y + eye.height)).toBe(4);
+    app.dispose();
+  }
+}, 60000);
