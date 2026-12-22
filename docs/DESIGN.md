@@ -117,7 +117,7 @@ Durations come from `motion` and pass through `duration()` (Snappy ×1, Natural 
 | Switch | knob slides | transform transition | spring(700, 38) |
 | Popovers (palette, switcher, activity, notices, dialogs) | appear | opacity + scale transition on mount (`PanelFrame`) | `motion.popover` × animation style |
 | Cursor | blink | 600 ms toggle (stops while typing, off when unfocused) | — |
-| Cursor | glides to its next cell (jumps on another pane, a new font size, after being hidden, under reduced motion) | critically damped `Spring` on an animated translate, focused pane only | `motion.cursor` |
+| Cursor | glides to its next cell (jumps in a new shell, on another pane, a new font size, after being hidden, under reduced motion) | critically damped `Spring` on an animated translate, focused pane only | `motion.cursor` |
 | Panes | split, close, zoom, divider drag | instant re-layout (Rex: terminals never animate) | — |
 
 ## Rules

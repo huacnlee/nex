@@ -197,6 +197,8 @@ struct Client {
 /// after it.
 enum EmuCmd {
     Output(Vec<u8>),
+    /// The program's output ended. Dropping the sender tells who waits.
+    Drained(Sender<()>),
     Attach { client: ClientId, tx: FrameTx },
     Detach { client: ClientId },
     Resize { cols: u16, rows: u16, cell: Option<(u16, u16)> },
@@ -468,6 +470,7 @@ impl State {
 
         let (input_tx, input_rx) = channel::<Vec<u8>>();
         let (emu_tx, emu_rx) = channel::<EmuCmd>();
+        let (drained_tx, drained_rx) = channel::<()>();
         thread::Builder::new()
             .name(format!("pane-{id}-in"))
             .spawn(move || pane_writer(writer, input_rx))
@@ -525,7 +528,7 @@ impl State {
             .map_err(|e| e.to_string())?;
         thread::Builder::new()
             .name(format!("pane-{id}-out"))
-            .spawn(move || pane_reader(reader, emu_tx))
+            .spawn(move || pane_reader(reader, emu_tx, drained_tx))
             .map_err(|e| e.to_string())?;
         let weak = self.weak.clone().expect("state handle");
         let mut child = child;
@@ -534,8 +537,9 @@ impl State {
             .spawn(move || {
                 let code = child.wait().map(|s| s.exit_code() as i32).unwrap_or(-1);
                 if let Some(state) = weak.upgrade() {
-                    // Let the reader drain the last output first.
-                    thread::sleep(Duration::from_millis(60));
+                    // The last output first. Its end may not come: a program
+                    // left in the background can keep the terminal open.
+                    let _ = drained_rx.recv_timeout(Duration::from_millis(60));
                     pane_exited(&state, id, code);
                 }
             })
@@ -1269,7 +1273,7 @@ fn pane_writer(mut writer: Box<dyn Write + Send>, rx: Receiver<Vec<u8>>) {
     }
 }
 
-fn pane_reader(mut reader: Box<dyn Read + Send>, emu: Sender<EmuCmd>) {
+fn pane_reader(mut reader: Box<dyn Read + Send>, emu: Sender<EmuCmd>, drained: Sender<()>) {
     let mut buf = vec![0u8; 64 * 1024];
     loop {
         let n = match reader.read(&mut buf) {
@@ -1280,6 +1284,7 @@ fn pane_reader(mut reader: Box<dyn Read + Send>, emu: Sender<EmuCmd>) {
             break;
         }
     }
+    let _ = emu.send(EmuCmd::Drained(drained));
 }
 
 /// A pane's emulator thread: feeds the program's output to its libghostty
@@ -1329,6 +1334,7 @@ fn pane_emulator(
             EmuCmd::BracketedPaste { reply } => {
                 let _ = reply.send(emu.mode(crate::emu::ghostty_vt::terminal::Mode::BRACKETED_PASTE));
             }
+            EmuCmd::Drained(done) => drop(done),
             EmuCmd::Output(mut chunk) => {
                 // Take whatever else is queued, so a burst is one write.
                 while chunk.len() < 256 * 1024 {
@@ -1380,6 +1386,7 @@ fn handle_other(pane: PaneId, emu: &mut Emulator, subscribers: &mut HashMap<Clie
         EmuCmd::BracketedPaste { reply } => {
             let _ = reply.send(emu.mode(crate::emu::ghostty_vt::terminal::Mode::BRACKETED_PASTE));
         }
+        EmuCmd::Drained(done) => drop(done),
         EmuCmd::Output(_) => {}
     }
 }

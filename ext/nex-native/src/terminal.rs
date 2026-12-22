@@ -1963,20 +1963,21 @@ impl CursorCell {
     }
 
     /// Whether a cursor last seen at `from` and hidden for `hidden` since
-    /// glides here: the program moved it. Another pane's cursor, other
-    /// metrics or one long hidden is simply there.
-    fn glides_from(&self, from: Option<&CursorCell>, hidden: Duration) -> bool {
-        from.is_some_and(|f| f.pane == self.pane && f.grid == self.grid) && hidden <= REDRAW
+    /// glides here: the program moved it. Another pane's cursor, other metrics,
+    /// one long hidden or a new shell's (not `used` yet) is simply there.
+    fn glides_from(&self, from: Option<&CursorCell>, hidden: Duration, used: bool) -> bool {
+        used && from.is_some_and(|f| f.pane == self.pane && f.grid == self.grid) && hidden <= REDRAW
     }
 }
 
 /// Follows the cursor of `term`: springs to each cell it moves to, keeping
 /// its speed when the next move comes before it arrives.
-fn cursor_glide(v: &View_, props: NexTerminalProps, term: impl Fn() -> Rc<PaneTerm> + 'static) -> Glide {
+fn cursor_glide(v: &View_, props: NexTerminalProps, term: impl Fn() -> Rc<PaneTerm> + Clone + 'static) -> Glide {
     let glide = Glide { x: animated_value(0.0), y: animated_value(0.0), to_x: animated_value(0.0), to_y: animated_value(0.0) };
     let (metrics, pad, focused) = (v.metrics, v.pad, v.focused);
+    let shown = term.clone();
     let cell = computed(move || {
-        let t = term();
+        let t = shown();
         t.cursor.with(|c| {
             c.visible.then(|| {
                 let (cell_w, line_h) = metrics.with(|m| (m.cell_w, m.line_h));
@@ -2004,7 +2005,7 @@ fn cursor_glide(v: &View_, props: NexTerminalProps, term: impl Fn() -> Rc<PaneTe
             let moves = focused.get() && props.active.get() && !reduce_motion();
             if moves { props.cursor_glide.get() as f32 } else { 0.0 }
         });
-        if ms > 0.0 && to.glides_from(from.as_ref(), hidden) {
+        if ms > 0.0 && to.glides_from(from.as_ref(), hidden, untracked(|| term().used.get())) {
             let spring = Spring::new(ms);
             glide.x.spring(x, spring);
             glide.y.spring(y, spring);
@@ -2093,14 +2094,16 @@ mod tests {
     fn the_cursor_glides_only_where_the_program_moved_it() {
         let at = CursorCell { pane: 1, col: 3, row: 2, grid: (7.8, 17.0, 10.0, 6.0) };
         let next = CursorCell { col: 4, ..at };
-        assert!(next.glides_from(Some(&at), Duration::ZERO));
+        assert!(next.glides_from(Some(&at), Duration::ZERO, true));
         // Hidden while the program redrew, then shown elsewhere.
-        assert!(next.glides_from(Some(&at), Duration::from_millis(16)));
-        assert!(!next.glides_from(Some(&at), Duration::from_secs(2)));
+        assert!(next.glides_from(Some(&at), Duration::from_millis(16), true));
+        assert!(!next.glides_from(Some(&at), Duration::from_secs(2), true));
         // First seen, another pane's, or another font size.
-        assert!(!next.glides_from(None, Duration::ZERO));
-        assert!(!CursorCell { pane: 2, ..next }.glides_from(Some(&at), Duration::ZERO));
-        assert!(!CursorCell { grid: (9.0, 20.0, 10.0, 6.0), ..next }.glides_from(Some(&at), Duration::ZERO));
+        assert!(!next.glides_from(None, Duration::ZERO, true));
+        assert!(!CursorCell { pane: 2, ..next }.glides_from(Some(&at), Duration::ZERO, true));
+        assert!(!CursorCell { grid: (9.0, 20.0, 10.0, 6.0), ..next }.glides_from(Some(&at), Duration::ZERO, true));
+        // A new shell drew its prompt: nothing was typed yet.
+        assert!(!next.glides_from(Some(&at), Duration::ZERO, false));
     }
 
     #[test]
