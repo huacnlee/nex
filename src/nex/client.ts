@@ -30,6 +30,10 @@ const idleStatus: Status = {
 /** The connection's state. */
 export const status = computed<Status>(() => (statusSource()?.() as Status | null) ?? idleStatus);
 
+/** Whether the server can move a tab to another session (protocol 8): one
+ * started by an older Nex keeps running after an update. */
+export const canMoveToSession = computed(() => (status().server?.protocol ?? 0) >= 8);
+
 /** The session this window shows (client-side: other clients show their own). */
 export const currentSessionId = signal<number | null>(null);
 

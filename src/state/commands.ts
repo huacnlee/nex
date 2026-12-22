@@ -7,7 +7,7 @@ import { computed, platform, untracked } from "nsh";
 import { Clipboard, keymap } from "nsh";
 import { focusedWindow, Window } from "nsh/desktop";
 import * as A from "../nex/actions";
-import { currentSession, currentSessionId, currentTab, focusedPaneId, paneInfo, sessions, tabOfPane } from "../nex/client";
+import { canMoveToSession, currentSession, currentSessionId, currentTab, focusedPaneId, paneInfo, sessions, tabOfPane } from "../nex/client";
 import { layoutPanes } from "../nex/types";
 import { closeOverlay, diagnosticsOpen, find, hoveredPane, mainWindow, openPalette, overlay, settingsOpen, settingsPage, terminalHasKeyboard, terminalRef } from "./ui";
 import { DEFAULT_FONT_SIZE, setSetting, settings, type SuperKey } from "./settings";
@@ -143,9 +143,9 @@ export const commands: Command[] = [
   { id: "tab.previous", title: "Show Previous Tab", group: "Tab", mac: ["cmd+shift+[", "ctrl+shift+tab"], other: ["ctrl+shift+tab", "ctrl+shift+["], palette: true, run: () => A.adjacentTab(-1) },
   { id: "tab.moveBackward", title: "Move Tab Backward", group: "Tab", mac: ["ctrl+shift+pageup"], other: ["ctrl+shift+pageup"], palette: true, run: () => A.moveCurrentTab(-1) },
   { id: "tab.moveForward", title: "Move Tab Forward", group: "Tab", mac: ["ctrl+shift+pagedown"], other: ["ctrl+shift+pagedown"], palette: true, run: () => A.moveCurrentTab(1) },
-  { id: "tab.toSession", title: "Move Tab to Session...", group: "Tab", palette: true, page: true, enabled: () => !!currentTab() && sessions().length > 1, run: () => openPalette({ kind: "moveToSession", tab: currentTab()!.id }) },
-  { id: "tab.toPreviousSession", title: "Move Tab to Previous Session", group: "Tab", palette: true, enabled: () => !!currentTab() && sessions().length > 1, run: () => A.moveCurrentTabToAdjacentSession(-1) },
-  { id: "tab.toNextSession", title: "Move Tab to Next Session", group: "Tab", palette: true, enabled: () => !!currentTab() && sessions().length > 1, run: () => A.moveCurrentTabToAdjacentSession(1) },
+  { id: "tab.toSession", title: "Move Tab to Session...", group: "Tab", palette: true, page: true, enabled: () => !!currentTab() && sessions().length > 1 && canMoveToSession(), run: () => openPalette({ kind: "moveToSession", tab: currentTab()!.id }) },
+  { id: "tab.toPreviousSession", title: "Move Tab to Previous Session", group: "Tab", palette: true, enabled: () => !!currentTab() && sessions().length > 1 && canMoveToSession(), run: () => A.moveCurrentTabToAdjacentSession(-1) },
+  { id: "tab.toNextSession", title: "Move Tab to Next Session", group: "Tab", palette: true, enabled: () => !!currentTab() && sessions().length > 1 && canMoveToSession(), run: () => A.moveCurrentTabToAdjacentSession(1) },
   { id: "tab.mute", title: "Mute Tab", group: "Tab", palette: true, enabled: () => !!currentTab(), run: () => A.muteTab(currentTab()!.id, !currentTab()!.muted) },
   ...Array.from({ length: 9 }, (_, i): Command => ({
     id: `tab.goTo${i + 1}`,

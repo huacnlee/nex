@@ -31,6 +31,9 @@ type Point = { x: number; y: number };
  * drag preview shows only what is right of and below the pointer. */
 export const lifted = signal<{ tab: TabInfo; at: Point; gliding: boolean } | null>(null);
 
+/** Which tab that is: unlike `lifted`, it doesn't change as the pointer moves. */
+export const liftedTab = computed(() => lifted()?.tab.id ?? null);
+
 /** Where in the pressed tab the pointer is, and the tab's size, the space
  * after its icon and its place in the bar. */
 export const tabGrab = signal({ x: 0, y: 0, width: 240, gap: 8, home: { x: 0, y: 0 } });
@@ -114,7 +117,7 @@ function shiftStyle(axis: "X" | "Y", by: number) {
 
 /** A tab's shift, `step` points a place, and unseen while it is off its bar. */
 export function tabShiftStyle(tab: number, axis: "X" | "Y", step: number) {
-  return { ...shiftStyle(axis, (shifts().tabs.get(tab) ?? 0) * step), ...(lifted()?.tab.id === tab ? { opacity: 0 } : {}) };
+  return { ...shiftStyle(axis, (shifts().tabs.get(tab) ?? 0) * step), ...(liftedTab() === tab ? { opacity: 0 } : {}) };
 }
 
 export function sessionShiftStyle(session: number, step: number) {

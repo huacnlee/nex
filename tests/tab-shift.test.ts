@@ -1,9 +1,10 @@
-// How far the tabs and the sessions move over for a dragged tab.
+// Which gap a dragged tab goes to, and how far the others move over for it.
 //
 //   nsh test tests/tab-shift.test.ts
 
 import { expect, test } from "nsh/test";
 import { shiftsFor } from "../src/state/tabDrag";
+import { nearestPlace } from "../src/workspace/Sidebar";
 
 const all = [
   { id: 1, tabs: [{ id: 10 }, { id: 11 }, { id: 12 }] },
@@ -39,4 +40,10 @@ test("off the tabs, or once they are gone, nothing moves", () => {
   expect(shiftsFor(all, 10, null).tabs.size).toBe(0);
   expect(shiftsFor(all, 99, { session: 1, index: 0 }).tabs.size).toBe(0);
   expect(shiftsFor(all, 10, { session: 99, index: 0 }).groups.size).toBe(0);
+});
+
+test("an older server's tabs stay in their session", () => {
+  const over = (across: boolean) => nearestPlace(all, 10, 1000, across)!.place;
+  expect(over(true)).toEqual({ session: 3, index: 1 });
+  expect(over(false)).toEqual({ session: 1, index: 2 });
 });

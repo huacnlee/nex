@@ -16,7 +16,7 @@ import { layoutPanes } from "../nex/types";
 import { bindingsOf, commandsById } from "../state/commands";
 import { requestCloseTab } from "../state/closing";
 import { setSetting, settings } from "../state/settings";
-import { dragTabLeave, dragTabOver, dropTab, grabTab, isDraggedTab, lifted, measureTabsBar, registerTabsBar, tabGrab, tabShiftStyle } from "../state/tabDrag";
+import { dragTabLeave, dragTabOver, dropTab, grabTab, isDraggedTab, liftedTab, measureTabsBar, registerTabsBar, tabGrab, tabShiftStyle } from "../state/tabDrag";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
 import { color, colorTransition, glassOn, selectedGlass, translucent, Icon, IconButton, ProgressBar, shortcutLabel, TabIconStack, WindowControls } from "../ui";
@@ -68,13 +68,13 @@ const PILL_MIN_WIDTH = 44;
 const hoveredTab = signal<number | null>(null);
 
 function TabPill(props: { tab: TabInfo; index: number; step: number }) {
-  const hovered = () => hoveredTab() === props.tab.id && !lifted();
+  const hovered = () => hoveredTab() === props.tab.id && liftedTab() == null;
   cleanup(() => untracked(hoveredTab) === props.tab.id && hoveredTab.set(null));
   // Rex: a hairline between two tabs that are neither selected nor hovered.
   const plain = (id: number) => currentTab()?.id !== id && hoveredTab() !== id;
   const divided = () => {
     const next = currentSession()?.tabs[props.index + 1];
-    return !!next && !lifted() && plain(props.tab.id) && plain(next.id);
+    return !!next && liftedTab() == null && plain(props.tab.id) && plain(next.id);
   };
   // A pane dragged here moves into this tab.
   let el: any;

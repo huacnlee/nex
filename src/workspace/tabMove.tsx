@@ -3,7 +3,7 @@
 
 import { View } from "nsh";
 import * as A from "../nex/actions";
-import { sessions } from "../nex/client";
+import { canMoveToSession, sessions } from "../nex/client";
 import type { TabInfo } from "../nex/types";
 import { appearance } from "../state/appearance";
 import { gapOpen, lifted, tabGrab } from "../state/tabDrag";
@@ -57,7 +57,7 @@ export function moveToSessionItem(tab: number) {
   const others = sessions().filter((s) => !s.tabs.some((t) => t.id === tab));
   return {
     label: "Move to Session",
-    disabled: others.length === 0,
+    disabled: others.length === 0 || !canMoveToSession(),
     submenu: others.map((s) => ({ label: s.name, onSelect: () => void A.moveTabToSession(tab, s.id) })),
   };
 }

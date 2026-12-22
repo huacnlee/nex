@@ -13,11 +13,11 @@ import { registerTabTarget, tabDropKey } from "../state/paneDrag";
 import { TitleBar } from "nsh/base";
 import { Menu, titleBar } from "nsh/desktop";
 import * as A from "../nex/actions";
-import { currentSessionId, currentTab, sessions } from "../nex/client";
+import { canMoveToSession, currentSessionId, currentTab, sessions } from "../nex/client";
 import type { SessionInfo, TabInfo } from "../nex/types";
 import { requestCloseSession, requestCloseTab } from "../state/closing";
 import { bindingsOf, commandsById, openSettings } from "../state/commands";
-import { dragTabLeave, dragTabOver, dropTab, grabTab, isDraggedTab, lifted, measureTabsBar, registerTabsBar, sessionShiftStyle, tabGrab, tabShiftStyle, type TabPlace } from "../state/tabDrag";
+import { dragTabLeave, dragTabOver, dropTab, grabTab, isDraggedTab, lifted, liftedTab, measureTabsBar, registerTabsBar, sessionShiftStyle, tabGrab, tabShiftStyle, type TabPlace } from "../state/tabDrag";
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
@@ -267,8 +267,8 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
       onContextMenu={() => void menu()}
     >
       <TabIconStack tab={props.tab} active={lit()} size={22} />
-      <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "font-medium text-foreground" : hovered() && !lifted() ? "text-foreground" : "text-tab-foreground-inactive"} />
-      {hovered() && !lifted() ? (
+      <TitleLabel class="flex-1" parts={tabTitleParts(props.tab)} mainClass={lit() ? "font-medium text-foreground" : hovered() && liftedTab() == null ? "text-foreground" : "text-tab-foreground-inactive"} />
+      {hovered() && liftedTab() == null ? (
         <IconButton testID={`sidebar-tab-close-${props.index}`} variant="tab" icon="close" label={hint("tab.close", "Close Tab")} onPress={() => requestCloseTab(props.tab.id)} />
       ) : !lit() && settings().activityInTabs && activity() !== "Idle" ? (
         <View testID={`sidebar-tab-activity-${props.index}`} class="w-6 items-center">
@@ -288,15 +288,16 @@ const ROW_STEP = 32;
 const SESSION_GAP = 14;
 
 /** The gap nearest a tab dragged with its top at `y`, and where in the list
- * it is. */
-function nearestPlace(tab: number, y: number): { place: TabPlace; landY: number } | null {
+ * it is. Only in its own session unless `across`. */
+export function nearestPlace(all: Pick<SessionInfo, "id" | "tabs">[], tab: number, y: number, across: boolean): { place: TabPlace; landY: number } | null {
   let best: { place: TabPlace; landY: number } | null = null;
   let distance = Infinity;
   let top = LIST_PADDING;
-  for (const s of sessions()) {
+  for (const s of all) {
     const others = s.tabs.filter((t) => t.id !== tab).length;
+    const open = across || others < s.tabs.length;
     const height = NAME_HEIGHT + others * ROW_STEP + SESSION_GAP;
-    for (let index = 0; index <= others; index++) {
+    for (let index = 0; open && index <= others; index++) {
       const at = top + NAME_HEIGHT + index * ROW_STEP;
       if (Math.abs(at - y) < distance) {
         distance = Math.abs(at - y);
@@ -470,12 +471,12 @@ export function SessionSidebar() {
           // Under the last tab too: there a tab goes to the end.
           style={{ minHeight: listHeight() }}
           canDrop={isDraggedTab}
-          onDragOver={(e) => isDraggedTab(e.value) && dragTabOver(e.value.tab, nearestPlace(e.value.tab, e.y - tabGrab().y)?.place ?? null, e)}
+          onDragOver={(e) => isDraggedTab(e.value) && dragTabOver(e.value.tab, nearestPlace(sessions(), e.value.tab, e.y - tabGrab().y, canMoveToSession())?.place ?? null, e)}
           onDragEnter={measureTabsBar}
           onDragLeave={dragTabLeave}
           onDrop={(e) => {
             if (!isDraggedTab(e.value)) return;
-            const to = nearestPlace(e.value.tab, e.y - tabGrab().y);
+            const to = nearestPlace(sessions(), e.value.tab, e.y - tabGrab().y, canMoveToSession());
             if (to) dropTab(e.value.tab, to.place, { x: LIST_PADDING, y: to.landY });
           }}
         >
