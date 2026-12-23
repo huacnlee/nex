@@ -73,7 +73,7 @@ jobs:
       - id: nsh
         uses: native-shell/setup-nsh@v1
         with:
-          version: "0.10"
+          version: "0.11"
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -185,7 +185,7 @@ jobs:
           merge-multiple: true
       - uses: native-shell/setup-nsh@v1
         with:
-          version: "0.10"
+          version: "0.11"
 
       # The updater's manifest (latest.json), signed with the key whose
       # public half is nsh.json's updater.publicKey: installed apps check it

@@ -8,8 +8,8 @@ description = "Rex NSH's native side: the connection to the Rex server and the t
 [workspace]
 
 [dependencies]
-nsh-core = "0.10.0"
-nsh-base = { version = "0.10.0", default-features = false }
+nsh-core = "0.11.0"
+nsh-base = { version = "0.11.0", default-features = false }
 nex-core = { path = "../../crates/nex-core" }
 futures-channel = "0.3"
 futures-util = "0.3"
