@@ -1822,7 +1822,7 @@ pub fn start(mut config: ServerConfig) -> io::Result<ServerHandle> {
     // A local server always takes Rex clients on a private socket, so
     // `rex` works in its panes with no Rex installed (`NEX_REX_LISTEN=none`
     // turns it off).
-    let mut default_socket = None;
+    let mut default_socket: Option<PathBuf> = None;
     #[cfg(unix)]
     if config.publish_endpoint && config.rex_listen.is_empty() && !rex_listen_off() {
         let path = crate::paths::rex_socket();
