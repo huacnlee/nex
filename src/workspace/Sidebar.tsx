@@ -257,7 +257,7 @@ function TabRow(props: { session: SessionInfo; tab: TabInfo; index: number }) {
         dropLit()
           ? { ...shift(), borderWidth: 1, borderColor: color("ring"), backgroundColor: translucent(color("ring"), 0.18) }
           : lit()
-            ? { ...shift(), ...selectedGlass(), ...(glassOn() ? { backgroundColor: selectedFill(), borderWidth: 1, borderColor: selectedEdge() } : { paddingLeft: 7, paddingRight: 5 }) }
+            ? { ...shift(), ...selectedGlass(), ...(glassOn() ? { backgroundColor: selectedFill(), borderWidth: 1, borderColor: selectedEdge() } : { borderColor: "transparent", paddingLeft: 7, paddingRight: 5 }) }
             : { ...shift(), borderWidth: 1, borderColor: "transparent" }
       }
       onMouseEnter={() => hovered.set(true)}
