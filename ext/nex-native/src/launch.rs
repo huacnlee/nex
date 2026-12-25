@@ -12,7 +12,7 @@
 
 use serde::Serialize;
 
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Launch {
     pub command: Option<Vec<String>>,
     pub cwd: Option<String>,
@@ -23,6 +23,26 @@ impl Launch {
     pub fn is_empty(&self) -> bool {
         self.command.is_none() && self.cwd.is_none() && self.title.is_none()
     }
+}
+
+/// This process's launch. Read once, as the app starts: Nex then leaves the
+/// folder it was started in, which Windows would not delete while it runs.
+pub fn take() -> Launch {
+    static LAUNCH: std::sync::OnceLock<Launch> = std::sync::OnceLock::new();
+    LAUNCH
+        .get_or_init(|| {
+            let mut launch = parse(std::env::args().skip(1));
+            // Relative to the folder Nex was started in, which the server
+            // does not know.
+            if let Some(dir) = &mut launch.cwd
+                && let Ok(full) = std::path::absolute(&*dir)
+            {
+                *dir = full.to_string_lossy().into_owned();
+            }
+            nex_core::paths::leave_start_folder();
+            launch
+        })
+        .clone()
 }
 
 /// Reads the arguments after the program's name.

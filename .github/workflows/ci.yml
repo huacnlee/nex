@@ -103,7 +103,7 @@ jobs:
         run: |
           cargo test --manifest-path crates/nex-core/Cargo.toml
           cargo test --lib --manifest-path ext/nex-native/Cargo.toml
-          cargo check --manifest-path crates/nexd/Cargo.toml
+          cargo test --manifest-path crates/nexd/Cargo.toml
 
       - name: Headless app tests
         if: matrix.platform != 'windows'

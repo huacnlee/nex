@@ -709,3 +709,34 @@ fn launch_name_keeps_a_symlink_name() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(name.as_deref(), Some("claude"));
 }
+
+/// Windows deletes no folder a program works in: closing a pane must end
+/// all of them, not only its shell.
+#[cfg(windows)]
+#[test]
+fn a_closed_pane_leaves_its_folder_free() {
+    let dir = std::env::temp_dir().join(format!("nex-closed-pane-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let h = server();
+    let (a, rx) = connect(&h);
+    let cwd = Some(dir.to_string_lossy().into_owned());
+    // A shell that runs a program, which runs another.
+    let cmd = ["cmd.exe", "/K", "cmd.exe /C ping -n 120 127.0.0.1"].map(str::to_owned).to_vec();
+    let id = a.request(Request::CreateSession { name: None, cwd, command: Some(cmd) });
+    let Reply::Session(_, _, pane) = reply(&rx, id) else { panic!() };
+    a.send(ClientMsg::Attach { pane });
+    wait_for(&rx, "the program's output", |m| match m {
+        ServerMsg::Snapshot { .. } | ServerMsg::Output { .. } => Some(()),
+        _ => None,
+    });
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(std::fs::remove_dir(&dir).is_err(), "nothing ran in the folder");
+    let id = a.request(Request::ClosePane { pane });
+    assert_eq!(reply(&rx, id), Reply::Ok);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while let Err(e) = std::fs::remove_dir(&dir) {
+        assert!(Instant::now() < deadline, "{e}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    h.shutdown();
+}

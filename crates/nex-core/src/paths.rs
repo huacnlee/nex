@@ -1,7 +1,32 @@
 //! Where a server says how to reach it, and where clients keep their files.
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+/// The folder this process was started in, once it left it.
+static START_FOLDER: OnceLock<PathBuf> = OnceLock::new();
+
+/// Moves this process to the user's home folder. Windows deletes no folder
+/// that is some process's working directory, and the server outlives the
+/// window: the folder Nex was started in could not be deleted for as long as
+/// a session ran. The consoles it starts for panes work where it does, too.
+pub fn leave_start_folder() {
+    if let (Ok(start), Some(home)) = (std::env::current_dir(), dirs::home_dir())
+        && std::env::set_current_dir(home).is_ok()
+    {
+        let _ = START_FOLDER.set(start);
+    }
+}
+
+/// `path` as the command line or environment meant it: a relative one is in
+/// the folder this process was started in.
+pub fn from_start_folder(path: impl AsRef<Path>) -> PathBuf {
+    match START_FOLDER.get() {
+        Some(start) => start.join(path),
+        None => path.as_ref().to_path_buf(),
+    }
+}
 
 /// What a running server writes for local clients: the address to connect
 /// to and the token that admits them. Only the user can read the file.
@@ -19,7 +44,7 @@ pub struct Endpoint {
 /// `NEX_HOME`, else the platform's local data directory, `rex-nsh`.
 pub fn home() -> PathBuf {
     if let Some(dir) = std::env::var_os("NEX_HOME") {
-        return PathBuf::from(dir);
+        return from_start_folder(dir);
     }
     dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("nex")
 }

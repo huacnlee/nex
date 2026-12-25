@@ -98,7 +98,7 @@ pub(crate) fn start(
         if let Some(path) = spec.strip_prefix("unix://") {
             #[cfg(unix)]
             {
-                let path = PathBuf::from(path);
+                let path = crate::paths::from_start_folder(path);
                 let listener = bind_unix(&path)?;
                 set_socket_mode(&path, 0o600)?;
                 endpoints.push(format!("unix://{}", path.display()));

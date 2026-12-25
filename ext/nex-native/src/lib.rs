@@ -284,7 +284,7 @@ impl Nex {
     /// What the command line asks this window to open (see `launch`):
     /// `{ command, cwd, title }`, or null for the usual window.
     pub fn launch() -> Option<JsonValue> {
-        let l = launch::parse(std::env::args().skip(1));
+        let l = launch::take();
         if l.is_empty() { None } else { serde_json::to_value(&l).ok() }
     }
 

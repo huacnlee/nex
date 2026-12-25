@@ -27,6 +27,8 @@ fn main() {
     if args.first().is_some_and(|a| a == "rex") {
         rex::main(args[1..].to_vec());
     }
+    // Not for `nexd rex`: it opens panes in the folder it is run in.
+    paths::leave_start_folder();
     let mut config = ServerConfig::default();
     let mut i = 0;
     while i < args.len() {
