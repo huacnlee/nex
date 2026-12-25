@@ -1117,6 +1117,8 @@ mod tests {
         assert_eq!(short("block:00000000-0000-4000-8000-00000000001a"), "26");
     }
 
+    // Windows has no login shell: a command runs as it is.
+    #[cfg(not(windows))]
     #[test]
     fn commands_run_through_the_login_shell() {
         let cmd = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
