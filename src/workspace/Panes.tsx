@@ -16,7 +16,7 @@ import { measureTabTargets, setPaneDragHandlers, tabDropKey, tabTargetAt } from 
 import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
-import { dialogsOpen, find, openPalette, overlay, registerTerminal, selectedPanes, settingsOpen, terminalFocused, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
+import { dialogsOpen, find, openPalette, overlay, panesCovered, registerTerminal, selectedPanes, settingsOpen, terminalFocused, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
 import { color, colorTransition, duration, motion, glassAlpha, glassOn, IconButton, shortcutLabel, terminalFamilies, translucent, WindowControls, AppMark, Button, popTransition, paneGlassEdge, radius, paneGlassOutline, paneGlassGlow, glassGlow, GLOW_DEPTH, ProgramGlyph, shadow } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
@@ -295,7 +295,7 @@ function PaneCard(props: {
           // A pane focused before its terminal was made (a float just
           // opened, a pane just floated): the area's focus effect found no
           // terminal (or the one it left), so take the keyboard now.
-          const free = () => focused() && overlay() == null && find() == null;
+          const free = () => focused() && !panesCovered();
           if (r && untracked(free)) setTimeout(() => untracked(free) && r.focus(), 0);
         }}
         class="flex-1"
@@ -353,7 +353,7 @@ function PaneCard(props: {
             setTimeout(() => {
               const p = focusedPaneId();
               if (p == null || p === props.id || pressedPane === props.id) return;
-              if (overlay() == null && find() == null) terminalRef(p)?.focus();
+              if (!panesCovered()) terminalRef(p)?.focus();
             }, 0);
           }
         }}
@@ -618,16 +618,15 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
   });
 
   // The focused pane's terminal takes the keyboard whenever focus moves
-  // and nothing else (an overlay, Settings) has it.
+  // and nothing over the panes (an overlay, the onboarding) has it.
   effect(() => {
     const p = focusedPaneId();
     // The server has answered (or moved the focus itself): a press waits
     // no longer.
     pressedPane = null;
-    const busy = overlay() != null || find() != null;
-    if (p == null || busy) return;
+    if (p == null || panesCovered()) return;
     untracked(() => {
-      setTimeout(() => terminalRef(p)?.focus(), 0);
+      setTimeout(() => untracked(panesCovered) || terminalRef(p)?.focus(), 0);
       const info = paneInfo(p);
       if (info && (info.bell || info.activity === "Done")) A.markSeen(p);
     });

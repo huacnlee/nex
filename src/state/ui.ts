@@ -5,6 +5,7 @@ import { computed, platform, signal } from "nsh";
 import { focusedWindow, type WindowRef } from "nsh/desktop";
 import type { NexTerminalRef } from "nex-native";
 import { track } from "./analytics";
+import { settings } from "./settings";
 
 export type Overlay =
   | { kind: "palette"; page?: PalettePage }
@@ -46,6 +47,14 @@ export interface FindState {
 }
 
 export const find = signal<FindState | null>(null);
+
+/** The onboarding is fading out: the panes behind it are in use again. */
+export const onboardingLeaving = signal(false);
+
+/** Something over the panes has the keyboard: an overlay, the find bar, or
+ * the onboarding covering them. The focused pane's terminal takes it back
+ * when none has. */
+export const panesCovered = computed(() => overlay() != null || find() != null || (!settings().onboarded && !onboardingLeaving()));
 
 /** The settings window. */
 export const settingsOpen = signal(false);

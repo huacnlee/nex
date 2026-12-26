@@ -12,6 +12,7 @@ import { appearance } from "../state/appearance";
 import { commandsById, KEYMAPS, keysOf, openSettings, SUPER_KEYS } from "../state/commands";
 import { setSetting, settings, type AnimationStyle, type ColorScheme, type PaneStyle } from "../state/settings";
 import { builtInThemes } from "../state/themes";
+import { onboardingLeaving } from "../state/ui";
 import {
   AnimationArt,
   BackButton,
@@ -299,7 +300,6 @@ function OnboardingPage() {
   const step = signal<Step>("welcome");
   // The step's slide: where it is, and whether moving there animates.
   const pose = signal({ opacity: 1, x: 0, animate: true });
-  const leaving = signal(false);
   let target: Step | null = null;
 
   const go = (next: Step) => {
@@ -330,8 +330,12 @@ function OnboardingPage() {
       setSetting("onboarded", true);
       return;
     }
-    leaving.set(true);
-    setTimeout(() => setSetting("onboarded", true), d);
+    // The keyboard goes to the terminal now, not once the fade is over.
+    onboardingLeaving.set(true);
+    setTimeout(() => {
+      setSetting("onboarded", true);
+      onboardingLeaving.set(false);
+    }, d);
   };
 
   const at = (s: Step) => step() === s;
@@ -361,7 +365,9 @@ function OnboardingPage() {
       // Shaped as the panes it covers, so picking a pane style shows at once.
       class={`absolute inset-0 bg-pane overflow-hidden ${settings().paneStyle === "compact" ? "" : "rounded-(--radius-pane) border border-pane-border"}`}
       style={{
-        opacity: leaving() ? 0 : 1,
+        opacity: onboardingLeaving() ? 0 : 1,
+        // A second press while it fades would take the keyboard back.
+        pointerEvents: onboardingLeaving() ? "none" : "auto",
         transitionProperty: "opacity",
         transitionDuration: duration(motion.sheet),
         transitionTimingFunction: motion.easeInOut,
