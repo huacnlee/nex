@@ -41,9 +41,9 @@ jobs:
   check:
     name: ${{ matrix.platform }}
     # Without a cache, Linux builds libghostty-vt with Zig and the GTK/WebKit stack, and
-    # macOS builds NSH for the headless tests; 25 minutes cut such runs short, so
-    # their cache was never saved.
-    timeout-minutes: ${{ matrix.platform == 'windows' && 25 || 50 }}
+    # macOS builds NSH for the headless tests. A new NSH or Rust release empties the
+    # cache, and Linux then takes about 50 minutes. A run cut short saves no cache.
+    timeout-minutes: ${{ matrix.platform == 'windows' && 25 || matrix.platform == 'linux' && 75 || 50 }}
     strategy:
       fail-fast: false
       matrix:
