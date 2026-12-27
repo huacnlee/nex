@@ -11,12 +11,12 @@ import { currentSession, currentTab, focusedPaneId, paneInfo } from "../nex/clie
 import { layoutPanes, type TabInfo } from "../nex/types";
 import { terminalTheme, appearance } from "../state/appearance";
 import { mix, shaded } from "../state/themes";
-import { bindingsOf, commandsById, openFind } from "../state/commands";
+import { bindingsOf, commandsById, openFind, pasteClipboard } from "../state/commands";
 import { measureTabTargets, setPaneDragHandlers, tabDropKey, tabTargetAt } from "../state/paneDrag";
 import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
-import { dialogsOpen, find, openPalette, overlay, panesCovered, registerTerminal, selectedPanes, settingsOpen, terminalFocused, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
+import { dialogsOpen, find, openPalette, overlay, panesCovered, pressed, registerTerminal, selectedPanes, settingsOpen, terminalFocused, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
 import { color, colorTransition, duration, motion, glassAlpha, glassOn, IconButton, shortcutLabel, terminalFamilies, translucent, WindowControls, AppMark, Button, popTransition, paneGlassEdge, radius, paneGlassOutline, paneGlassGlow, glassGlow, GLOW_DEPTH, ProgramGlyph, shadow } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
@@ -59,7 +59,7 @@ function terminalMenu(pane: number, hasSelection: boolean, programSelects: boole
         disabled: !hasSelection && !programSelects,
         onSelect: () => (hasSelection ? commandsById.get("pane.copy")!.run() : terminalRef(pane)?.sendText("\x03")),
       },
-      { label: "Paste", shortcut: shortcutOf("pane.paste"), onSelect: () => commandsById.get("pane.paste")!.run() },
+      { label: "Paste", shortcut: shortcutOf("pane.paste"), onSelect: () => void pasteClipboard(pane) },
       { label: "Select All", onSelect: () => terminalRef(pane)?.selectAll() },
       { type: "separator" },
       { label: "Split Right", shortcut: shortcutOf("pane.splitRight"), onSelect: () => A.split(pane, "Right") },
@@ -80,10 +80,6 @@ function terminalMenu(pane: number, hasSelection: boolean, programSelects: boole
     at,
   );
 }
-
-/** The pane a press (or a file drop) just went to: its terminal took the
- * keyboard before the server moved the focus there, so it keeps it. */
-let pressedPane: number | null = null;
 
 function PaneCard(props: {
   id: number;
@@ -335,7 +331,7 @@ function PaneCard(props: {
         onHover={(e: { hovered: boolean }) => overTerminal.set(e.hovered)}
         accessibilityLabel={`Terminal: ${paneTitle(info())}`}
         onPress={() => {
-          pressedPane = props.id;
+          pressed.pane = props.id;
           if (!focused()) A.focusPane(props.id);
           if (overlay()) overlay.set(null);
         }}
@@ -352,7 +348,7 @@ function PaneCard(props: {
           if (e.focused && !focused()) {
             setTimeout(() => {
               const p = focusedPaneId();
-              if (p == null || p === props.id || pressedPane === props.id) return;
+              if (p == null || p === props.id || pressed.pane === props.id) return;
               if (!panesCovered()) terminalRef(p)?.focus();
             }, 0);
           }
@@ -370,7 +366,7 @@ function PaneCard(props: {
         onFileDrag={(e: { over: boolean }) => {
           filesOver.set(e.over);
           if (e.over) {
-            pressedPane = props.id;
+            pressed.pane = props.id;
             if (!focused()) A.focusPane(props.id);
           }
         }}
@@ -623,7 +619,7 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
     const p = focusedPaneId();
     // The server has answered (or moved the focus itself): a press waits
     // no longer.
-    pressedPane = null;
+    pressed.pane = null;
     if (p == null || panesCovered()) return;
     untracked(() => {
       setTimeout(() => untracked(panesCovered) || terminalRef(p)?.focus(), 0);
