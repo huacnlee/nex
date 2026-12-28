@@ -1924,13 +1924,6 @@ pub fn start(mut config: ServerConfig) -> io::Result<ServerHandle> {
         Some(path) => crate::paths::unix_endpoint(Path::new(path)),
         None => e.clone(),
     });
-    // After the Rex listener, so the first panes get `REX_SERVER` too.
-    if initial {
-        let mut st = state.lock();
-        if let Err(e) = st.create_session(None, None, None) {
-            log::warn!("first session: {e}");
-        }
-    }
     let rex_endpoints = rex_started.endpoints.clone();
     let endpoint = Endpoint {
         address: address.clone(),
@@ -1939,8 +1932,21 @@ pub fn start(mut config: ServerConfig) -> io::Result<ServerHandle> {
         version: VERSION.into(),
         rex_listeners: rex_endpoints.clone(),
     };
-    if publish {
-        paths::write_endpoint(&endpoint)?;
+    if publish && let Err(err) = paths::write_endpoint(&endpoint) {
+        stop.store(true, Ordering::SeqCst);
+        for path in &rex_started.socket_paths {
+            let _ = std::fs::remove_file(path);
+        }
+        return Err(err);
+    }
+
+    // Wait for REX_SERVER and a successful publish. Otherwise each client
+    // retry can leave a shell behind when the endpoint cannot be written.
+    if initial {
+        let mut st = state.lock();
+        if let Err(e) = st.create_session(None, None, None) {
+            log::warn!("first session: {e}");
+        }
     }
 
     // Model flusher: coalesces changes into one broadcast per tick.

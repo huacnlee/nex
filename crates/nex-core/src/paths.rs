@@ -59,15 +59,57 @@ pub fn read_endpoint() -> Option<Endpoint> {
 }
 
 pub fn write_endpoint(ep: &Endpoint) -> std::io::Result<()> {
-    std::fs::create_dir_all(home())?;
-    let tmp = home().join("server.json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(ep).map_err(std::io::Error::other)?)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+    let bytes = serde_json::to_vec_pretty(ep).map_err(std::io::Error::other)?;
+    write_private_endpoint(&endpoint_file(), &bytes)
+}
+
+/// Server and plugin endpoints contain tokens. Keep the temporary file
+/// private and give concurrent publishers separate files.
+pub fn write_private_endpoint(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
     }
-    std::fs::rename(tmp, endpoint_file())
+    let tmp = path.with_extension(format!("tmp{:016x}", rand::random::<u64>()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&tmp)?;
+    let written = file.write_all(bytes);
+    drop(file);
+    let result = written.and_then(|()| {
+        let result = std::fs::rename(&tmp, path);
+        #[cfg(windows)]
+        let result = result.or_else(|err| retry_endpoint_move(&tmp, path, err));
+        result
+    });
+    if result.is_err() {
+        let _ = std::fs::remove_file(tmp);
+    }
+    result
+}
+
+#[cfg(windows)]
+fn retry_endpoint_move(tmp: &Path, path: &Path, err: std::io::Error) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::ERROR_NOT_SAME_DEVICE;
+    use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_COPY_ALLOWED, MOVEFILE_REPLACE_EXISTING, MoveFileExW};
+
+    // Some Windows folders report a cross-volume move even for siblings.
+    // Only then allow a non-atomic copy; never work around access errors.
+    if err.raw_os_error() != Some(ERROR_NOT_SAME_DEVICE as i32) {
+        return Err(err);
+    }
+    let wide = |p: &Path| p.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<_>>();
+    let (from, to) = (wide(tmp), wide(path));
+    let flags = MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED;
+    // SAFETY: both NUL-terminated buffers live through the synchronous call.
+    if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), flags) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 pub fn remove_endpoint_if(pid: u32) {
@@ -221,6 +263,49 @@ pub fn path_with_first(dir: &std::path::Path) -> std::ffi::OsString {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn endpoint_replacement_cleans_up_after_success_and_failure() {
+        let dir = std::env::temp_dir().join(format!("nex-endpoint-{}", rand::random::<u64>()));
+        let path = dir.join("server.json");
+        write_private_endpoint(&path, b"original").unwrap();
+        write_private_endpoint(&path, b"new").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o077, 0);
+        }
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(write_private_endpoint(&path, b"blocked").is_err());
+        std::fs::remove_dir(&path).unwrap();
+        std::fs::remove_dir(dir).unwrap(); // No temporary files left.
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_cross_device_errors_allow_copying_an_endpoint() {
+        use std::io::Error;
+        use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_NOT_SAME_DEVICE};
+
+        let dir = std::env::temp_dir().join(format!("nex-move-{}", rand::random::<u64>()));
+        std::fs::create_dir(&dir).unwrap();
+        let tmp = dir.join("plugins.tmp");
+        let path = dir.join("plugins.json");
+        std::fs::write(&tmp, b"new").unwrap();
+        std::fs::write(&path, b"old").unwrap();
+        let denied = Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32);
+        let err = retry_endpoint_move(&tmp, &path, denied).unwrap_err();
+        assert_eq!(err.raw_os_error(), Some(ERROR_ACCESS_DENIED as i32));
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+
+        let cross_device = Error::from_raw_os_error(ERROR_NOT_SAME_DEVICE as i32);
+        retry_endpoint_move(&tmp, &path, cross_device).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
 
     #[cfg(unix)]
     #[test]

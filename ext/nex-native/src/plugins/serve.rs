@@ -56,7 +56,7 @@ pub fn start() {
             "token": token,
             "pid": std::process::id(),
         });
-        if let Err(e) = write_private(&nex_core::paths::plugins_file(), &info.to_string()) {
+        if let Err(e) = nex_core::paths::write_private_endpoint(&nex_core::paths::plugins_file(), info.to_string().as_bytes()) {
             return log::warn!("plugins: could not write plugins.json: {e}");
         }
         let _ = std::thread::Builder::new()
@@ -70,21 +70,6 @@ pub fn start() {
                 }
             });
     });
-}
-
-fn write_private(path: &std::path::Path, text: &str) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
-    {
-        let mut o = std::fs::OpenOptions::new();
-        o.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-        o.open(&tmp)?.write_all(text.as_bytes())?;
-    }
-    std::fs::rename(tmp, path)
 }
 
 fn serve(stream: TcpStream, token: &str) {
