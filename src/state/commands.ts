@@ -9,7 +9,7 @@ import { focusedWindow, Window } from "nsh/desktop";
 import * as A from "../nex/actions";
 import { canMoveToSession, currentSession, currentSessionId, currentTab, focusedPaneId, paneInfo, sessions, tabOfPane } from "../nex/client";
 import { layoutPanes } from "../nex/types";
-import { closeOverlay, diagnosticsOpen, find, hoveredPane, mainWindow, openPalette, overlay, pressed, settingsOpen, settingsPage, terminalHasKeyboard, terminalRef } from "./ui";
+import { closeOverlay, diagnosticsOpen, find, hoveredPane, mainWindow, openPalette, overlay, pointed, pressed, settingsOpen, settingsPage, terminalHasKeyboard, terminalRef } from "./ui";
 import { DEFAULT_FONT_SIZE, setSetting, settings, type SuperKey } from "./settings";
 import { showToast } from "./toasts";
 import { appVersion, canInstallUpdate, checkForUpdates, installUpdate } from "./updates";
@@ -91,10 +91,11 @@ async function copySelection() {
  * Explorer, else the clipboard's text; with neither (an image), the key a
  * program reads the clipboard itself on: that is how Claude Code and the
  * like paste images. Ctrl+V, but Alt+V on Windows, where Ctrl+V is the
- * terminal's paste and those programs take Alt+V instead. Into the
- * focused pane, where typing goes (Rex), or the one just pressed while the
- * server has yet to focus it, unless given another. */
-export async function pasteClipboard(into = pressed.pane ?? pane()) {
+ * terminal's paste and those programs take Alt+V instead. Into the pane
+ * just pressed while the server has yet to focus it, else the one the
+ * pointer moved onto since the focus last moved, else the focused one,
+ * where typing goes; unless given another. */
+export async function pasteClipboard(into = pressed.pane ?? pointed.pane ?? pane()) {
   const t = terminalRef(into);
   if (!t) return;
   const files = await Clipboard.readFiles();

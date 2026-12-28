@@ -16,7 +16,7 @@ import { measureTabTargets, setPaneDragHandlers, tabDropKey, tabTargetAt } from 
 import { requestClosePane } from "../state/closing";
 import { BASE_LINE, blinkPeriod, settings } from "../state/settings";
 import { showToast } from "../state/toasts";
-import { dialogsOpen, find, openPalette, overlay, panesCovered, pressed, registerTerminal, selectedPanes, settingsOpen, terminalFocused, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
+import { dialogsOpen, find, openPalette, overlay, panesCovered, pointed, pointerLeft, pointerOver, pressed, registerTerminal, selectedPanes, settingsOpen, terminalFocused, terminalRef, unregisterTerminal, windowFocused, windowMaximized, hoveredPane } from "../state/ui";
 import { color, colorTransition, duration, motion, glassAlpha, glassOn, IconButton, shortcutLabel, terminalFamilies, translucent, WindowControls, AppMark, Button, popTransition, paneGlassEdge, radius, paneGlassOutline, paneGlassGlow, glassGlow, GLOW_DEPTH, ProgramGlyph, shadow } from "../ui";
 import { FindBar } from "../overlays/FindBar";
 import { computeRects, dragShares, withShares, type DividerRect } from "./layout";
@@ -129,6 +129,7 @@ function PaneCard(props: {
   });
   cleanup(() => {
     if (hoveredPane() === props.id) hoveredPane.set(null);
+    pointerLeft(props.id);
     if (terminalFocused() === props.id) terminalFocused.set(null);
   });
   const headerShown = () => {
@@ -210,15 +211,20 @@ function PaneCard(props: {
             : undefined,
         backgroundImage: glassOn() && !compact() && !lit() && !props.floating && !panesSliding() ? paneGlassGlow(props.h) : undefined,
       }}
-      onMouseEnter={() => {
+      onMouseEnter={(e: any) => {
         overPane.set(true);
+        pointerOver(props.id, e.pagePosition);
         if (settings().focusFollowsMouse && !focused() && !dividing()) A.focusPane(props.id);
       }}
       // Back from the terminal onto the header: no new enter, but moves.
-      onMouseMove={() => {
+      onMouseMove={(e: any) => {
         if (!overPane()) overPane.set(true);
+        pointerOver(props.id, e.pagePosition);
       }}
-      onMouseLeave={() => overPane.set(false)}
+      onMouseLeave={() => {
+        overPane.set(false);
+        pointerLeft(props.id);
+      }}
     >
       {headerShown() ? (
         <View
@@ -620,6 +626,7 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
     // The server has answered (or moved the focus itself): a press waits
     // no longer.
     pressed.pane = null;
+    pointed.pane = null;
     if (p == null || panesCovered()) return;
     untracked(() => {
       setTimeout(() => untracked(panesCovered) || terminalRef(p)?.focus(), 0);

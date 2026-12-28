@@ -111,6 +111,27 @@ export const terminalFocused = signal<number | null>(null);
  * keyboard before the server moved the focus there, so it keeps it. */
 export const pressed: { pane: number | null } = { pane: null };
 
+/** The pane the pointer moved onto since the focus last moved, while it is
+ * still there: Paste goes into it. */
+export const pointed: { pane: number | null } = { pane: null };
+
+/** Where the pointer was last (page points), and the pane it was over. */
+const pointer: { pane: number | null; x?: number; y?: number } = { pane: null };
+
+/** The pointer is over `pane`. One that came under a pointer standing still
+ * (its tab was switched to, its neighbour closed) is not pointed at. */
+export function pointerOver(pane: number, at: { x: number; y: number }) {
+  const moved = at.x !== pointer.x || at.y !== pointer.y;
+  if (moved && pointer.pane !== pane) pointed.pane = pane;
+  Object.assign(pointer, { pane, x: at.x, y: at.y });
+}
+
+/** The pointer is no longer over `pane`. */
+export function pointerLeft(pane: number) {
+  if (pointed.pane === pane) pointed.pane = null;
+  if (pointer.pane === pane) pointer.pane = null;
+}
+
 /** Whether keys typed now reach a terminal: the main window is in front and
  * one of its terminals has the focus. Otherwise the edit keys (copy, paste,
  * select all) belong to the focused text field, in Settings or the palette. */
