@@ -111,24 +111,29 @@ export const terminalFocused = signal<number | null>(null);
  * keyboard before the server moved the focus there, so it keeps it. */
 export const pressed: { pane: number | null } = { pane: null };
 
-/** The pane the pointer moved onto since the focus last moved, while it is
- * still there: Paste goes into it. */
+/** The pane the pointer moved onto since the focus last moved: Paste goes
+ * into it while the pointer is over it. */
 export const pointed: { pane: number | null } = { pane: null };
 
-/** Where the pointer was last (page points), and the pane it was over. */
+/** The pane the pointer is over, and where the pointer last was in the
+ * window (page points). */
 const pointer: { pane: number | null; x?: number; y?: number } = { pane: null };
+
+/** The window's mouse moved, over a pane or not. */
+export function pointerMoved(at: { x: number; y: number }) {
+  pointer.x = at.x;
+  pointer.y = at.y;
+}
 
 /** The pointer is over `pane`. One that came under a pointer standing still
  * (its tab was switched to, its neighbour closed) is not pointed at. */
 export function pointerOver(pane: number, at: { x: number; y: number }) {
-  const moved = at.x !== pointer.x || at.y !== pointer.y;
-  if (moved && pointer.pane !== pane) pointed.pane = pane;
-  Object.assign(pointer, { pane, x: at.x, y: at.y });
+  if (pointer.pane !== pane && (at.x !== pointer.x || at.y !== pointer.y)) pointed.pane = pane;
+  pointer.pane = pane;
 }
 
 /** The pointer is no longer over `pane`. */
 export function pointerLeft(pane: number) {
-  if (pointed.pane === pane) pointed.pane = null;
   if (pointer.pane === pane) pointer.pane = null;
 }
 

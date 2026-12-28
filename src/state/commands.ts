@@ -50,6 +50,13 @@ const pointedPane = () => {
   const h = hoveredPane();
   return h != null && tabOfPane(h)?.tab.id === currentTab()?.id ? h : pane();
 };
+/** The pane Paste pastes into: the one the pointer moved onto since the focus
+ * last moved, else the focused one, where typing goes (or the one just
+ * pressed, while the server has yet to focus it). */
+const pastePane = () => {
+  const h = hoveredPane();
+  return h != null && h === pointed.pane ? h : (pressed.pane ?? pane());
+};
 const hasPane = () => pane() != null;
 /** The app's other window in front (Settings, Diagnostics), if one is:
  * Close and Close Pane close it, as Cmd+W closes the key window, rather
@@ -91,11 +98,9 @@ async function copySelection() {
  * Explorer, else the clipboard's text; with neither (an image), the key a
  * program reads the clipboard itself on: that is how Claude Code and the
  * like paste images. Ctrl+V, but Alt+V on Windows, where Ctrl+V is the
- * terminal's paste and those programs take Alt+V instead. Into the pane
- * just pressed while the server has yet to focus it, else the one the
- * pointer moved onto since the focus last moved, else the focused one,
- * where typing goes; unless given another. */
-export async function pasteClipboard(into = pressed.pane ?? pointed.pane ?? pane()) {
+ * terminal's paste and those programs take Alt+V instead. Into `into`, else
+ * the pane `pastePane` says. */
+export async function pasteClipboard(into = pastePane()) {
   const t = terminalRef(into);
   if (!t) return;
   const files = await Clipboard.readFiles();

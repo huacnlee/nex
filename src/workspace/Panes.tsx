@@ -619,6 +619,12 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
     return t ? layoutPanes(t.layout) : [];
   });
 
+  // The focus moved: Paste goes there until the pointer moves onto a pane.
+  effect(() => {
+    focusedPaneId();
+    pointed.pane = null;
+  });
+
   // The focused pane's terminal takes the keyboard whenever focus moves
   // and nothing over the panes (an overlay, the onboarding) has it.
   effect(() => {
@@ -626,7 +632,6 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
     // The server has answered (or moved the focus itself): a press waits
     // no longer.
     pressed.pane = null;
-    pointed.pane = null;
     if (p == null || panesCovered()) return;
     untracked(() => {
       setTimeout(() => untracked(panesCovered) || terminalRef(p)?.focus(), 0);

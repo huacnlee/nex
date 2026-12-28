@@ -6,7 +6,7 @@
 //   NEX_HOME=<temp dir> NEX_NO_DAEMON=1 nsh test tests/paste-focused.test.tsx
 
 import { expect, open, test } from "nsh/test";
-import { pointed, pointerLeft, pointerOver } from "../src/state/ui";
+import { pointed, pointerLeft, pointerMoved, pointerOver } from "../src/state/ui";
 
 type App = Awaited<ReturnType<typeof open>>;
 
@@ -61,21 +61,44 @@ test("Cmd+V pastes into the pane the pointer moved onto since", async () => {
   expect(titled(app, "got-point")!.x < 600).toBe(true);
 }, 60000);
 
+test("Cmd+V pastes into the pane the pointer moved onto after a press in the focused one", async () => {
+  const app = await start("printf '\\033]2;got-after\\a'; sleep 20");
+  await app.hover(RIGHT);
+  await app.drag(RIGHT, { x: 0, y: 0 });
+  await app.hover(LEFT);
+  await app.keyboard.press("cmd+v");
+  await app.wait(500);
+  await app.type(LEFT, "\r");
+  await app.type(RIGHT, "\r");
+  await app.waitFor("id:pane-header >> text:got-after", { timeout: 8000 });
+  expect(titled(app, "got-after")!.x < 600).toBe(true);
+}, 60000);
+
 test("a pane that comes under a pointer standing still is not pointed at", () => {
-  const at = { x: 100, y: 100 };
-  pointerOver(1, at);
+  // The panes hear the pointer first, then the window.
+  const move = (x: number, pane?: number) => {
+    if (pane != null) pointerOver(pane, { x, y: 100 });
+    pointerMoved({ x, y: 100 });
+  };
+  move(100, 1);
   expect(pointed.pane).toBe(1);
   // Another tab is switched to: its pane is there, the pointer has not moved.
+  pointed.pane = null;
   pointerLeft(1);
-  pointerOver(2, at);
+  move(100, 2);
   expect(pointed.pane).toBe(null);
-  // Nor by a move inside it, only by one onto another pane.
-  pointerOver(2, { x: 101, y: 100 });
+  // Nor by a move inside it.
+  move(101, 2);
   expect(pointed.pane).toBe(null);
-  pointerOver(3, { x: 300, y: 100 });
-  expect(pointed.pane).toBe(3);
+  // Over the sidebar, which hides: a pane is there now.
+  pointerLeft(2);
+  move(10);
+  move(10, 3);
+  expect(pointed.pane).toBe(null);
+  // Moved onto another pane.
   pointerLeft(3);
-  expect(pointed.pane).toBe(null);
+  move(300, 4);
+  expect(pointed.pane).toBe(4);
 });
 
 test("the pane menu's Paste goes into the pane it was opened on", async () => {

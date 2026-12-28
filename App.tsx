@@ -23,7 +23,7 @@ import { startAppIcon } from "./src/state/appIcon";
 import { startAppMenu } from "./src/state/appMenu";
 import { demoMode, startDemo } from "./src/state/demo";
 import { toasts } from "./src/state/toasts";
-import { mainWindow, overlay, ownWindowControls, windowFocused } from "./src/state/ui";
+import { mainWindow, overlay, ownWindowControls, pointerMoved, windowFocused } from "./src/state/ui";
 import { color, duration, glassBackdrop, glassGround, glassOn, motion, size, windowMaterial } from "./src/ui";
 import { Toolbar } from "./src/workspace/Toolbar";
 import { EmptyState, PaneArea } from "./src/workspace/Panes";
@@ -226,7 +226,10 @@ function Workspace() {
       macos={{ backdrop: glassOn() ? glassBackdrop() : undefined }}
       testID="workspace"
       // A pane dragged past the pane area: its moves and release.
-      onMouseMove={paneDragMove}
+      onMouseMove={(e) => {
+        pointerMoved(e.pagePosition);
+        paneDragMove(e);
+      }}
       onMouseUp={paneDragEnd}
       // A tab dragged off the tabs: it follows the pointer, and goes back.
       canDrop={isDraggedTab}
