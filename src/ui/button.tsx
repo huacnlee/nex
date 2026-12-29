@@ -67,6 +67,8 @@ export function Button(props: {
   disabled?: boolean;
   testID?: string;
   tooltip?: string;
+  /** Shares its row equally with the others that grow, but never gets
+   * narrower than its label. */
   grow?: boolean;
   /** After the label: a key hint (a dialog's Esc). */
   trailing?: JSX.Element;
@@ -82,7 +84,7 @@ export function Button(props: {
       tooltip={props.tooltip}
       class={`flex-row items-center justify-center gap-1.5 ${s().shape} ${s().h} ${props.variant === "link" ? "" : s().px} ${v().box} ${
         props.disabled ? "opacity-45" : ""
-      } ${props.grow ? "flex-1" : ""} focus-visible:outline-2 focus-visible:outline-ring`}
+      } ${props.grow ? "flex-1 min-w-auto whitespace-nowrap" : ""} focus-visible:outline-2 focus-visible:outline-ring`}
       style={colorTransition()}
     >
       {props.icon ? <Icon name={props.icon} size={13} tone={v().icon} /> : null}

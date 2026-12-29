@@ -7,12 +7,12 @@ import { expect, open, test } from "nsh/test";
 
 // `probe` stands in for TCC's folder, which the server lists to tell whether
 // it has the access: "/" can be listed, a missing folder can't.
-async function start(opts: { platform: "macos" | "windows"; granted: boolean | null; probe?: string; ask?: boolean }) {
+async function start(opts: { platform: "macos" | "windows"; granted: boolean | null; probe?: string; ask?: boolean; style?: "classic" | "glass" }) {
   const app = await open("../App.tsx", {
     platform: opts.platform,
     width: 1200,
     height: 720,
-    storage: { "nex.settings.v1": JSON.stringify({ onboarded: true, revision: 7, askFullDiskAccess: opts.ask ?? true }) },
+    storage: { "nex.settings.v1": JSON.stringify({ onboarded: true, revision: 7, askFullDiskAccess: opts.ask ?? true, ...(opts.style ? { interfaceStyle: opts.style } : {}) }) },
     modules: {
       "nex-native": { "Nex.fullDiskAccess": opts.granted, "Nex.fullDiskAccessProbe": opts.probe ?? "/" },
       // An installed Nex: only that asks.
@@ -25,6 +25,19 @@ async function start(opts: { platform: "macos" | "windows"; granted: boolean | n
 
 const asks = (app: Awaited<ReturnType<typeof start>>) => app.shows("id:disk-access");
 const saved = (app: Awaited<ReturnType<typeof start>>) => JSON.parse(app.storage()["nex.settings.v1"] ?? "{}");
+
+type LayoutNodes = ReturnType<Awaited<ReturnType<typeof start>>["layoutTree"]>;
+
+/** Where the text in the view with `testID` was laid out. */
+function labelFrame(nodes: LayoutNodes, testID: string, inside = false): LayoutNodes[number]["frame"] | null {
+  for (const node of nodes) {
+    const within = inside || node.testID === testID;
+    if (within && node.type === "text") return node.frame;
+    const frame = labelFrame(node.children, testID, within);
+    if (frame) return frame;
+  }
+  return null;
+}
 
 test("without the access, launch asks for it and opens its System Settings page", async () => {
   const app = await start({ platform: "macos", granted: false });
@@ -59,5 +72,26 @@ test("it does not ask when told not to, when given, or off macOS", async () => {
     const app = await start(opts);
     await app.wait(500);
     expect(asks(app)).toBe(false);
+  }
+});
+
+test("every button of the question holds its label, inside the dialog", async () => {
+  for (const style of ["classic", "glass"] as const) {
+    for (const [granted, probe, action] of [
+      [false, "/", "disk-access-open"],
+      [true, "/no/such/folder", "disk-access-restart"],
+    ] as const) {
+      const app = await start({ platform: "macos", granted, probe, style });
+      await app.waitFor(`id:${action}`, { timeout: 10000 });
+      const dialog = app.layout("id:disk-access")!;
+      for (const id of ["disk-access-never", action, "disk-access-later"]) {
+        const button = app.layout(`id:${id}`)!;
+        const label = labelFrame(app.layoutTree(), id)!;
+        expect(label.x).toBeGreaterThanOrEqual(button.x);
+        expect(label.x + label.width).toBeLessThanOrEqual(button.x + button.width);
+        expect(button.x).toBeGreaterThanOrEqual(dialog.x);
+        expect(button.x + button.width).toBeLessThanOrEqual(dialog.x + dialog.width);
+      }
+    }
   }
 });

@@ -131,7 +131,7 @@ export function DiskAccessRequest() {
               "If Nex is already on, a Nex update changed its signature: remove it with − and add it again."
             }
             icon="warning"
-            width={420}
+            width={460}
             cancel={{ label: "Not Now", testID: "disk-access-later", run: () => dismissDiskAccess(false) }}
             actions={[
               { label: "Don't Ask Again", variant: "secondary", testID: "disk-access-never", run: () => dismissDiskAccess(true) },
