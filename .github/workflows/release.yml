@@ -2,6 +2,8 @@
 # running it by hand, only builds them (workflow artifacts): a tag can read no branch's cache but main's, so the build on
 # main is what makes a release's fast.
 #
+# Until nshs is released, packages are built with NSH's latest nightly and run on nshs (`--nshs`), not QuickJS.
+#
 # The archives carry no version, so `releases/latest/download/<archive>` always resolves:
 #
 # - `nex-windows-x86_64.zip`
@@ -73,7 +75,7 @@ jobs:
       - id: nsh
         uses: native-shell/setup-nsh@v1
         with:
-          version: "0.12.0"
+          version: nightly
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -122,7 +124,7 @@ jobs:
           cargo build --release --manifest-path crates/nexd/Cargo.toml
           case "${{ matrix.platform }}" in
             windows)
-              nsh package --target windows -o "$out" "${args[@]}"
+              nsh package --nshs --target windows -o "$out" "${args[@]}"
               cp crates/nexd/target/release/nexd.exe "$out/Nex/"
               # The current ConPTY beside Nex.exe and nexd.exe (see the script).
               scripts/fetch-conpty.sh "$out/Nex" "${{ matrix.conpty }}"
@@ -131,7 +133,7 @@ jobs:
               cp "dist/$ASSET" "dist/Nex-$version-windows-${{ matrix.arch }}.zip"
               ;;
             macos)
-              nsh package --target macos --arch aarch64 --sign - -o "$out" "${args[@]}"
+              nsh package --nshs --target macos --arch aarch64 --sign - -o "$out" "${args[@]}"
               cp crates/nexd/target/release/nexd "$out/Nex.app/Contents/MacOS/"
               # Sign again with nexd in it: the updater refuses an app whose signature is broken.
               codesign --force --sign - --timestamp=none "$out/Nex.app/Contents/MacOS/nexd"
@@ -141,7 +143,7 @@ jobs:
               cp "dist/$ASSET" "dist/Nex-$version-macos-aarch64.tar.gz"
               ;;
             linux)
-              nsh package --target linux -o "$out" "${args[@]}"
+              nsh package --nshs --target linux -o "$out" "${args[@]}"
               cp crates/nexd/target/release/nexd "$out/Nex/"
               tar -czf "dist/$ASSET" -C "$out" Nex
               cp "dist/$ASSET" "dist/Nex-$version-linux-x86_64.tar.gz"
@@ -185,7 +187,7 @@ jobs:
           merge-multiple: true
       - uses: native-shell/setup-nsh@v1
         with:
-          version: "0.12.0"
+          version: nightly
 
       # The updater's manifest (latest.json), signed with the key whose
       # public half is nsh.json's updater.publicKey: installed apps check it

@@ -63,7 +63,8 @@ jobs:
       - id: nsh
         uses: native-shell/setup-nsh@v1
         with:
-          version: "0.12.0"
+          # What release.yml packages with.
+          version: nightly
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -121,12 +122,12 @@ jobs:
                 ;;
               tests/plugins.test.tsx)
                 echo "::group::$f"
-                XDG_CONFIG_HOME="$PWD/tests/fixtures/plugins-config" NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test "$f"
+                XDG_CONFIG_HOME="$PWD/tests/fixtures/plugins-config" NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test --nshs "$f"
                 echo "::endgroup::"
                 ;;
               *)
                 echo "::group::$f"
-                XDG_CONFIG_HOME="$(mktemp -d)" NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test "$f"
+                XDG_CONFIG_HOME="$(mktemp -d)" NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test --nshs "$f"
                 echo "::endgroup::"
                 ;;
             esac
