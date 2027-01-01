@@ -7,7 +7,6 @@
 
 import { cleanup, computed, keymap, reduceMotion, signal, Text, View, type JSX } from "nsh";
 import { Input } from "nsh/base";
-import type { InputRef } from "nsh";
 import { Icon, type IconTone } from "./icon";
 import { color, duration, motion, paneGlassEdge, popTransition, shadow } from "./tokens";
 import { frosted, glassOn, translucent } from "./glass";
@@ -80,7 +79,6 @@ export function PanelSearch(props: {
   /** Focus the field when it appears (default); lists that own the keys pass false. */
   autoFocus?: boolean;
   icon?: IconName;
-  ref?: (r: InputRef) => void;
   capsule?: boolean;
   alt?: boolean;
   /** The panel's own header (palette, switcher): no field of its own, the
@@ -92,7 +90,6 @@ export function PanelSearch(props: {
 }) {
   const input = (size: string) => (
     <Input
-      ref={props.ref}
       testID={props.testID}
       class={`flex-1 ${size} text-foreground`}
       style={{ backgroundColor: "transparent", borderWidth: 0, padding: 0 }}

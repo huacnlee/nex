@@ -120,6 +120,14 @@ jobs:
               tests/divider.test.tsx|tests/float-input.test.tsx|tests/hover.test.tsx|tests/split-hovered.test.tsx|tests/tint.test.tsx|tests/visual.test.tsx)
                 continue
                 ;;
+              # On QuickJS: with nshs, a stand-in for a native call that answers at
+              # once cannot be a function or a boolean, and a native module's
+              # member cannot be assigned.
+              tests/agent-integration.test.tsx|tests/disk-access.test.tsx|tests/launch-move.test.tsx|tests/paste-focused.test.tsx)
+                echo "::group::$f"
+                XDG_CONFIG_HOME="$(mktemp -d)" NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test "$f"
+                echo "::endgroup::"
+                ;;
               tests/plugins.test.tsx)
                 echo "::group::$f"
                 XDG_CONFIG_HOME="$PWD/tests/fixtures/plugins-config" NEX_HOME="$(mktemp -d)" NEX_NO_DAEMON=1 nsh test --nshs "$f"

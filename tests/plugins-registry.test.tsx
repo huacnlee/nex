@@ -6,14 +6,14 @@
 //
 //   XDG_CONFIG_HOME=<temp dir> NEX_HOME=<temp dir> NEX_NO_DAEMON=1 nsh test tests/plugins-registry.test.tsx
 
-import { expect, open, test } from "nsh/test";
+import { expect, open, test, type StubRequest, type StubResponse } from "nsh/test";
 import registry from "./fixtures/rex-registry.json";
 import directory from "./fixtures/rexplugins-index.json";
 
 const REGISTRY = "GET https://bedirhangull.github.io/rex-plugin-registry/registry.json";
 const DIRECTORY = "GET https://rexplugins.dev/index.json";
 
-async function openPlugins(network: Record<string, { status?: number; body?: unknown; error?: string }>) {
+async function openPlugins(network: Record<string, StubResponse | ((request: StubRequest) => StubResponse | Promise<StubResponse>)>) {
   const app = await open("../App.tsx", {
     platform: "macos",
     width: 1200,

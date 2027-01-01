@@ -169,7 +169,11 @@ async function change(id: string, doing: "installing" | "updating" | "removing",
     showToast({ kind: "error", title: failed, body: reason(e) });
     return false;
   } finally {
-    pluginBusy.update(({ [id]: _, ...rest }) => rest);
+    pluginBusy.update((b) => {
+      const rest = { ...b };
+      delete rest[id];
+      return rest;
+    });
   }
 }
 
