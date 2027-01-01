@@ -62,6 +62,10 @@ Type: files; Name: "{app}\dxcompiler.LICENSE-MS.txt"
 Type: files; Name: "{app}\WebView2Loader.dll"
 Type: files; Name: "{app}\WebView2Loader.LICENSE.txt"
 
+[Dirs]
+; The uninstaller leaves a directory that was there before, as after install.ps1, unless it is told to remove it.
+Name: "{app}"; Flags: uninsalwaysuninstall
+
 [Files]
 Source: "{#Folder}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
