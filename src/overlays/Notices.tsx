@@ -3,10 +3,10 @@
 // it running, and the launch's Full Disk Access request (macOS).
 
 import { Text, View } from "nsh";
-import { diskAccessPrompt, dismissDiskAccess, openDiskAccessSettings, restartServer } from "../state/diskAccess";
+import { dismissDiskAccess, openDiskAccessSettings, restartServer } from "../state/diskAccess";
 import { settings } from "../state/settings";
 import { dismissToast, toasts, type Toast } from "../state/toasts";
-import { confirmClose } from "../state/ui";
+import { confirmClose, diskAccessPrompt } from "../state/ui";
 import { UpdateNotice } from "./UpdateNotice";
 import { Button, Dialog, Icon, IconButton, PanelFrame, popTransition, type ColorToken, type IconName } from "../ui";
 
