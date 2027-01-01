@@ -21,6 +21,8 @@ DefaultGroupName=Nex
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
+; The app is for 64-bit Windows alone. Without this, Setup is a 32-bit program.
+SetupArchitecture=x64
 ArchitecturesAllowed={#Architecture}
 ArchitecturesInstallIn64BitMode={#Architecture}
 OutputBaseFilename=nex-setup
