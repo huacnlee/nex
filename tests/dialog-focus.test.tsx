@@ -24,12 +24,12 @@ async function start(opts: { granted: boolean; running?: boolean }) {
   return app;
 }
 
-/** Types without pressing the terminal first, and waits for the shell to
- * name the tab after what it read. */
-async function typesIntoTerminal(app: App, word: string) {
-  for (const c of `printf '\\e]2;${word}-%s\\a' ok; sleep 5`) await app.keyboard.press(c === " " ? "space" : c);
+/** Types without pressing the terminal first, and waits for the title to
+ * show the folder the shell went to. */
+async function typesIntoTerminal(app: App, folder: string) {
+  for (const c of `cd ${folder}`) await app.keyboard.press(c === " " ? "space" : c);
   await app.keyboard.press("enter");
-  await app.waitFor(`text:${word}-ok`, { timeout: 10000 });
+  await app.waitFor(`text:${folder.split("/").pop()}`, { timeout: 10000 });
 }
 
 test("Not Now gives the keyboard back to the terminal", async () => {
@@ -37,7 +37,7 @@ test("Not Now gives the keyboard back to the terminal", async () => {
   await app.waitFor("id:disk-access", { timeout: 10000 });
   await app.press("id:disk-access-later");
   await app.waitUntil(() => !app.shows("id:disk-access"));
-  await typesIntoTerminal(app, "later");
+  await typesIntoTerminal(app, "/usr/lib");
 });
 
 test("keeping a tab gives the keyboard back to the terminal", async () => {
@@ -47,5 +47,5 @@ test("keeping a tab gives the keyboard back to the terminal", async () => {
   await app.waitFor("id:confirm-close");
   await app.press("id:confirm-keep");
   await app.waitUntil(() => !app.shows("id:confirm-close"));
-  await typesIntoTerminal(app, "kept");
+  await typesIntoTerminal(app, "/usr/bin");
 });
