@@ -91,6 +91,11 @@ check it at `releases/latest/download/latest.json` and refuse an unsigned or alt
 repository secret `NEX_UPDATE_KEY` (the text of `nsh keygen`'s `.secret` file); keep a copy offline: a new key means
 installed apps stop updating until they are reinstalled.
 
+`installer/` makes the installer for Windows, `nex-windows-<arch>-setup.exe`, with the latest
+[NSH Setup](https://github.com/huacnlee/nsh-setup): `setup.iss` is its script, and `theme.json` and the icons its look.
+The workflow installs and removes it on Windows before it is published. It needs no administrator, and installs where
+`install.ps1` does, so either one updates the other.
+
 ## Website
 
 `website/` is https://huacnlee.github.io/nex/ (Astro, with [Bun](https://bun.sh)): `bun install`, then `bun run dev`,

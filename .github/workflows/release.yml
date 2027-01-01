@@ -6,6 +6,7 @@
 #
 # - `nex-windows-x86_64.zip`
 # - `nex-windows-aarch64.zip`
+# - `nex-windows-x86_64-setup.exe` and `nex-windows-aarch64-setup.exe`, the installers
 # - `nex-macos-aarch64.tar.gz`
 # - `nex-linux-x86_64.tar.gz`
 name: Release
@@ -149,6 +150,16 @@ jobs:
           esac
           ls -l "$out" dist
 
+      # The installer for Windows, made with the latest NSH Setup, and tried here.
+      - name: Build the installer
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw nsh.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME -replace '^v' }
+          installer/build.ps1 -Version $version -Folder "$env:RUNNER_TEMP/out/Nex" -Output "dist/$($env:ASSET -replace '\.zip$', '-setup.exe')" `
+            -Architecture ${{ matrix.arch == 'aarch64' && 'arm64' || 'x64compatible' }}
+
       # The package opens its window, and keeps running until it is stopped.
       - name: Start the Linux package
         if: matrix.platform == 'linux'
@@ -169,6 +180,7 @@ jobs:
           path: |
             dist/${{ matrix.asset }}
             dist/Nex-*
+            dist/*-setup.exe
           if-no-files-found: error
 
   release:

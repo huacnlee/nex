@@ -1,0 +1,22 @@
+{
+  "name": "nex",
+  "cssVars": {
+    "theme": {
+      "radius": "10px"
+    },
+    "light": {
+      "primary": "#0969da",
+      "primary-foreground": "#ffffff",
+      "ring": "#0969da",
+      "link": "#0969da",
+      "info": "#0969da"
+    },
+    "dark": {
+      "primary": "#2f81f7",
+      "primary-foreground": "#ffffff",
+      "ring": "#2f81f7",
+      "link": "#58a6ff",
+      "info": "#2f81f7"
+    }
+  }
+}
