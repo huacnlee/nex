@@ -5,7 +5,8 @@
 // (accent fill, white pill knob) and TextField (focus ring).
 
 import { Text, View, type JSX } from "nsh";
-import { Input, NumberInput, Select, Slider as BaseSlider, Switch as BaseSwitch, Toggle, ToggleGroup } from "nsh/base";
+import { ContextMenu, Input, Menu, MenuItem, MenuSeparator, NumberInput, Select, Slider as BaseSlider, Submenu, Switch as BaseSwitch, Toggle, ToggleGroup } from "nsh/base";
+import { IconButton } from "./button";
 import { glassOn, translucent } from "./glass";
 import { Icon } from "./icon";
 import type { IconName } from "./icons";
@@ -40,7 +41,9 @@ export interface Option<T extends string> {
   icon?: IconName;
 }
 
-/** Rex's borderless pop-up button: the value, then a round ⌃⌄ badge. */
+const menuPopup = "rounded-[10px] border border-menu-border bg-menu p-1";
+const menuRow = "flex-row items-center h-6 px-2 rounded-[5px] text-[13px] text-foreground hover:bg-menu-highlight focus:bg-menu-highlight hover:text-selection-row-foreground focus:text-selection-row-foreground";
+
 /** A menu's width for these 13 pt titles: the longest, its row's padding and
  * the menu's, 180 pt at least and 420 at most. */
 function menuWidth(titles: string[]): number {
@@ -48,6 +51,7 @@ function menuWidth(titles: string[]): number {
   return Math.min(420, Math.max(180, Math.ceil(longest * 7.4) + 28));
 }
 
+/** Rex's borderless pop-up button: the value, then a round ⌃⌄ badge. */
 export function PopupSelect<T extends string>(props: {
   value: T;
   options: Option<T>[];
@@ -75,9 +79,9 @@ export function PopupSelect<T extends string>(props: {
       // As wide as its longest item, so each stays on one line (a row is
       // one line tall: a wrapped title ran over the next). The popup takes
       // the trigger's width otherwise, so it is measured from the titles.
-      popupClass="rounded-[10px] border border-menu-border bg-menu p-1"
+      popupClass={menuPopup}
       popupStyle={{ boxShadow: shadow.panel, minWidth: menuWidth(props.options.map((o) => o.label)) }}
-      itemClass="flex-row items-center h-6 px-2 rounded-[5px] text-[13px] text-foreground hover:bg-menu-highlight focus:bg-menu-highlight hover:text-selection-row-foreground focus:text-selection-row-foreground"
+      itemClass={menuRow}
       trigger={
         <View class={`flex-row items-center gap-2 h-6 ${props.disabled ? "opacity-45" : ""}`}>
           <Text class="text-[13px] text-foreground">{current()?.label ?? props.value}</Text>
@@ -87,6 +91,75 @@ export function PopupSelect<T extends string>(props: {
         </View>
       }
     />
+  );
+}
+
+/** The arrow beside New Tab and a right click on either button open the same menu. */
+export function ShellMenu(props: {
+  children: JSX.Element;
+  choices: { id: string; name: string }[];
+  value: string;
+  onSelect: (id: string) => void;
+  onDefaultChange: (id: string) => void;
+}) {
+  const selected = () => props.value === "auto" ? props.choices[0]?.id : props.value;
+  const defaults = () => [{ id: "auto", name: `Automatic (${props.choices[0]?.name ?? "PowerShell"})` }, ...props.choices];
+  const items = () => (
+    <>
+      <Each of={props.choices} key={(c) => c.id}>
+        {(c) => (
+          <MenuItem class={menuRow} onSelect={() => props.onSelect(c().id)}>
+            <Text>{c().id === selected() ? `${c().name} (Default)` : c().name}</Text>
+          </MenuItem>
+        )}
+      </Each>
+      <MenuSeparator class="h-px my-1 mx-2 bg-menu-border" />
+      <Submenu trigger={
+        <MenuItem class={`${menuRow} justify-between gap-3`}>
+          <Text>Default Shell</Text>
+          <Icon name="chevronRight" size={12} />
+        </MenuItem>
+      }>
+        <Each of={defaults()} key={(c) => c.id}>
+          {(c) => (
+            <MenuItem
+              class={menuRow}
+              role="menuitemradio"
+              checked={props.value === c().id}
+              indicatorClass="w-4 opacity-0 checked:opacity-100"
+              indicator={<Icon name="check" size={12} />}
+              onSelect={() => props.onDefaultChange(c().id)}
+            >
+              <Text>{c().name}</Text>
+            </MenuItem>
+          )}
+        </Each>
+      </Submenu>
+    </>
+  );
+  const popupStyle = { boxShadow: shadow.panel };
+  return (
+    <ContextMenu
+      disabled={!props.choices.length}
+      popupClass={menuPopup}
+      popupStyle={popupStyle}
+      trigger={
+        <View class="flex-row items-center">
+          {props.children}
+          {props.choices.length > 1 ? (
+            <Menu
+              popupClass={menuPopup}
+              popupStyle={popupStyle}
+              trigger={<IconButton variant="menu" testID="toolbar-new-tab-shell" icon="chevronDown" label="New Tab with Shell" />}
+            >
+              {items()}
+            </Menu>
+          ) : null}
+        </View>
+      }
+    >
+      {items()}
+    </ContextMenu>
   );
 }
 

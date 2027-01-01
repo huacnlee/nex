@@ -19,7 +19,7 @@ import { setSetting, settings } from "../state/settings";
 import { dragTabLeave, dragTabOver, dropTab, grabTab, isDraggedTab, liftedTab, measureTabsBar, registerTabsBar, tabGrab, tabShiftStyle } from "../state/tabDrag";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
-import { color, colorTransition, glassOn, selectedGlass, translucent, Icon, IconButton, ProgressBar, shortcutLabel, TabIconStack, WindowControls } from "../ui";
+import { color, colorTransition, glassOn, selectedGlass, translucent, Icon, IconButton, ProgressBar, ShellMenu, shortcutLabel, TabIconStack, WindowControls } from "../ui";
 import { tabProgress, tabTitle, tabTitleParts, tabTooltip } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 import { sidebarHidden, sidebarSide, toggleSidebar } from "./Sidebar";
@@ -251,9 +251,7 @@ export function Toolbar(props: { position?: "above" | "below" }) {
             onPress={() => overlay.set(overlay()?.kind === "activity" ? null : { kind: "activity" })}
           />
           <IconButton variant="toolbar" testID="toolbar-palette" icon="command" label={hint("app.commandPalette")} pressed={overlay()?.kind === "palette"} onPress={() => openPalette()} />
-          <View class="flex-row items-center" onContextMenu={shellChoices().length > 0 ? () => shellMenu() : undefined}>
-            {/* Windows: the ⌄ beside + opens a tab with another shell, as
-                Windows Terminal's. */}
+          <ShellMenu choices={shellChoices()} value={settings().shell} onSelect={newTabWithShell} onDefaultChange={(id) => setSetting("shell", id)}>
             <IconButton
               variant="toolbar"
               testID="toolbar-new-tab"
@@ -261,37 +259,13 @@ export function Toolbar(props: { position?: "above" | "below" }) {
               label={hint("tab.new")}
               onPress={() => A.newTab()}
             />
-            {shellChoices().length > 1 ? (
-              <IconButton variant="menu" testID="toolbar-new-tab-shell" icon="chevronDown" label="New Tab with Shell" onPress={() => shellMenu()} />
-            ) : null}
-          </View>
+          </ShellMenu>
         </View>
         {/* Off macOS the window draws its own buttons, at the bar's end. */}
         {ownWindowControls && !below() ? <WindowControls class="self-start" maximized={windowMaximized()} height={40} /> : null}
       </View>
     </TitleBar>
   );
-}
-
-/** The shells a new tab can start, the default first-marked, then the
- * default shell's own choice. */
-function shellMenu() {
-  const current = settings().shell;
-  const isDefault = (id: string) => current === id || (current === "auto" && shellChoices()[0]?.id === id);
-  void Menu.popup([
-    ...shellChoices().map((c) => ({
-      label: isDefault(c.id) ? `${c.name} (Default)` : c.name,
-      onSelect: () => newTabWithShell(c.id),
-    })),
-    { type: "separator" as const },
-    {
-      label: "Default Shell",
-      submenu: [
-        { label: `Automatic (${shellChoices()[0]?.name ?? "PowerShell"})`, checked: current === "auto", onSelect: () => setSetting("shell", "auto") },
-        ...shellChoices().map((c) => ({ label: c.name, checked: current === c.id, onSelect: () => setSetting("shell", c.id) })),
-      ],
-    },
-  ]);
 }
 
 export { paneInfo, layoutPanes };

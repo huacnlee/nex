@@ -21,7 +21,7 @@ import { dragTabLeave, dragTabOver, dropTab, grabTab, isDraggedTab, lifted, lift
 import { setSetting, settings } from "../state/settings";
 import { newTabWithShell, shellChoices } from "../state/shell";
 import { openPalette, overlay, ownWindowControls, windowMaximized } from "../state/ui";
-import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, sidebarBevel, translucent, WindowControls, shortcutLabel, size, StatusDot, TabIconStack } from "../ui";
+import { color, colorTransition, duration, glassOn, IconButton, motion, selectedGlass, ShellMenu, sidebarBevel, translucent, WindowControls, shortcutLabel, size, StatusDot, TabIconStack } from "../ui";
 import { tabActivity, tabTitle, tabTitleParts, tabTooltip } from "./titles";
 import { TitleLabel } from "./TitleLabel";
 import { moveToSessionItem, selectedEdge, selectedFill } from "./tabMove";
@@ -392,8 +392,6 @@ export function SessionSidebar() {
   const listHeight = signal(0);
   // Replaced by the tab bar during a drag, it hears no leave.
   cleanup(dragTabLeave);
-  const shellMenu = () =>
-    void Menu.popup(shellChoices().map((c) => ({ label: c.name, onSelect: () => newTabWithShell(c.id) })));
   // Narrowed, the title bar drops secondary buttons (Activity, then Command
   // Palette) instead of clipping + against the sidebar's edge.
   const titleRoom = () =>
@@ -455,12 +453,9 @@ export function SessionSidebar() {
               onPress={() => openPalette()}
             />
           ) : null}
-          <View class="flex-row items-center" onContextMenu={shellChoices().length > 0 ? shellMenu : undefined}>
+          <ShellMenu choices={shellChoices()} value={settings().shell} onSelect={newTabWithShell} onDefaultChange={(id) => setSetting("shell", id)}>
             <IconButton variant="toolbar" testID="toolbar-new-tab" icon="plus" label={hint("tab.new")} onPress={() => void A.newTab()} />
-            {shellChoices().length > 1 ? (
-              <IconButton variant="menu" testID="toolbar-new-tab-shell" icon="chevronDown" label="New Tab with Shell" onPress={shellMenu} />
-            ) : null}
-          </View>
+          </ShellMenu>
           </View>
         </View>
       </TitleBar>
