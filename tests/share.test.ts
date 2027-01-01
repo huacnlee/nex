@@ -25,7 +25,8 @@ test("a title changes its pane alone", () => {
   expect(out.sessions === last.sessions).toBe(true);
   expect(out.panes[0] === last.panes[0]).toBe(true);
   expect(out.panes[1] === last.panes[1]).toBe(false);
-  expect(out.panes[1].size === last.panes[1].size).toBe(true);
+  const size = (m: any) => m.panes[1].size;
+  expect(size(out) === size(last)).toBe(true);
 });
 
 test("items are followed by their id", () => {

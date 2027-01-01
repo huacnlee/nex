@@ -56,6 +56,7 @@ nsh check                    # cargo check + TypeScript
 nsh run                      # the app (Win32 on Windows)
 scripts/demo.sh              # demo mode for recording (scripts/demo.ps1 on Windows), see below
 NEX_HOME=$TMP/nex NEX_NO_DAEMON=1 nsh test        # headless behavior tests, isolated from your own sessions
+NEX_HOME=$TMP/nex NEX_NO_DAEMON=1 nsh test --nshs tests/dock.test.tsx   # one file as CI and the packages run it: NSH nightly, on nshs
 nsh test tests/visual.test.tsx --target windows   # screenshots of the real window
 cd crates/nex-core && cargo test                  # core: protocol, emulator, layout, server
 cd ext/nex-native && cargo test                   # terminal view: paint, keys

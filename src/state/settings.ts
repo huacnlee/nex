@@ -378,7 +378,11 @@ function persist() {
 
 /** Sets one setting. */
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
-  settings.update((s) => ({ ...s, [key]: value }));
+  settings.update((s) => {
+    const next: any = { ...(s as any) };
+    next[key] = value;
+    return next;
+  });
   persist();
 }
 

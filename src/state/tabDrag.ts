@@ -124,10 +124,15 @@ export function sessionShiftStyle(session: number, step: number) {
   return shiftStyle("Y", (shifts().groups.get(session) ?? 0) * step);
 }
 
+/** The tab grabbed last. NSH ends a drag once its source is freed, and a tab
+ * dragged to another session has left its bar by then: this keeps it. */
+let grabbed: any = null;
+
 /** The pointer went down on a tab, or on a button in it: a drag holds it there. */
 export function grabTab(e: { pageX: number; pageY: number }, el: any, gap: number): void {
   const { pageX, pageY } = e;
-  void Promise.all([measureBar(), el?.measure?.()]).then(([b, m]: any[]) => {
+  grabbed = el;
+  void Promise.all([measureBar(), grabbed?.measure?.()]).then(([b, m]: any[]) => {
     if (!b || !m) return;
     barAt = { x: b.pagePosition.x, y: b.pagePosition.y };
     const at = m.pagePosition;
