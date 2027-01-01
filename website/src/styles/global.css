@@ -128,6 +128,9 @@ body { position: relative; isolation: isolate; background: linear-gradient(var(-
 .pane pre { padding: 20px 24px 6px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pane code::before { content: '> '; color: var(--phosphor); font-weight: 700; }
 .pane [role='tabpanel'] p { padding: 0 24px 20px; font-size: 13px; color: color-mix(in srgb, var(--ink-soft) 80%, var(--ink-faint)); }
+.pane .setup { display: flex; flex-wrap: wrap; gap: 10px; padding: 20px 24px 0; }
+.pane [role='tabpanel'] p.or { padding: 16px 24px 0; }
+.pane .or + pre { padding-top: 6px; }
 .pane p a { white-space: nowrap; text-decoration-thickness: 1px; }
 .pane p a:hover { color: var(--ink); }
 #copy svg { width: 15px; height: 15px; }
@@ -176,7 +179,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10
   #field { height: 900px; }
   .pane pre { padding: 16px 18px 6px; font-size: 14px; }
   .shots .segmented > * { padding-inline: 8px; font-size: 12px; }
-  .pane [role='tabpanel'] p { padding-inline: 18px; }
+  .pane [role='tabpanel'] p, .pane [role='tabpanel'] p.or, .pane .setup { padding-inline: 18px; }
   .features dl, .related ul { grid-template-columns: 1fr; gap: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }

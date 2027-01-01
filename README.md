@@ -26,7 +26,7 @@ macOS (Apple silicon) and Linux (x86_64):
 curl -fsSL https://huacnlee.github.io/nex/install.sh | sh
 ```
 
-Windows (x86_64 and arm64), in PowerShell:
+Windows: download and run the installer for [x86_64](https://github.com/huacnlee/nex/releases/latest/download/nex-windows-x86_64-setup.exe) or [Arm](https://github.com/huacnlee/nex/releases/latest/download/nex-windows-aarch64-setup.exe), or install from PowerShell:
 
 ```powershell
 irm https://huacnlee.github.io/nex/install.ps1 | iex

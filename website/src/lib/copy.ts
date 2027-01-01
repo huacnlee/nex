@@ -9,6 +9,7 @@ const en = {
   
   install: 'Install', copy: 'Copy', copied: 'Copied', copyFailed: 'Could not copy. Select the command instead.',
   readScript: 'Read the script',
+  downloadWindows: 'Download for Windows', downloadWindowsArm: 'For Windows on Arm', orCommand: 'Or in PowerShell:',
   installNotes: {
     macos: 'Apple silicon. Installs to ~/Applications without sudo, then updates itself.',
     windows: 'x86_64 and arm64. Installs for your user and adds Nex to the Start menu, then updates itself.',
@@ -67,6 +68,7 @@ const zh: typeof en = {
   
   install: '安装', copy: '复制', copied: '已复制', copyFailed: '复制失败，请手动选中命令。',
   readScript: '查看脚本',
+  downloadWindows: '下载 Windows 版', downloadWindowsArm: 'Arm 版 Windows', orCommand: '或在 PowerShell 中运行：',
   installNotes: {
     macos: '适用于 Apple 芯片。安装到 ~/Applications，不需要 sudo，之后会自行更新。',
     windows: '适用于 x86_64 和 arm64。只为当前用户安装，并加入开始菜单，之后会自行更新。',
