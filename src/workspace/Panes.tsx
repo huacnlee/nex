@@ -563,8 +563,8 @@ export function PaneArea(props: { windowControls: boolean; leadingInset?: number
     // Off the panes: a tab (into it), or the tab bar (a tab of its own);
     // never the pane's own tab.
     const tabHit = hit ? null : tabTargetAt(page);
-    tabDropKey.set(tabHit && tabHit.tab !== tab()?.id ? tabHit.key : null);
-    tabDrop = tabHit && tabHit.tab !== tab()?.id ? tabHit : null;
+    tabDrop = tabHit && (tabHit.tab == null || tabHit.tab !== tab()?.id) ? tabHit : null;
+    tabDropKey.set(tabDrop ? tabDrop.key : null);
     // Lit somewhere new (a zone, or the dragged pane again) from somewhere
     // lit: the highlight glides there (its frame is layout, which only a
     // layout animation moves; a style transition can't).

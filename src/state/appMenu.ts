@@ -308,9 +308,11 @@ export function startAppMenu(): void {
 }
 
 function stripShortcuts(items: Item[]): Item[] {
-  return items.map((i) => {
-    if (!i || "type" in i) return i;
-    const { shortcut: _, ...rest } = i;
-    return rest.submenu ? { ...rest, submenu: stripShortcuts([...rest.submenu]) } : rest;
-  });
+  return items.map((i) => i && withoutShortcut(i));
+}
+
+function withoutShortcut(item: MenuItem): MenuItem {
+  if ("type" in item) return item;
+  const { shortcut: _, ...rest } = item;
+  return rest.submenu ? { ...rest, submenu: rest.submenu.map((i) => i && withoutShortcut(i)) } : rest;
 }

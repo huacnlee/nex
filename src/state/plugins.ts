@@ -467,12 +467,13 @@ async function answer(id: number, kind: string, params: any) {
         const share = typeof params.ratio === "number" ? Math.min(0.9, Math.max(0.1, 1 - params.ratio)) : null;
         const layout = block(params.layout);
         const r = (await Nex.request({ Split: { pane: anchor, direction, share, cwd: layout.options?.cwd ?? null } })) as { Pane?: number };
-        if (r?.Pane == null) return fail(id, "could not split the pane");
-        if (layout.label) await A.renamePane(r.Pane, String(layout.label));
+        const pane = r?.Pane;
+        if (pane == null) return fail(id, "could not split the pane");
+        if (layout.label) await A.renamePane(pane, String(layout.label));
         const input = typedInput(layout);
-        if (input) Nex.sendText(r.Pane, input);
+        if (input) Nex.sendText(pane, input);
         if (params.focus === false) await Nex.request({ FocusPane: { pane: anchor } });
-        return reply(id, { block_ids: [r.Pane] });
+        return reply(id, { block_ids: [pane] });
       }
       case "view": {
         // The session of the block named (`rex api call -s B`), else this one.
@@ -489,12 +490,13 @@ async function answer(id: number, kind: string, params: any) {
         const layout = block(params.layout);
         const at = (params.focus === false ? focusedPaneId() : null) ?? null;
         const r = (await Nex.request({ NewFloat: { tab, bounds: bounds(params.bounds) ?? [0.1, 0.1, 0.8, 0.8], cwd: layout.options?.cwd ?? null, command: null } })) as { Pane?: number };
-        if (r?.Pane == null) return fail(id, "could not open a floating pane");
-        if (layout.label) await A.renamePane(r.Pane, String(layout.label));
+        const pane = r?.Pane;
+        if (pane == null) return fail(id, "could not open a floating pane");
+        if (layout.label) await A.renamePane(pane, String(layout.label));
         const input = typedInput(layout);
-        if (input) Nex.sendText(r.Pane, input);
+        if (input) Nex.sendText(pane, input);
         if (at != null) await Nex.request({ FocusPane: { pane: at } });
-        return reply(id, { layer_id: r.Pane, block_ids: [r.Pane] });
+        return reply(id, { layer_id: pane, block_ids: [pane] });
       }
       case "float_block": {
         const r = (await Nex.request({ FloatPane: { pane: num(params.block_id), bounds: bounds(params.bounds) } })) as any;
@@ -528,14 +530,15 @@ async function answer(id: number, kind: string, params: any) {
         if (session == null) return fail(id, "there is no session");
         const layout = block(params);
         const r = (await Nex.request({ NewHiddenPane: { session, cwd: layout.options?.cwd ?? null, command: null } })) as { Pane?: number };
-        if (r?.Pane == null) return fail(id, "could not start the block");
-        if (layout.label) await A.renamePane(r.Pane, String(layout.label));
+        const pane = r?.Pane;
+        if (pane == null) return fail(id, "could not start the block");
+        if (layout.label) await A.renamePane(pane, String(layout.label));
         // As in Rex, a block given a program ends with it: the shell exits
         // after the typed command.
         const input = typedInput(params);
         const program = Array.isArray(layout.options?.command) && layout.options.command.length > 0;
-        if (input) Nex.sendText(r.Pane, program ? `${input.trimEnd()}; exit\n` : input);
-        return reply(id, { block_id: r.Pane });
+        if (input) Nex.sendText(pane, program ? `${input.trimEnd()}; exit\n` : input);
+        return reply(id, { block_id: pane });
       }
       case "detach_block": {
         await Nex.request({ HidePane: { pane: num(params.block_id) } });

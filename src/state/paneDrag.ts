@@ -13,7 +13,8 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Target = { tab: number | null; ref: () => any };
 
 const targets = new Map<string, Target>();
-let measured: { key: string; tab: number | null; r: Rect }[] = [];
+type Measured = { key: string; tab: number | null; r: Rect };
+let measured: Measured[] = [];
 
 /** The target the dragged pane is over (a tab's key, or a bar's): lit. */
 export const tabDropKey = signal<string | null>(null);
@@ -37,7 +38,7 @@ export async function measureTabTargets(): Promise<void> {
       return m ? { key, tab: t.tab, r: { x: m.pagePosition.x, y: m.pagePosition.y, w: m.bounds.size.width, h: m.bounds.size.height } } : null;
     }),
   );
-  measured = all.filter((x): x is NonNullable<typeof x> => x != null);
+  measured = all.flatMap((x) => (x ? [x] : []));
 }
 
 /** The target under `at` (page points): a tab before the bar around it. */
