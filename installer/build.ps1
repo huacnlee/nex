@@ -34,6 +34,17 @@ function Invoke-Setup([string] $Program, [string] $Log) {
         throw "$Program ended with exit code $($process.ExitCode)."
     }
 }
+# Its window opens: a silent installation does not tell.
+$setup = Start-Process -FilePath $Output -PassThru
+$window = $null
+for ($wait = 0; -not $window -and $wait -lt 60; $wait++) {
+    Start-Sleep -Seconds 1
+    $window = Get-Process | Where-Object { $_.MainWindowTitle -like 'Setup*Nex*' } | Select-Object -First 1
+}
+if ($window) { Write-Host "Opened the window '$($window.MainWindowTitle)'."; $window | Stop-Process -Force }
+$setup | Stop-Process -Force -ErrorAction SilentlyContinue
+if (-not $window) { throw 'Setup shows no window.' }
+
 $log = Join-Path ([IO.Path]::GetTempPath()) 'nex-setup.log'
 Invoke-Setup $Output $log
 foreach ($file in Get-ChildItem -LiteralPath $Folder -Recurse -File) {
