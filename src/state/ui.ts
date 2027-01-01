@@ -51,10 +51,26 @@ export const find = signal<FindState | null>(null);
 /** The onboarding is fading out: the panes behind it are in use again. */
 export const onboardingLeaving = signal(false);
 
-/** Something over the panes has the keyboard: an overlay, the find bar, or
- * the onboarding covering them. The focused pane's terminal takes it back
- * when none has. */
-export const panesCovered = computed(() => overlay() != null || find() != null || (!settings().onboarded && !onboardingLeaving()));
+/** What the launch check for Full Disk Access found: the app lacks it, or
+ * only its server does. */
+export type DiskAccessPrompt = "grant" | "restartServer";
+
+export const diskAccessPrompt = signal<DiskAccessPrompt | null>(null);
+
+/** The tab, pane or session close waiting for an answer. */
+export const confirmClose = signal<{ title: string; body: string; confirm: string; run: () => void } | null>(null);
+
+/** Something over the panes has the keyboard: an overlay, the find bar, a
+ * dialog (a press on its buttons takes it), or the onboarding covering them.
+ * The focused pane's terminal takes it back when none has. */
+export const panesCovered = computed(
+  () =>
+    overlay() != null ||
+    find() != null ||
+    confirmClose() != null ||
+    diskAccessPrompt() != null ||
+    (!settings().onboarded && !onboardingLeaving()),
+);
 
 /** The settings window. */
 export const settingsOpen = signal(false);
@@ -63,12 +79,9 @@ export const settingsPage = signal<string>("general");
 /** The diagnostics window. */
 export const diagnosticsOpen = signal(false);
 
-/** Panes awaiting close confirmation. */
 /** How many dialogs are open: the terminals fade behind them, so a
  * translucent dialog stays legible over busy output. */
 export const dialogsOpen = signal(0);
-
-export const confirmClose = signal<{ title: string; body: string; confirm: string; run: () => void } | null>(null);
 
 /** Terminal refs by pane id, so commands reach the focused terminal. */
 const terminals = new Map<number, NexTerminalRef>();

@@ -6,19 +6,14 @@
 // signature differs) still lacks it after the app is reopened. Only an
 // installed Nex asks: a development run or a test is another program to macOS.
 
-import { effect, openUrl, platform, signal, untracked } from "nsh";
+import { effect, openUrl, platform, untracked } from "nsh";
 import { Nex } from "nex-native";
 import { listDir, stopServer } from "../nex/actions";
 import { status } from "../nex/client";
 import { demoMode } from "./demo";
 import { setSetting, settings } from "./settings";
+import { diskAccessPrompt } from "./ui";
 import { updatesAvailableHere } from "./updates";
-
-/** What the launch check found: the app lacks the access, or only its
- * server does. */
-export type DiskAccessPrompt = "grant" | "restartServer";
-
-export const diskAccessPrompt = signal<DiskAccessPrompt | null>(null);
 
 const SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 
